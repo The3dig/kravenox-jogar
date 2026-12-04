@@ -1020,8 +1020,11 @@ function house(x, z, rot, w, d, roofC, style) {
     const k = Math.abs(Math.round(x + z * 3)) % 3, madeira = PMc('madeira.jpg', [0.2, 1], 0x6b4a2a);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.6, 7), madeira, a * w / 2, 1.3, b * d / 2, g));
     const tec = new THREE.PlaneGeometry(w + 0.6, d + 0.6, 10, 8); tec.rotateX(-Math.PI / 2); { const ps = tec.attributes.position; for (let q = 0; q < ps.count; q++) { const px = ps.getX(q) / ((w + 0.6) / 2), pz = ps.getZ(q) / ((d + 0.6) / 2); ps.setY(q, 0.55 - 0.45 * (px * px) * 0.5 - 0.25 * Math.max(0, Math.abs(pz) - 0.6) + 0.15 * Math.cos(px * 1.6)); } tec.computeVertexNormals(); }
-    const LIST = MATC['listraT' + k] || (MATC['listraT' + k] = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x2 = c.getContext('2d'); for (let q = 0; q < 8; q++) { x2.fillStyle = q % 2 ? '#f2e6d0' : ['#a83a2e', '#2e5a8a', '#8a6a2a'][k]; x2.fillRect(q * 8, 0, 8, 16); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); return t; })() }));
+    const corL = typeof roofC === 'string' ? roofC : ['#a83a2e', '#2e5a8a', '#8a6a2a'][k], LIST = MATC['listraT' + corL] || (MATC['listraT' + corL] = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x2 = c.getContext('2d'); for (let q = 0; q < 8; q++) { x2.fillStyle = q % 2 ? '#f2e6d0' : corL; x2.fillRect(q * 8, 0, 8, 16); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); return t; })() }));
     const pano = new THREE.Mesh(tec, LIST); pano.position.y = 2.45; pano.castShadow = true; g.add(pano);
+    // fundo pintado atrás do vendedor: frutas, poções ou tecidos e armas (cenas do Gemini, pedido do Rone)
+    const BANCA = ['frutas', 'pocoes', 'tecidos'][k], bm = MATC['banca_' + BANCA] || (MATC['banca_' + BANCA] = new THREE.MeshBasicMaterial({ color: 0xcfc6b8, map: (() => { const t = TLOAD.load((window.GAME_BASE || '') + 'arte/cenario/banca_' + BANCA + '.webp'); t.encoding = THREE.sRGBEncoding; return t; })() }));
+    const fb = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 1.45), bm); fb.position.set(0, w / 2.9 + 0.05, -d / 2 - 0.9); g.add(fb);   // atrás do vendedor (ele fica 1,6 m para trás do centro)
     mesh(new THREE.BoxGeometry(w - 0.3, 0.12, 1.0), PMc('madeira.jpg', [1, 0.3], 0x9a7a54), 0, 0.85, d / 2 - 0.6, g);
     mesh(new THREE.BoxGeometry(w - 0.4, 0.8, 0.9), PMc('madeira.jpg', [1, 0.5], 0x7a5a3a), 0, 0.4, d / 2 - 0.6, g);
     const cesto = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.28, 0.15], [0.3, 0.25], [0.27, 0.27]].map(([a, b]) => new THREE.Vector2(a, b)), 12), jarro = new THREE.LatheGeometry([[0, 0], [0.12, 0], [0.2, 0.15], [0.18, 0.35], [0.08, 0.45], [0.1, 0.52], [0, 0.52]].map(([a, b]) => new THREE.Vector2(a, b)), 12);
@@ -1501,7 +1504,14 @@ function npcMark(n) {
 }
 // o que cada NPC de serviço faz, em cima da cabeça (ideia do Ludi): 🧪 consumíveis e equipamentos, ❤️ cura, ⚒️ ferreiro, 🧭 viagem
 const PAPEL = { guerra: '🏰', arena: '⚔️', templo: '🏛️', cartas: '🃏', shop: '🧪', healer: '❤️', smith: '⚒️', warp: '🧭', pescador: '🎣' };
+// ícones pintados sobre a cabeça dos NPCs (folha do Gemini, pedido do Rone); o emoji fica só de reserva
+const ICO_NPC = { '🧪': 'pocao', '❤️': 'coracao', '⚒️': 'bigorna', '🧭': 'mapa', '🎣': 'pesca', '🃏': 'cartas', '⚔️': 'espadas', '🏛️': 'templo', '🏰': 'castelo', '🧳': 'mala' }, ICO_NPC_T = {};
 function iconeSprite(em) {
+  const nm = ICO_NPC[em];
+  if (nm) {
+    const t = ICO_NPC_T[nm] || (ICO_NPC_T[nm] = (() => { const t = new THREE.TextureLoader().load((window.GAME_BASE || '') + 'arte/npc/' + nm + '.webp'); t.encoding = THREE.sRGBEncoding; return t; })());
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, fog: false, toneMapped: false, transparent: true })); s.scale.setScalar(1.05); return s;
+  }
   const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
   x.fillStyle = 'rgba(16,10,24,.78)'; x.beginPath(); x.arc(48, 48, 44, 0, TAU); x.fill(); x.lineWidth = 5; x.strokeStyle = '#f2c86a'; x.stroke();
   x.font = '58px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(em, 48, 52);
@@ -1635,7 +1645,7 @@ const SPAWNS = [
   { type: 'guardiaoBrancoRio', n: 1, at: { x: 1676, z: -760 } },
 ];
 // bicho comum não nasce dentro de cidade (a área da Raiz Negra cobria o Acampamento de Valdora)
-function naCidadeXZ(x, z) { const k = zoneOf(x, z), zn = ZONES[k]; if (!zn || !zn.town) return false; if (k === 'praia') return Math.hypot(x - PVILA.x, z - PVILA.z) < 24; return true; }   // a Praia é uma zona só: cidade é só a vila
+function naCidadeXZ(x, z) { const k = zoneOf(x, z), zn = ZONES[k]; if (!zn || !zn.town) return false; if (k === 'praia') return Math.hypot(x - PVILA.x, z - PVILA.z) < 24; if (k === 'kharum') return Math.hypot(x - OAS.x, z - OAS.z) < 28; return true; }   /* Kharum: a zona tem 34 m, mas as casas acabam antes; na beira o bicho achava que você estava na cidade e fugia (04/12) */   // a Praia é uma zona só: cidade é só a vila
 function spawnMob(type, area, at) {
   const d = MOBDEF[type]; let x, z, t = 0;
   if (at) { x = at.x; z = at.z; }
@@ -1757,7 +1767,7 @@ function dmgMob(m, base, crit, magic, color) {
   if (m.invul) { floater(m.x, groundY(m.x, m.z) + 1, m.z, 'Imune', 'miss'); return 0; }      // Verme debaixo da terra
   // 🛡️ pedido do Balhuk: puxava o bicho para fora, ele parava no limite e morria de longe sem reagir.
   // Bicho voltando para casa não toma dano (desvia), como nos MMOs: quando chega, está curado.
-  if (m.state === 'return' && (m.retT || 0) < 5 && !(m.nid && typeof Partilha !== 'undefined' && !Partilha.meu(m)) && m.towerFloor === undefined && !m.d.world) {   /* só nos primeiros 5 s da volta e só no bicho que este jogo controla (o da Lady ficava 'voltando' para sempre: Desviou sem parar) */ if (time - (m.evadeT || 0) > 0.6) { m.evadeT = time; floater(m.x, groundY(m.x, m.z) + 1.4, m.z, 'Desviou', 'miss'); } return 0; }
+  if (m.state === 'return' && m.esquiva && (m.retT || 0) < 5 && !(m.nid && typeof Partilha !== 'undefined' && !Partilha.meu(m)) && m.towerFloor === undefined && !m.d.world) {   /* só nos primeiros 5 s da volta e só no bicho que este jogo controla (o da Lady ficava 'voltando' para sempre: Desviou sem parar) */ if (time - (m.evadeT || 0) > 0.6) { m.evadeT = time; floater(m.x, groundY(m.x, m.z) + 1.4, m.z, 'Desviou', 'miss'); } return 0; }
   // monstro comum bem mais fraco que você cai mais rápido (lv 62 contra lv 12: golpe 3x). Chefe, mini e chefe de campo não.
   const gapLv = !m.d.boss && !m.d.mini && !m.d.field && !m.d.alfa ? Math.max(0, P.lv - (m.d.lv || 1)) : 0;
   let dmg = Math.max(1, Math.round(base * (1 + Math.min(2, gapLv * 0.04)) * rand(0.9, 1.1) - m.d.def * (magic ? 0.4 : 1)));
@@ -2631,7 +2641,8 @@ function updateMob(m, dt) {
       // Também não se cura se acabou de apanhar (antes o chefe que saltava longe voltava a encher a vida a cada golpe).
       const chefeC = m.d.boss || m.d.field || m.d.mini, brigando = chefeC && time - (m.lastHit || -99) < 10;   // chefe apanhando não volta para casa: vem atrás de quem bate
       const naCidade = m.towerFloor === undefined && !m.invasor && (naCidadeXZ(P.x, P.z) || naCidadeXZ(m.x, m.z));   // ...mas nunca entra em cidade
-      if (P.dead || naCidade || (m.towerFloor === undefined && !brigando && Math.hypot(m.x - m.sx, m.z - m.sz) > (m.d.field ? 70 : 32))) { m.state = 'return'; m.retT = 0; if (time - (m.lastHit || -99) > 6) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.25); if (m.nid && typeof Partilha !== 'undefined') Partilha.cura(m); } }
+      const longeCasa = m.towerFloor === undefined && !brigando && Math.hypot(m.x - m.sx, m.z - m.sz) > (m.d.field ? 70 : 32);
+      if (P.dead || naCidade || longeCasa) { m.state = 'return'; m.retT = 0; m.esquiva = longeCasa;   /* só desvia quem foi puxado longe de casa (o abuso do Balhuk); na beira da cidade ficava 'Desviou' sem parar e travava o AUTO (pedido do Rone, 04/12) */ if (time - (m.lastHit || -99) > 6) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.25); if (m.nid && typeof Partilha !== 'undefined') Partilha.cura(m); } }
       else if (dP > reach) stepMob(m, P.x, P.z, m.d.speed * 1.3, dt);
       else {
         m.face = Math.atan2(P.x - m.x, P.z - m.z);

@@ -27,6 +27,17 @@ const ARTE_ICONES = [
   'sk_marca', 'sk_quintaMarca', 'sk_escolhaLivre', 'sk_possibilidades', 'sk_antesDeTudo', 'sk_todasEscolhas', 'sk_milEspiritos', 'sk_destinoQuebrado', 'sk_escolhaFinal', 'sk_escolhaEterna', 'sk_quintaDanca', 'sk_flechaDoCiclo', 'sk_marcaLivre', 'sk_ataque', 'sk_esquiva', 'sk_pulo',   // folha sk_erya
   'an_lanterna', 'an_demonio', 'an_verme', 'an_vento', 'an_coroa', 'an_sol', 'an_espadas', 'an_estrelas', 'an_bau', 'an_castelo', 'an_trofeu', 'an_pergaminho', 'an_lobo', 'an_ampulheta', 'an_caveira', 'an_sino',   // folha avisos
   'sk_novaPorta', 'sk_quintaMaior', 'sk_portaEscolha', 'sk_espGuardioes', 'sk_tormenta', 'sk_escolhaVida',   // folha sk_erya2
+  'sk_olhosBrancos', 'sk_espGuia', 'sk_marcaProtetora', 'sk_memAntes', 'sk_possibilidade', 'sk_quintaPlena', 'sk_livre', 'sk_ressuscitar',   // folha erya_passivas
+  'sk_espinhos', 'sk_vorazes', 'sk_furia', 'sk_lamina', 'sk_fome', 'sk_esmagamento', 'sk_sombras', 'sk_quarta',   // folha sk_kravenox
+  'sk_lembranca', 'sk_memoria', 'sk_prisao', 'sk_milMemorias', 'sk_eco', 'sk_memoriaColetiva', 'sk_ultima', 'sk_memViva',   // folha sk_lyra
+  'sk_toque', 'sk_portal', 'sk_absorver', 'sk_silencioV', 'sk_laminaVazio', 'sk_espelho', 'sk_asas', 'sk_apagar',   // folha sk_seraphyne
+  'sk_laminaAntiga', 'sk_correntesBrancas', 'sk_abraco', 'sk_voltem', 'sk_auren', 'sk_promessa', 'sk_entre', 'sk_voltemTodos',   // folha sk_mae
+  'sk_rajada', 'sk_luz', 'sk_barreira', 'sk_pedras', 'sk_aurora', 'sk_onda', 'sk_muralha', 'sk_julgamento',   // folha sk_thornox
+  'sk_garrasAfiadas', 'sk_sedeSangue', 'sk_couracaEsp', 'sk_sanguinarios', 'sk_instinto', 'sk_peleAbismo', 'sk_garrasAbismo', 'sk_rugido', 'sk_iraNegra', 'sk_essDesperta', 'sk_fomeEterna', 'sk_coroaEsp', 'sk_chuvaCarmesim', 'sk_despertar',   // folhas sk_arvore_*
+  'sk_luzInterior', 'sk_maosCura', 'sk_escudoVivo', 'sk_raioSol', 'sk_fe', 'sk_auraGuardiao', 'sk_bencaoGuard', 'sk_chuvaLuz', 'sk_renovar', 'sk_coroaLuz', 'sk_muralhaViva', 'sk_santuario2', 'sk_lancaCeu', 'sk_solNascente',   // folhas sk_arvore_*
+  'sk_lembBoas', 'sk_passoLeve', 'sk_fioMemoria', 'sk_fonteInterna', 'sk_coracaoIrma', 'sk_aguasMem', 'sk_prisaoDourada', 'sk_cancaoCalma', 'sk_vozFonte', 'sk_esquecimento', 'sk_renascer', 'sk_tempMemorias', 'sk_eternidade', 'sk_vazioInterior',   // folhas sk_arvore_*
+  'sk_menteFria', 'sk_armaduraNegra', 'sk_esferaVazio', 'sk_fomeVazio', 'sk_concentracao', 'sk_correntesVazio', 'sk_estilhacos', 'sk_mantoVazio', 'sk_filhaEss', 'sk_alemVazio', 'sk_buracoNegro', 'sk_raioVazio', 'sk_fimDeTudo', 'sk_peleDura',   // folhas sk_arvore_*
+  'sk_bracoForte', 'sk_coracaoMae', 'sk_golpeFirme', 'sk_resistencia', 'sk_furiaMae', 'sk_gritoGuardia', 'sk_laminaGira', 'sk_protecaoMae', 'sk_guardiaEntre', 'sk_laminaEterna', 'sk_corteEntre', 'sk_passosTremem', 'sk_ultimaPromessa',   // folhas sk_arvore_*
   // </ids>
 ];
 function aplicarArteIcones() {
@@ -41,7 +52,9 @@ function icoTxt(id) { const I = typeof ITEMS !== 'undefined' && ITEMS[id]; if (!
 
 // ícone pintado da habilidade (folhas sk_<herói> do Gemini): o desenho se tiver, senão o emoji de sempre
 const _ARTE_SET = new Set(ARTE_ICONES);
-function skIco(s) { return s && _ARTE_SET.has('sk_' + s.id) ? `<img class="ico-sk" src="${window.GAME_BASE || ''}arte/icones/sk_${s.id}.webp" alt="">` : (s && s.icon) || '•'; }
+// mesmo id em heróis diferentes (Kravenox e Seraphyne têm 'lamina'): o nome decide qual desenho usar
+const _SK_NOME = { 'Lâmina do Vazio': 'laminaVazio' };
+function skIco(s) { const id = s && (_SK_NOME[s.name] || s.id); return s && _ARTE_SET.has('sk_' + id) ? `<img class="ico-sk" src="${window.GAME_BASE || ''}arte/icones/sk_${id}.webp" alt="">` : (s && s.icon) || '•'; }
 // botões de toque (ataque, esquiva, pulo) com a arte pintada
 function _botoesArte() {
   for (const [id, a] of [['t-atk', 'sk_ataque'], ['t-dash', 'sk_esquiva'], ['t-jump', 'sk_pulo']]) {

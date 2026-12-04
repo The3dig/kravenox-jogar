@@ -39,13 +39,28 @@ const Cidades = (() => {
         const n = Math.floor(d / 1.1);
         for (let k = 1; k < n; k++) { const t = k / n, f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.45), fm); f.position.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * 0.7, a.z + (b.z - a.z) * t); f.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2; f.material = fm; f.userData.ph = k; g.add(f); } }
       // barracas de feira com vendedor (cidades de comércio)
+      // cada cidade com a cor de listra dela (pedido do Rone: "não quero uma cidade igual a outra")
+      const LISTRA = { kharum: '#c8862a', cidadela: '#3e4e7a', praia: '#2a8aa0', acampamento: '#4a6a3a' };
       C.vend = [];
       if (C.feira) for (let k = 0, feitas = 0; k < 24 && feitas < C.feira.length; k++) {
         const a = k / 24 * TAU + 0.7, x = C.c.x + Math.cos(a) * (C.R - 2), z = C.c.z + Math.sin(a) * (C.R - 2);
         if (!livre(x, z, 2.3) || !longeNPC(x, z, 5) || C.vend.some(v => Math.hypot(v.bx - x, v.bz - z) < 9)) continue;
-        const ry = Math.atan2(C.c.x - x, C.c.z - z), t = house(x, z, ry, 3.2, 2.4, null, 'tent'); g.attach(t);
+        const ry = Math.atan2(C.c.x - x, C.c.z - z), t = house(x, z, ry, 3.2, 2.4, LISTRA[C.z] || null, 'tent'); g.attach(t);
         const vx = x - Math.sin(ry) * 1.6, vz = z - Math.cos(ry) * 1.6;
         C.vend.push({ bx: x, bz: z, x: vx, z: vz, ry, fala: C.feira[feitas], cd: 4 + Math.random() * 10 }); feitas++;
+      }
+      // barracas pintadas (Gemini, 04/12) na beira da praça: cada cidade com as suas, conforme o que se vende ali (pedido do Rone: "não quero uma cidade igual a outra")
+      const BARR = { kharum: ['tapetes', 'especiarias', 'ceramica', 'mista', 'tenda_pintada'], cidadela: ['armas', 'ferreiro', 'pao', 'barraca_frutas'], praia: ['peixe', 'flores', 'pao'], acampamento: ['ferreiro', 'pao', 'ceramica'],
+        clareira: ['flores', 'pocoes', 'livros'], vigilia: ['armas', 'livros', 'cartomante'], refugio: ['joias', 'pocoes', 'cartomante'], margem: ['livros', 'flores', 'joias'] }[C.z];
+      if (BARR) {
+        C.gb = new THREE.Group(); scene.add(C.gb);   /* grupo próprio, ligado/desligado pela distância aqui mesmo (no grupo da cidade, nas cidades do norte ficava sempre escondido) */
+        const mats = BARR.map(n => { const t = new THREE.TextureLoader().load((window.GAME_BASE || '') + 'arte/cenario/' + (n.includes('_') ? n : 'barraca_' + n) + '.webp', tx => { for (const sp of C.gb.children) if (sp.isSprite && sp.material.map === tx) sp.scale.y = 4.2 * tx.image.height / tx.image.width; });   /* altura conforme o desenho */ t.encoding = THREE.sRGBEncoding; return new THREE.SpriteMaterial({ map: t, alphaTest: 0.4, color: 0xf2ece2 }); });
+        const giro = (C.c.x * 0.37 + C.c.z * 0.11) % TAU;
+        for (let k = 0, feitas = 0; k < 56 && feitas < mats.length; k++) {   /* primeiro na beira de dentro da praça; se não couber, do lado de fora */
+          const rr = k < 28 ? C.R * 0.62 : C.R + 2.5, a = (k % 28) / 28 * TAU + giro, x = C.c.x + Math.cos(a) * rr, z = C.c.z + Math.sin(a) * rr;
+          if (!livre(x, z, 2.6) || !longeNPC(x, z, 5) || (C.vend || []).some(v => Math.hypot(v.bx - x, v.bz - z) < 6)) continue;
+          const sp = new THREE.Sprite(mats[feitas]); sp.center.set(0.5, 0.06); sp.scale.set(4.2, 4.2, 1); sp.position.set(x, groundY(x, z), z); C.gb.add(sp); addOb(x, z, 1.6); feitas++; k += 2;
+        }
       }
       decor(g, 25);
       // caminhos dos moradores
@@ -70,7 +85,7 @@ const Cidades = (() => {
     const t = performance.now() / 1000;
     for (const C of LISTA) {
       const perto = !inTower(P.z) && Math.hypot(P.x - C.c.x, P.z - C.c.z) < C.R + 60;
-      for (const m of C.mor) m.g.visible = perto; for (const v of C.vend) if (v.g) v.g.visible = perto;
+      if (C.gb) C.gb.visible = perto; for (const m of C.mor) m.g.visible = perto; for (const v of C.vend) if (v.g) v.g.visible = perto;
       if (!perto) continue;
       if (!C.mor.length && C.nos.length) {                      // cria na primeira vez que alguém chega perto
         for (let i = 0; i < C.n; i++) { const no = C.nos[(i * 5) % C.nos.length], g = new THREE.Group(); scene.add(g); const act = SpriteKit.actor({ kind: 'dir', base: C.rostos[i % C.rostos.length] }); g.add(act.root);
@@ -98,5 +113,5 @@ const Cidades = (() => {
   }
   // para as conversas (conversas.js): os moradores das outras cidades também batem papo
   const moradores = () => LISTA.flatMap(C => C.mor || []);
-  return { update, moradores };
+  return { update, moradores, _lista: LISTA };
 })();
