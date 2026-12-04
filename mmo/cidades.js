@@ -49,13 +49,17 @@ const Cidades = (() => {
         const vx = x - Math.sin(ry) * 1.6, vz = z - Math.cos(ry) * 1.6;
         C.vend.push({ bx: x, bz: z, x: vx, z: vz, ry, fala: C.feira[feitas], cd: 4 + Math.random() * 10 }); feitas++;
       }
-      // cidades do deserto: tendas e barracas de frutas pintadas (Gemini) na beira da praça, cada cidade num lugar diferente
-      if (C.z === 'cidadela' || C.z === 'kharum') {
-        const PINT = ['tenda_pintada', 'barraca_frutas'], mats = PINT.map(n => { const t = new THREE.TextureLoader().load((window.GAME_BASE || '') + 'arte/cenario/' + n + '.webp'); t.encoding = THREE.sRGBEncoding; return new THREE.SpriteMaterial({ map: t, alphaTest: 0.4, color: 0xf2ece2 }); });
-        for (let k = 0, feitas = 0; k < 20 && feitas < 3; k++) {
-          const a = k / 20 * TAU + (C.z === 'kharum' ? 2.1 : 0.2), x = C.c.x + Math.cos(a) * (C.R + 2.5), z = C.c.z + Math.sin(a) * (C.R + 2.5);
+      // barracas pintadas (Gemini, 04/12) na beira da praça: cada cidade com as suas, conforme o que se vende ali (pedido do Rone: "não quero uma cidade igual a outra")
+      const BARR = { kharum: ['tapetes', 'especiarias', 'ceramica', 'mista', 'tenda_pintada'], cidadela: ['armas', 'ferreiro', 'pao', 'barraca_frutas'], praia: ['peixe', 'flores', 'pao'], acampamento: ['ferreiro', 'pao', 'ceramica'],
+        clareira: ['flores', 'pocoes', 'livros'], vigilia: ['armas', 'livros', 'cartomante'], refugio: ['joias', 'pocoes', 'cartomante'], margem: ['livros', 'flores', 'joias'] }[C.z];
+      if (BARR) {
+        C.gb = new THREE.Group(); scene.add(C.gb);   /* grupo próprio, ligado/desligado pela distância aqui mesmo (no grupo da cidade, nas cidades do norte ficava sempre escondido) */
+        const mats = BARR.map(n => { const t = new THREE.TextureLoader().load((window.GAME_BASE || '') + 'arte/cenario/' + (n.includes('_') ? n : 'barraca_' + n) + '.webp', tx => { for (const sp of C.gb.children) if (sp.isSprite && sp.material.map === tx) sp.scale.y = 4.2 * tx.image.height / tx.image.width; });   /* altura conforme o desenho */ t.encoding = THREE.sRGBEncoding; return new THREE.SpriteMaterial({ map: t, alphaTest: 0.4, color: 0xf2ece2 }); });
+        const giro = (C.c.x * 0.37 + C.c.z * 0.11) % TAU;
+        for (let k = 0, feitas = 0; k < 56 && feitas < mats.length; k++) {   /* primeiro na beira de dentro da praça; se não couber, do lado de fora */
+          const rr = k < 28 ? C.R * 0.62 : C.R + 2.5, a = (k % 28) / 28 * TAU + giro, x = C.c.x + Math.cos(a) * rr, z = C.c.z + Math.sin(a) * rr;
           if (!livre(x, z, 2.6) || !longeNPC(x, z, 5) || (C.vend || []).some(v => Math.hypot(v.bx - x, v.bz - z) < 6)) continue;
-          const sp = new THREE.Sprite(mats[feitas % 2]); sp.center.set(0.5, 0.08); sp.scale.set(4.2, 3.8, 1); sp.position.set(x, groundY(x, z), z); g.add(sp); addOb(x, z, 1.6); feitas++;
+          const sp = new THREE.Sprite(mats[feitas]); sp.center.set(0.5, 0.06); sp.scale.set(4.2, 4.2, 1); sp.position.set(x, groundY(x, z), z); C.gb.add(sp); addOb(x, z, 1.6); feitas++; k += 2;
         }
       }
       decor(g, 25);
@@ -81,7 +85,7 @@ const Cidades = (() => {
     const t = performance.now() / 1000;
     for (const C of LISTA) {
       const perto = !inTower(P.z) && Math.hypot(P.x - C.c.x, P.z - C.c.z) < C.R + 60;
-      for (const m of C.mor) m.g.visible = perto; for (const v of C.vend) if (v.g) v.g.visible = perto;
+      if (C.gb) C.gb.visible = perto; for (const m of C.mor) m.g.visible = perto; for (const v of C.vend) if (v.g) v.g.visible = perto;
       if (!perto) continue;
       if (!C.mor.length && C.nos.length) {                      // cria na primeira vez que alguém chega perto
         for (let i = 0; i < C.n; i++) { const no = C.nos[(i * 5) % C.nos.length], g = new THREE.Group(); scene.add(g); const act = SpriteKit.actor({ kind: 'dir', base: C.rostos[i % C.rostos.length] }); g.add(act.root);
