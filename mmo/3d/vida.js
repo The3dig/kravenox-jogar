@@ -672,15 +672,29 @@ const Vida = (() => {
       { label: `⬆️ Melhorar a horta (nível ${nivH()} de 5) e o curral (nível ${nivC()} de 5)`, fn: () => { melhorar(); return true; } },
       { label: 'Tchau' }]);
     const melhorar = () => {
-      const op = (nome, ic, k, efeito) => { const n = (st[k] || 0) + 1; if (n > 5) return { label: `✅ ${ic} ${nome} no nível máximo (5)`, fn: () => { melhorar(); return true; } };
+      const op = (nome, ic, k, efeito) => { const n = (st[k] || 0) + 1; if (n > 5) return { label: `✅ ${nome} no nível máximo (5)`, fn: () => { melhorar(); return true; } };
         const [cr, mat] = NIV_SITIO[n], ok = P.zeny >= cr && Object.entries(mat).every(([id, q]) => (P.inv[id] || 0) >= q);
-        return { label: `${nome} nível ${n}`, html: `${ok ? '⬆️' : '▫️'} ${ic} ${nome} → nível ${n}: ${cr.toLocaleString('pt-BR')} cr + ${Object.entries(mat).map(([id, q]) => `${q} ${icoTxt(id)}`).join(' + ')}`, fn: () => {
-          if (!ok) { log(`Falta: ${P.zeny < cr ? 'coroas' : ''} ${Object.entries(mat).filter(([id, q]) => (P.inv[id] || 0) < q).map(([id, q]) => `${q - (P.inv[id] || 0)} ${it(id).name}`).join(', ')}`, 'bad'); Audio8.sfx('miss'); melhorar(); return true; }
+        const linhaMat = Object.entries(mat).map(([id, q]) => { const t = P.inv[id] || 0; return `<span class="sm-mat ${t >= q ? 'ok' : 'falta'}">${icoTxt(id)} ${it(id).name} <b>${Math.min(t, q)}/${q}</b></span>`; }).join('');
+        return { label: `${nome} nível ${n}`, html: `<span class="sm-tit">${uiIc(ic, 'ico-in')} <b>${nome} → nível ${n}</b> · <span class="${P.zeny >= cr ? 'sm-okc' : 'sm-faltac'}">${cr.toLocaleString('pt-BR')} cr</span></span><span class="sm-mats">${linhaMat}</span>`, fn: () => {
+          if (!ok) { faltaSitio(nome, n, cr, mat); return true; }
           P.zeny -= cr; for (const [id, q] of Object.entries(mat)) P.inv[id] -= q; st[k] = n; save(); Audio8.sfx('level'); burst(new THREE.Vector3(P.x, P.y + 1, P.z), 0x7dff6a, 24, 3, 0.8);
           log(`🌾 ${nome} no <b>nível ${n}</b>: ${efeito(n)}.`, 'gold'); melhorar(); return true; } }; };
+      /* o que falta para melhorar, e onde caçar cada material (o jogador escolhe se quer ir) */
+      const faltaSitio = (nome, n, cr, mat) => {
+        const opts = [], linhas = [];
+        if (P.zeny < cr) linhas.push(`🪙 Faltam <b>${(cr - P.zeny).toLocaleString('pt-BR')} cr</b>.`);
+        for (const [id, q] of Object.entries(mat)) { const t = P.inv[id] || 0; if (t >= q) continue;
+          const onde = typeof Mascotes !== 'undefined' && Mascotes.ondeAchar ? Mascotes.ondeAchar(id) : [];
+          linhas.push(`${icoTxt(id)} <b>${it(id).name}</b>: faltam <b>${q - t}</b> (você tem ${t}).<br><small>Cai de: ${onde.length ? onde.slice(0, 4).map(o => `${o.nome} (Nv ${o.lv}, ${o.txt})`).join(' · ') : 'baús e eventos'}</small>`);
+          const vai = onde.find(o => o.x != null);
+          if (vai) opts.push({ label: `Caçar ${it(id).name}: ${vai.nome}`, html: `${uiIc('ic_mapa', 'ico-in')} Ir caçar <b>${it(id).name}</b> · ${vai.nome} (Nv ${vai.lv}, ${vai.txt})`, fn: () => { Mascotes.irPara(vai.x, vai.z, vai.nome); } }); }
+        opts.push({ label: '← Voltar', fn: () => { melhorar(); return true; } });
+        Audio8.sfx('miss');
+        dialog(`${nome} → nível ${n}: o que falta`, linhas.join('<br>'), opts);
+      };
       dialog('⬆️ Melhorar o Sítio', `Cada nível deixa tudo <b>12% mais rápido</b> e rende <b>+1</b> em cada colheita. O curral ainda ganha <b>+2 vagas</b> para animais.<br><small>Coroas: <b>${P.zeny.toLocaleString('pt-BR')} cr</b></small>`, [
-        op('Horta', '🥕', 'horta', n => `plantas crescem ${n * 12}% mais rápido e cada colheita rende +${n}`),
-        op('Curral', '🐄', 'curral', n => `animais produzem ${n * 12}% mais rápido, +${n} por produção e ${MAX_ANIMALS_BASE + 2 * n} vagas`),
+        op('Horta', 'inv_sitio', 'horta', n => `plantas crescem ${n * 12}% mais rápido e cada colheita rende +${n}`),
+        op('Curral', 'ic_pegada', 'curral', n => `animais produzem ${n * 12}% mais rápido, +${n} por produção e ${MAX_ANIMALS_BASE + 2 * n} vagas`),
         { label: '← Voltar', fn: () => { menu(); return true; } }]);
     };
     const seeds = () => dialog('Sementes e ração', `<small>Coroas: <b>${P.zeny} cr</b></small>`, [
@@ -1064,6 +1078,7 @@ const Vida = (() => {
       if (I.sell > 0 && P.inv[sel] > 1 && I.use !== 'pot') btns.push(`<button data-a="sellall" data-v="${sel}">💰 Vender todos (${(I.sell * P.inv[sel]).toLocaleString('pt-BR')} cr)</button>`);
       if (I.kind !== 'montaria') btns.push(`<button data-a="trash" data-v="${sel}" class="${trashArm === sel ? 'danger' : ''}">${trashArm === sel ? '⚠️ Toque de novo para destruir' : '🗑️ Destruir'}</button>`);
       if (I.funde && P.inv[sel] >= 10) { const N = it(I.funde); btns.push(`<button data-a="fundir" data-v="${sel}">⚗️ Fundir 10 → 1 ${N.ic} ${N.name}</button>`); if (P.inv[sel] >= 20) btns.push(`<button data-a="fundirtodas" data-v="${sel}">⚗️ Fundir todas (${Math.floor(P.inv[sel] / 10) * 10} → ${Math.floor(P.inv[sel] / 10)})</button>`); }
+      if (I.kind !== 'equip' && I.kind !== 'carta') btns.push(`<button data-a="ondecai" data-v="${sel}">${uiIc('ic_lanterna')} Onde cai?</button>`);
       if (I.use || I.heal) { btns.push(`<button data-a="use" data-v="${sel}">Usar</button>`); const on = naBarra('i:' + sel); btns.push(`<button data-a="hot" data-v="${sel}">${on ? '✖ Tirar do atalho' : '📌 Pôr no atalho'}</button>`); }
       let extra = '';
       if (I.kind === 'carta') {
@@ -1083,7 +1098,7 @@ const Vida = (() => {
         <div class="doll"><div class="doll-fig">${img}<div class="doll-n">${P.name}<br><small>${typeof tierName === 'function' ? tierName() : className(P.cls, P.gender)} · Nv ${P.lv}</small><div class="dstat">${mag ? 'MATQ ' + stats.matk() : 'ATQ ' + stats.atk()} · DEF ${stats.def()} · HP ${stats.maxHp()}</div></div></div><div class="eslots">${slots}</div>
           ${Object.entries(setCount()).map(([st, n]) => { const B = setBonus(st, n); return `<div class="dset ${B ? 'on' : ''}">${SETS[st].name}: ${n}/${SETS[st].pecas || 4}${B ? ' ✅ ' + modTxt(B) : ''}</div>`; }).join('')}</div>
         <div class="invr"><div class="invc"><div class="igrid">${cells}</div><div class="idet">${det}</div>
-          <div class="ibtn foot"><button data-a="trade">${uiIc('btn_trocar')} Trocar</button><button data-a="stall">${uiIc('btn_banca')} ${st.stall ? 'Fechar banca' : 'Abrir banca'}</button></div></div>${tabsHtml}</div>${view}
+          <div class="ibtn foot"><button data-a="ondecai">${uiIc('ic_lanterna')} Onde cai?</button><button data-a="trade">${uiIc('btn_trocar')} Trocar</button><button data-a="stall">${uiIc('btn_banca')} ${st.stall ? 'Fechar banca' : 'Abrir banca'}</button></div></div>${tabsHtml}</div>${view}
       </div>`;
   }
   function act(a, v) {
@@ -1122,6 +1137,7 @@ const Vida = (() => {
     }
     if (a === 'uncard') { const c = P.cards && P.cards[v]; if (c) { add(c, 1); P.cards[v] = null; log(`Tirou <b>${it(c).name}</b>.`, 'sys'); } }
     if (a === 'trade') { closeInv(); return tradePick(); }
+    if (a === 'ondecai') { closeInv(); return v ? Mascotes.ondeCai(v) : Mascotes.busca(); }
     if (a === 'stall') { closeInv(); return st.stall ? closeStall() : stallSetup(); }
     P.hp = Math.min(P.hp, stats.maxHp()); P.sp = Math.min(P.sp, stats.maxSp());
     renderInv();
