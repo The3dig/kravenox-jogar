@@ -70,18 +70,18 @@ const Props = (() => {
     let n = 0;
     for (let i = 0; i < 400 && n < 34; i++) {
       const x = R(-WX + 20, 40), z = R(-WZ + 10, WZ - 10);
-      if (!freeSpot(x, z, 6) || Math.hypot(x - VIL.x, z - VIL.z) < 30 || Math.hypot(x - FARM.x, z - FARM.z) < 26 || Math.hypot(x - LAIR.x, z - LAIR.z) < 24) continue;
+      if (!freeSpot(x, z, 6) || Math.hypot(x - VIL.x, z - VIL.z) < 30 || Math.hypot(x - FARM.x, z - FARM.z) < 26 || Math.hypot(x - LAIR.x, z - LAIR.z) < 24 || (typeof naCapital === 'function' && naCapital(x, z, 6))) continue;   /* nada de tronco caído na capital (Rone, 04/12) */
       if (n % 2) place('tree_stump_01', x, z, R(0.5, 0.8), R(0, TAU), 0.5); else place('dead_tree_trunk_02', x, z, R(0.7, 1.0), R(0, TAU), 1.0);
       n++;
     }
     // rochas com musgo nas bordas da floresta
     for (let i = 0, k = 0; i < 300 && k < 14; i++) {
       const x = R(-WX + 20, 30), z = R(-WZ + 10, WZ - 10);
-      if (!freeSpot(x, z, 7) || Math.hypot(x - VIL.x, z - VIL.z) < 34) continue;
+      if (!freeSpot(x, z, 7) || Math.hypot(x - VIL.x, z - VIL.z) < 34 || (typeof naCapital === 'function' && naCapital(x, z, 3))) continue;
       place('rock_moss_set_01', x, z, R(0.9, 1.6), R(0, TAU), 1.4); k++;
     }
     // Vila de Solmira: barris, caixotes, lanternas e baldes junto às casas e à praça
-    const villageHouses = [[-125, -22], [-105, -30], [-84, -24], [-127, 22], [-104, 30], [-84, 22], [-135, -6]];
+    const villageHouses = [[-125, -22], [-84, -24], [-127, 22], [-84, 22], [-135, -6]];   // (as do meio, norte e sul, saíram: ali passam as avenidas da capital)
     villageHouses.forEach(([hx, hz], i) => {
       const a = Math.atan2(VIL.x - hx, VIL.z - hz), sx = Math.cos(a) * 3.6, sz = -Math.sin(a) * 3.6;
       const fx = hx + Math.sin(a) * 3.2, fz = hz + Math.cos(a) * 3.2;
@@ -101,7 +101,7 @@ const Props = (() => {
     // Forja do Ferreiro Doran
     place('wooden_barrels_01', VIL.x - 13.1, VIL.z - 11.2, 1.0, 0.3, 0.8); place('wooden_crate_01', VIL.x - 16.4, VIL.z - 8, 0.6, 0.5, 0.5);
     // Sítio
-    place('wooden_crate_01', FARM.x - 12, FARM.z - 5, 0.7, 0.2, 0.6); place('wooden_bucket_01', FARM.x - 3, FARM.z + 3.3, 0.45, 0, 0);
+    place('wooden_crate_01', FARM.x - 13.2, FARM.z - 7.6, 0.7, 0.2, 0.6);/* era em cima do Mestre de Obras: ele parecia preso numa caixa */ place('wooden_bucket_01', FARM.x - 3, FARM.z + 3.3, 0.45, 0, 0);
     place('wooden_barrels_01', FARM.x - 14, FARM.z + 4, 1.1, 1.2, 0.9);
     // Oásis de Kharum
     [[106, 35], [124, 34], [131, 37]].forEach(([x, z], i) => { place('wooden_crate_01', x + 2, z + 1, 0.7, i, 0.6); place('wine_barrel_01', x - 2.2, z + 1.2, 0.95, 0, 0.6); });

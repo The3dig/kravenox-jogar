@@ -232,7 +232,7 @@ const Valdora = (() => {
   const ARO = new THREE.TorusGeometry(0.5, 0.03, 4, 18).rotateX(Math.PI / 2);
   (function camp() {
     const tentM = [0x8a7a5a, 0x6a5a48, 0x7a4a3a, 0x5a6a5a].map(c => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
-    [[-12, -8, 0.4], [12, -9, -0.6], [-14, 8, 2.6], [14, 10, 3.6]].forEach(([dx, dz, r], i) => {
+    [[-12, -8, 0.4], [14, -6.5, -0.6], [-14, 8, 2.6], [14, 10, 3.6]].forEach(([dx, dz, r], i) => {   /* a do nordeste encostava na estrada */
       const x = CAMP.x + dx, z = CAMP.z + dz, y = h(x, z);
       const tg = new THREE.Group(); tg.position.set(x, y, z); tg.rotation.y = r; ARQ.add(tg);
       // tenda de pano caído: perfil curvo, barra ondulada e uma aba aberta na frente
@@ -247,25 +247,107 @@ const Valdora = (() => {
     const fx = CAMP.x, fz = CAMP.z + 2;
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), stoneD); s.position.set(fx + Math.cos(a) * 0.9, h(fx, fz) + 0.15, fz + Math.sin(a) * 0.9); ARQ.add(s); }
     fire(fx, h(fx, fz) - 0.2, fz, 0.9); addOb(fx, fz, 1.0);
-    [[-5, 12], [6, -12], [9, -10]].forEach(([dx, dz]) => { const x = CAMP.x + dx, z = CAMP.z + dz; const b = new THREE.Mesh(BARRIL, woodM); b.position.set(x, h(x, z), z); b.rotation.y = rand(0, 3); ARQ.add(b); for (const yy of [0.2, 0.9]) { const a2 = new THREE.Mesh(ARO, charM2); a2.position.set(x, h(x, z) + yy, z); ARQ.add(a2); } addOb(x, z, 0.8); });
+    [[-5, 12], [-7, -12.5], [-9, -12]].forEach(([dx, dz]) => {   /* dois barris ficavam em cima da estrada */ const x = CAMP.x + dx, z = CAMP.z + dz; const b = new THREE.Mesh(BARRIL, woodM); b.position.set(x, h(x, z), z); b.rotation.y = rand(0, 3); ARQ.add(b); for (const yy of [0.2, 0.9]) { const a2 = new THREE.Mesh(ARO, charM2); a2.position.set(x, h(x, z) + yy, z); ARQ.add(a2); } addOb(x, z, 0.8); });
   })();
 
   // ---------------------------------------------------------------- Passagem do Norte (nos dois mapas): arco de pedra com névoa negra
   const SWIRL = ctex(128, 128, g => { g.translate(64, 64); const r = g.createRadialGradient(0, 0, 0, 0, 0, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(-64, -64, 128, 128); for (let k = 0; k < 5; k++) { g.rotate(TAU / 5); g.beginPath(); for (let t = 0; t < 1; t += 0.02) g.lineTo(Math.cos(t * 5) * t * 60, Math.sin(t * 5) * t * 60); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 4; g.stroke(); } });
-  const swirls = [];
+  const swirls = [], nevoas = [];
+  const NEVOA = ctex(256, 256, g => { g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 70; i++) { const x = Math.random() * 256, y = Math.random() * 256, r0 = 20 + Math.random() * 60, r = g.createRadialGradient(x, y, 0, x, y, r0); r.addColorStop(0, `rgba(255,255,255,${0.18 + Math.random() * 0.25})`); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(x - r0, y - r0, r0 * 2, r0 * 2); }
+    const v = g.createRadialGradient(128, 150, 10, 128, 140, 150); v.addColorStop(0, 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 256, 256); });
+  // ---------------------------------------------------------------- portais entre mapas (pedido do Rone 05/12: "maiores, melhores e bem informados")
+  // cada portal leva a cor da região de destino, uma placa com o nome, o nível e os lugares de lá, braseiros, coluna de luz e um aviso na tela ao chegar perto
+  const DESTINO = [
+    [/Praia/, 'Praia de Cômodo', 'Nv 18–34', 'Vila de Cômodo · Farol · Pesca', 0x38d8e8],
+    [/Valdora/, 'Terras de Valdora', 'Nv 24–40', 'Acampamento · Ruínas', 0xffa040],
+    [/Floresta/, 'Floresta Morta', 'Nv 40–55', 'Clareira de Lira · Templo da Raiz', 0x6aff9a],
+    [/Vale/, 'Vale dos Mortos', 'Nv 55–72', 'Vigília do Vale · Ponte dos Mortos', 0xb8c4ff],
+    [/Reino/, 'Reino Quebrado', 'Nv 1–22', 'Solmira · Areias Rubras · Cratera', 0xffd050],
+  ];
+  const PORTAIS = [], chamas = [], faiscas = [];
+  const FEIXE = ctex(16, 128, g => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.6, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, 16, 128); });
+  const corCss = c => '#' + c.toString(16).padStart(6, '0');
+  function placa(d) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 300; const x2 = c.getContext('2d'), cor = corCss(d[4]);
+    x2.fillStyle = 'rgba(14,10,20,.88)'; x2.beginPath(); x2.roundRect(8, 8, 1008, 284, 34); x2.fill();
+    x2.strokeStyle = cor; x2.lineWidth = 8; x2.stroke(); x2.strokeStyle = 'rgba(255,230,180,.35)'; x2.lineWidth = 2; x2.beginPath(); x2.roundRect(24, 24, 976, 252, 24); x2.stroke();
+    x2.textAlign = 'center'; x2.fillStyle = '#e8d8b8'; x2.font = 'bold 34px Georgia'; x2.fillText('PORTAL PARA', 512, 72);
+    x2.fillStyle = '#fff4e0'; x2.font = 'bold 86px Georgia'; x2.shadowColor = cor; x2.shadowBlur = 22; x2.fillText(d[1], 512, 162); x2.shadowBlur = 0;
+    x2.fillStyle = cor; x2.font = 'bold 46px Georgia'; x2.fillText(d[2], 512, 224);
+    x2.fillStyle = '#cfc2ae'; x2.font = '32px Georgia'; x2.fillText(d[3], 512, 266);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  // névoa saindo do portal na cor do destino (06/12, Rone: "deixa uma névoa na cor saindo, não esse negócio girando")
+  const PUFF2 = ctex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  const fumos = [];
+  function nevoaSaindo(g, cor, w, h, y0 = 0) {
+    const n = TOUCH ? 10 : 16;
+    for (let i = 0; i < n; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF2, color: cor, transparent: true, depthWrite: false, opacity: 0, toneMapped: false }));
+      g.add(sp); fumos.push({ sp, t: i / n, x0: rand(-w / 2, w / 2) * 0.8, y1: y0 + rand(0.4, h * 0.55), lado: i % 2 ? 1 : -1, w, h, v: rand(0.12, 0.2) });
+    }
+  }
+  function fumosUpdate(dt) {
+    for (const f of fumos) {
+      if (!f.sp.parent || !f.sp.parent.visible) continue;
+      f.t += dt * f.v; if (f.t >= 1) { f.t -= 1; f.x0 = rand(-f.w / 2, f.w / 2) * 0.8; f.y1 = rand(0.4, f.h * 0.55); }
+      const t = f.t; f.sp.position.set(f.x0 * (1 + t * 0.6), f.y1 + t * 1.6, f.lado * (0.3 + t * 4.5));
+      f.sp.scale.setScalar(1.6 + t * 4.2); f.sp.material.opacity = Math.sin(Math.PI * t) * 0.55;
+    }
+  }
   function arch(parent, x, z, ry, label, y) {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
+    const d = DESTINO.find(e => e[0].test(label)) || [null, label, '', '', 0xb070ff], cor = d[4];
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(1.35); parent.add(g);
     const sm = PM('pedra.jpg', [1, 3], 0x8a8098);
     const pf = new THREE.Shape(); pf.moveTo(-3.7, 0); pf.lineTo(-2.3, 0); pf.lineTo(-2.3, 6); pf.quadraticCurveTo(-2.3, 8.2, 0, 8.7); pf.quadraticCurveTo(2.3, 8.2, 2.3, 6); pf.lineTo(2.3, 0); pf.lineTo(3.7, 0); pf.lineTo(3.7, 7.4); pf.quadraticCurveTo(3.5, 9.6, 0, 10.2); pf.quadraticCurveTo(-3.5, 9.6, -3.7, 7.4); pf.lineTo(-3.7, 0);
     const pg = new THREE.ExtrudeGeometry(pf, { depth: 1.3, bevelEnabled: true, bevelSize: 0.18, bevelThickness: 0.18, bevelSegments: 2 }); pg.translate(0, 0, -0.65); uvEscala(pg);
     const p = new THREE.Mesh(pg, sm); p.castShadow = true; g.add(p);
     for (const sx of [-3, 3]) { const b = new THREE.Mesh(blocoGeo(2, 1, 2.1, 0.12), sm); b.position.set(sx, 0.4, 0); g.add(b); }
-    const ped = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0xb070ff, toneMapped: false })); ped.scale.y = 1.6; ped.position.set(0, 9.4, 0.9); g.add(ped);
-    const sw = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ map: SWIRL, color: 0x9a6aff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); sw.scale.y = 1.4; sw.position.y = 3.8; g.add(sw); swirls.push(sw);
-    const dk = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7.6), new THREE.MeshBasicMaterial({ color: 0x08040c })); dk.position.set(0, 3.8, -0.25); g.add(dk);
-    const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x2 = c.getContext('2d'); x2.fillStyle = 'rgba(16,8,24,.8)'; x2.fillRect(0, 0, 512, 96); x2.strokeStyle = '#b070ff'; x2.lineWidth = 4; x2.strokeRect(2, 2, 508, 92); x2.fillStyle = '#f2d8ff'; x2.font = 'bold 40px Georgia'; x2.textAlign = 'center'; x2.fillText(label, 256, 62);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); sp.scale.set(6, 1.1, 1); sp.position.y = 11.6; g.add(sp);
-    addOb(x + Math.cos(ry) * 3, z - Math.sin(ry) * 3, 1.0); addOb(x - Math.cos(ry) * 3, z + Math.sin(ry) * 3, 1.0);
+    /* chão de pedra e degrau dos dois lados */
+    const piso = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5, 0.3, 28), PM('pedra.jpg', [2, 2], 0x7a7488)); piso.scale.z = 0.62; piso.position.y = 0.05; piso.receiveShadow = true; g.add(piso);
+    /* frisos de luz no arco e a pedra do alto, na cor do destino */
+    const bril = new THREE.MeshBasicMaterial({ color: cor, toneMapped: false });
+    const fr = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-2.45, 0.6], [-2.45, 6], [-1.6, 8.1], [0, 8.85], [1.6, 8.1], [2.45, 6], [2.45, 0.6]].map(([a, b2]) => new THREE.Vector3(a, b2, 0))), 48, 0.07, 6), bril);
+    for (const zz of [0.86, -0.86]) { const f2 = fr.clone(); f2.position.z = zz; g.add(f2); }
+    const ped = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), bril); ped.scale.y = 1.6; ped.position.set(0, 10.9, 0); g.add(ped);
+    const feixe = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.1, 34, 12, 1, true), new THREE.MeshBasicMaterial({ map: FEIXE, color: cor, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); feixe.position.y = 10.9 + 17; g.add(feixe);
+    nevoaSaindo(g, cor, 4.4, 8.2);   /* antes: uma espiral girando no meio (feia, Rone 06/12) */
+    // 🌫️ por dentro: a abertura inteira cheia de névoa brilhante que gira (pedido do Rone: "por dentro estão horríveis, deixa cheio e enfumaçado")
+    const ab = new THREE.Shape(); ab.moveTo(-2.3, 0); ab.lineTo(-2.3, 6); ab.quadraticCurveTo(-2.3, 8.2, 0, 8.7); ab.quadraticCurveTo(2.3, 8.2, 2.3, 6); ab.lineTo(2.3, 0); ab.closePath();
+    const abG = new THREE.ShapeGeometry(ab, 16), uv = abG.attributes.uv, ps = abG.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + 2.3) / 4.6, ps.getY(i) / 8.7);
+    const cc = new THREE.Color(cor), escuro = cc.clone().multiplyScalar(0.22), claro = cc.clone().lerp(new THREE.Color(0xffffff), 0.6);
+    const fundo = new THREE.Mesh(abG, new THREE.MeshBasicMaterial({ color: escuro, side: THREE.DoubleSide, toneMapped: false })); fundo.position.z = 0; g.add(fundo);
+    for (const [k, c2, op] of [[0, cc, 0.85], [1, claro, 0.45], [2, cc, 0.55]]) { const t = NEVOA.clone(); t.center.set(0.5, 0.5); t.needsUpdate = true;
+      const n = new THREE.Mesh(abG, new THREE.MeshBasicMaterial({ map: t, color: c2, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); n.position.z = 0.12 + k * 0.14; n.renderOrder = 2 + k; g.add(n); nevoas.push({ m: n, k }); const n2 = n.clone(); n2.material = n.material.clone(); n2.material.map = t; n2.position.z = -n.position.z; g.add(n2); nevoas.push({ m: n2, k }); }   /* dos dois lados do arco */
+    /* braseiros dos dois lados, com fogo na cor do destino */
+    for (const sx of [-4.9, 4.9]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 1.7, 8), sm); col.position.set(sx, 0.85, 0); g.add(col);
+      const taca = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.45, 0.55, 10), PM('pedra.jpg', [1, 1], 0x5a5060)); taca.position.set(sx, 1.95, 0); g.add(taca);
+      for (const [r, hh, c2, op] of [[0.62, 1.7, cc, 0.75], [0.36, 1.2, claro, 0.9]]) { const fo = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 8, 1, true), new THREE.MeshBasicMaterial({ color: c2, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); fo.position.set(sx, 2.2 + hh / 2, 0); g.add(fo); chamas.push({ m: fo, y: 2.2, hh, f: Math.random() * 9 }); }
+    }
+    /* faíscas subindo dentro da abertura */
+    { const N = TOUCH ? 18 : 34, pos = new Float32Array(N * 3), sd = []; for (let i = 0; i < N; i++) { sd.push([rand(-2, 2), rand(0, 8), rand(0.6, 1.4)]); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pt = new THREE.Points(geo, new THREE.PointsMaterial({ color: claro, size: 0.22, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); pt.frustumCulled = false; g.add(pt); faiscas.push({ pos, sd, geo }); }
+    /* placa grande no alto: destino, nível e lugares */
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: placa(d), transparent: true, depthWrite: false })); sp.scale.set(8, 2.34, 1); sp.position.y = 13.2; g.add(sp);
+    const ow = new THREE.Vector3(); g.updateWorldMatrix(true, false); g.getWorldPosition(ow);
+    PORTAIS.push({ x: ow.x, z: ow.z, d });
+    addOb(x + Math.cos(ry) * 4, z - Math.sin(ry) * 4, 1.3); addOb(x - Math.cos(ry) * 4, z + Math.sin(ry) * 4, 1.3);
+    addOb(x + Math.cos(ry) * 6.6, z - Math.sin(ry) * 6.6, 1.0); addOb(x - Math.cos(ry) * 6.6, z + Math.sin(ry) * 6.6, 1.0);
+  }
+  // aviso na tela quando a pessoa chega perto de um portal
+  let avisoEl = null, avisoDe = null, avisoT = 0;
+  function avisoPortal() {
+    if (avisoEl) avisoEl.classList.remove('on'); return;   /* o aviso no alto da tela saiu (Rone 06/12: "tá ruim, tira"); o nome fica na estela do portal */
+    let m = null, md = Infinity; for (const q of PORTAIS) { const dd = Math.hypot(P.x - q.x, P.z - q.z); if (dd < (q.r || 16) && dd < md) { md = dd; m = q; } }
+    if (m === avisoDe) { if (m && avisoEl && avisoEl.classList.contains('on') && performance.now() - avisoT > 5000) avisoEl.classList.remove('on'); return; }   /* some sozinho em 5 s (Rone 06/12: "não sai de jeito nenhum") */
+    avisoDe = m; avisoT = performance.now();
+    if (!avisoEl) { avisoEl = document.createElement('div'); avisoEl.id = 'portal-aviso'; document.body.appendChild(avisoEl); }
+    if (!m) { avisoEl.classList.remove('on'); return; }
+    const d = m.d, nv = d[2] && d[2].match(/\d+/), lv = typeof P.lv === 'number' && nv && P.lv + 5 < +nv[0] ? ' pa-perigo' : '';
+    avisoEl.innerHTML = `${typeof uiIc === 'function' ? uiIc('ic_mapa', 'pa-ic') : ''}<div><small>Portal para</small><b>${d[1]}</b><span class="pa-lv${lv}">${d[2]}${lv ? ' · perigoso para você' : ''}</span><i>${d[3]}</i></div>`;
+    avisoEl.style.setProperty('--pc', corCss(d[4])); avisoEl.classList.add('on');
   }
   arch(scene, VGATE_R.x, VGATE_R.z - 1, Math.PI, 'Estrada de Valdora ↑', groundY(VGATE_R.x, VGATE_R.z - 1));
   arch(G, VGATE_V.x, VGATE_V.z + 1, 0, 'Reino Quebrado ↓', h(VGATE_V.x, VGATE_V.z + 1));
@@ -297,7 +379,9 @@ const Valdora = (() => {
     const N = TOUCH ? 90 : 180, pos = new Float32Array(N * 3), sd = [];
     for (let i = 0; i < N; i++) sd.push([rand(-22, 22), rand(0, 14), rand(-22, 22), rand(0.4, 1.1)]);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xb8a8a0, size: 0.14, transparent: true, opacity: 0.7, depthWrite: false })); pts.frustumCulled = false; G.add(pts);
+    // floco redondo e macio (sem textura cada ponto virava um quadradinho: "a fumaça que cai é quadrada")
+    const floco = ctex(32, 32, g => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xb8a8a0, size: 0.22, map: floco, transparent: true, opacity: 0.75, depthWrite: false, alphaTest: 0.02 })); pts.frustumCulled = false; G.add(pts);
     return { pts, pos, sd, N };
   })();
 
@@ -346,13 +430,17 @@ const Valdora = (() => {
     cool -= dt;
     const v = inVal(P.z) && P.x < 250 && P.x > -250; if (v !== inside) setInside(v);          // x > 250 é a Floresta Morta
     esconderReino(inVal(P.z) || inTower(P.z));
-    for (const s of swirls) { s.rotation.z -= dt * 1.2; s.material.opacity = 0.75 + Math.sin(time * 3) * 0.2; }
+    fumosUpdate(dt);
+    for (const c of chamas) { const k = 1 + Math.sin(time * 9 + c.f) * 0.12 + Math.sin(time * 23 + c.f) * 0.06; c.m.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); c.m.position.y = c.y + c.hh * k / 2; c.m.rotation.y += dt * 2; }
+    for (const f of faiscas) { for (let i = 0; i < f.sd.length; i++) { const s2 = f.sd[i]; s2[1] += dt * s2[2]; if (s2[1] > 8.4) { s2[1] = 0; s2[0] = rand(-2, 2); } f.pos[i * 3] = s2[0] + Math.sin(time * 2 + i) * 0.15; f.pos[i * 3 + 1] = s2[1]; f.pos[i * 3 + 2] = Math.sin(i * 7.3) * 0.3; } f.geo.attributes.position.needsUpdate = true; }
+    avisoPortal();
+    for (const n of nevoas) { n.m.material.map.rotation += dt * (n.k ? -0.07 : 0.05); n.m.material.map.offset.y = Math.sin(time * 0.4 + n.k) * 0.05; }
     // a passagem só funciona de novo depois que a pessoa se afasta dela
     const dR = Math.hypot(P.x - VGATE_R.x, P.z - VGATE_R.z), dV = Math.hypot(P.x - VGATE_V.x, P.z - VGATE_V.z);
     if (!armada && (v ? dV : dR) > 7) armada = true;
     if (!P.dead && cool <= 0 && armada) {
-      if (!v && !inTower(P.z) && dR < 3.4) { cool = 1.5; armada = false; go('valdora'); return; }
-      if (v && dV < 3.4) { cool = 1.5; armada = false; go('reino'); return; }
+      if (!v && !inTower(P.z) && dR < 3.4) { if (!portalTravado()) { cool = 1.5; armada = false; go('valdora'); return; } }
+      if (v && dV < 3.4) { if (!portalTravado()) { cool = 1.5; armada = false; go('reino'); return; } }
     }
     if (!v) return;
     for (const f of fires) { const k = time * 9 + f.ph; f.f.scale.set(1.2 * f.s * (1 + Math.sin(k) * 0.08), 2.2 * f.s * (1 + Math.sin(k * 1.3) * 0.12), 1); f.gl.material.opacity = 0.32 + Math.sin(k * 0.7) * 0.08; }
@@ -361,5 +449,5 @@ const Valdora = (() => {
     const A = ash; for (let i = 0; i < A.N; i++) { const s = A.sd[i]; s[1] -= dt * s[3]; if (s[1] < 0) s[1] = 14; A.pos[i * 3] = P.x + s[0] + Math.sin(time * 0.5 + i) * 0.6; A.pos[i * 3 + 1] = P.y + s[1]; A.pos[i * 3 + 2] = P.z + s[2]; }
     A.pts.geometry.attributes.position.needsUpdate = true;
   }
-  return { h, out, update, map, dRoad, arch, get inside() { return inside; } };
+  return { h, out, update, map, dRoad, arch, PORTAIS, FEIXE, avisoPortal, nevoaSaindo, fumosUpdate, NEVOA, get inside() { return inside; } };
 })();

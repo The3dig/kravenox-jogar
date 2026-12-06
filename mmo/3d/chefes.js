@@ -25,19 +25,24 @@ const Chefes = (() => {
     SPR_MOBS[k] = { img: B.img, h: B.h };
   }
 
-  const SLOT = 20 * 60e3, START = 3 * 60e3, LIFE = 15 * 60e3;   // ms: a cada 20 min, aparece aos 3 min e fica 15
+  // ⏰ pedido do Wesley e do Rone (01/12): horário fixo como no Ragnarok. Janela de 30 min e os 4 chefes em rodízio,
+  // sempre na mesma ordem: cada MVP aparece de 2 em 2 horas (antes era sorteio a cada 20 min e às vezes passava de 4 h).
+  const SLOT = 30 * 60e3, START = 1 * 60e3, LIFE = 17 * 60e3;   // (era 3 + 15 min: o Balhuk tirou metade da Larva-Mãe e ela foi embora no meio da luta)   // ms: a cada 20 min, aparece aos 3 min e fica 15
   const KEYS = Object.keys(BOSSES);
   const hash = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   let cur = null, curSlot = -1, warned = -1, preWarned = -1;
   const slotNow = () => Math.floor(Date.now() / SLOT);
-  const plan = s => { const k = KEYS[hash(s) % KEYS.length], B = BOSSES[k]; return { k, B, spot: B.spots[hash(s * 7 + 3) % B.spots.length] }; };
+  const plan = s => { const k = KEYS[((s % KEYS.length) + KEYS.length) % KEYS.length], B = BOSSES[k]; return { k, B, spot: B.spots[hash(s * 7 + 3) % B.spots.length] }; };
   const tIn = () => Date.now() % SLOT;                                  // ms desde o começo da janela
   const mine = s => (P.fb && P.fb.s === s ? P.fb.d : 0);
   function addDmg(d) { const s = slotNow(); if (!P.fb || P.fb.s !== s) P.fb = { s, d: 0 }; P.fb.d += d; }
   const sharedHp = (m, s) => m.maxHp - mine(s) - (typeof Net !== 'undefined' && Net.fbOthers ? Net.fbOthers(s) : 0);
 
   function spawn(k, s, spot) {
-    const B = BOSSES[k], [x, z] = spot;
+    const B = BOSSES[k]; let [x, z] = spot;
+    // pedido do Rone: o Guerreiro Cristalizado nasceu dentro de uma casa do Oásis. Ponto ocupado ou dentro de vila: procura um lugar livre perto
+    const ruim = (a, b) => blocked(a, b, 2.2) || (typeof naCidadeXZ === 'function' && naCidadeXZ(a, b)) || (typeof isWater === 'function' && isWater(a, b));
+    if (ruim(x, z)) { busca: for (let r = 6; r <= 60; r += 6) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + r, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r; if (!ruim(nx, nz)) { x = nx; z = nz; break busca; } } }
     const m = spawnMob(k, null, { x, z });
     m.noRespawn = true; m.fbSlot = s; cur = m; curSlot = s;
     const left = Math.max(1, Math.round((START + LIFE - tIn()) / 60e3));
@@ -55,6 +60,7 @@ const Chefes = (() => {
   function onKill(m) {
     const B = BOSSES[m.type]; if (!B) return;
     P.fbDone = m.fbSlot;
+    if (typeof Net !== 'undefined' && Net.send) Net.send({ t: 'mvpmorte', id: 'fb:' + m.type, s: m.fbSlot, mvp: true, nome: B.name, lugar: B.where, x: Math.round(m.x), z: Math.round(m.z) });   // 👑 painel de MVP: quem derrubou este chefe de campo
     if (Math.random() < 0.1) { const pool = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'carta' && id !== 'carta_kravenox'); drops.push(makeDrop(pool[Math.floor(Math.random() * pool.length)], 1, m.x, m.z + 1.5)); }
     for (let i = 0; i < 4; i++) drops.push(makeDrop('zeny', irand(...B.zeny) >> 2, m.x + rand(-3, 3), m.z + rand(-3, 3)));
     const n = typeof Net !== 'undefined' ? Net.count : 1;
@@ -65,9 +71,11 @@ const Chefes = (() => {
   }
   function update(dt) {
     if (!running) return;
-    const s = slotNow(), t = tIn(), { k, B, spot } = plan(s), alive = t >= START && t < START + LIFE && P.fbDone !== s;
+    const s = slotNow(), t = tIn(), { k, B, spot } = plan(s);
+    const lutando = cur && !cur.dead && curSlot === s && cur.lastHit && time - cur.lastHit < 30 && t < SLOT - 20e3;   // no meio da luta ele não vai embora (até o fim da janela de 20 min)
+    const alive = ((t >= START && t < START + LIFE) || lutando) && P.fbDone !== s;
     if (!alive) {
-      if (cur && !cur.dead) remove(cur, `💨 <b>${cur.d.name}</b> foi embora. Outro chefe aparece em alguns minutos.`);
+      if (cur && !cur.dead) { const nm = cur.d.name; remove(cur, `💨 <b>${nm}</b> foi embora (o tempo dele acabou). Outro chefe aparece em poucos minutos: veja no 👑.`); if (typeof Anuncio !== 'undefined') Anuncio.mostrar({ ic: '💨', cor: 'azul', tag: 'CHEFE DE CAMPO', titulo: `${nm} foi embora`, sub: 'O tempo dele acabou. O próximo chefe aparece em poucos minutos (veja no 👑).', seg: 7 }); }
       cur = null;
       if (t < START && t > START - 30e3 && preWarned !== s) { preWarned = s; log(`🌑 A terra treme ${B.where}... um chefe de campo vai aparecer.`, 'sys'); }
       return;
@@ -81,7 +89,9 @@ const Chefes = (() => {
       return;
     }
     cur.hp = Math.min(cur.hp, hp);
-    if (t > START + LIFE - 120e3 && warned !== s) { warned = s; log(`⏳ <b>${cur.d.name}</b> vai embora em 2 minutos.`, 'sys'); }
+    if (t > START + LIFE - 180e3 && warned !== s) { warned = s; log(`⏳ <b>${cur.d.name}</b> vai embora em 3 minutos (se estiverem lutando com ele, ele fica até o fim da luta).`, 'bad'); if (typeof banner === 'function') banner(`⏳ ${cur.d.name.toUpperCase()}: 3 MINUTOS`); }
+    { const resta = Math.max(0, Math.ceil(((lutando && t >= START + LIFE ? SLOT - 20e3 : START + LIFE) - t) / 60e3)), sp = cur.lab && cur.lab.querySelector('span'), txt = `${cur.d.name} <small>Nv ${cur.d.lv} · ⏳ ${resta} min</small>`;
+      if (sp && sp.dataset.t !== txt) { sp.dataset.t = txt; sp.innerHTML = txt; } }   // o nome mostra quanto tempo ele ainda fica
   }
   // para a ajuda
   function status() {
@@ -138,9 +148,9 @@ const Chefes = (() => {
         if (!naRampa && !blocked(tx, tz, 0.45)) { m.x = tx; m.z = tz; } Audio8.sfx('boom'); ring(tx, tz, 4, 0xff6a30, 0.5);
         if (typeof VFX !== 'undefined') { VFX.wave(tx, tz, 4.5, 0xff8a40, 0.5); VFX.flash(new THREE.Vector3(tx, groundY(tx, tz) + 1, tz), 0xff8a40, 4); }
         if (Math.hypot(P.x - tx, P.z - tz) < 4) hurtPlayer(m, 1.8); };
-      warns.push(w); log(`⚠️ <b>${m.d.name}</b> vai saltar! Saia do círculo vermelho!`, 'bad');
+      warns.push(w); log(`⚠️ <b>${m.d.name}</b> vai saltar! Saia do círculo vermelho!`, 'bad'); falaMagia(m.x, groundY(m.x, m.z) + (m.model.h || 2) + 0.8, m.z, '💥 Salto Esmagador!');
     } else {                                                             // pancada em volta
-      const w = warn(m.x, m.z, 6.5, 1.1); m.busy = 1.15;
+      const w = warn(m.x, m.z, 6.5, 1.1); m.busy = 1.15; falaMagia(m.x, groundY(m.x, m.z) + (m.model.h || 2) + 0.8, m.z, '🌋 Tremor da Terra!');
       w.boom = () => { if (m.dead) return; Audio8.sfx('boom'); ring(m.x, m.z, 6.5, 0xe0a050, 0.6);
         if (typeof VFX !== 'undefined') { VFX.wave(m.x, m.z, 7, 0xffa040, 0.55); VFX.flash(new THREE.Vector3(m.x, groundY(m.x, m.z) + 1, m.z), 0xffa040, 4); }
         if (Math.hypot(P.x - m.x, P.z - m.z) < 6.5) hurtPlayer(m, 2.2); };
@@ -148,7 +158,16 @@ const Chefes = (() => {
     }
     return true;
   }
-  return { ai, update, onKill, status, addDmg, BOSSES };
+  // agenda de cada chefe para o painel 👑 (é a mesma para todos os jogadores): vivo agora? quando aparece de novo? onde?
+  function agenda() {
+    const s0 = slotNow(), t = tIn(), agora = Date.now();
+    return KEYS.map(k => {
+      const B = BOSSES[k], p0 = plan(s0), vivo = p0.k === k && t >= START && t < START + LIFE && P.fbDone !== s0;
+      let prox = null; for (let s = s0 + (p0.k === k && t >= START ? 1 : 0); s < s0 + 400; s++) { const q = plan(s); if (q.k === k) { prox = { em: s * SLOT + START - agora, spot: q.spot }; break; } }
+      return { k, B, vivo, fim: vivo ? s0 * SLOT + START + LIFE - agora : 0, spot: vivo ? p0.spot : prox ? prox.spot : B.spots[0], prox, hp: vivo && cur && !cur.dead && cur.type === k ? Math.max(0, Math.round(sharedHp(cur, s0) / cur.maxHp * 100)) : 0 };
+    });
+  }
+  return { ai, update, onKill, status, addDmg, BOSSES, agenda };
 })();
 
 // =====================================================================
@@ -166,7 +185,7 @@ const Alfas = (() => {
       drops: d.drops.map(([id, ch]) => [id, ITEMS[id] && (ITEMS[id].kind === 'equip' || ITEMS[id].kind === 'carta') ? Math.min(1, ch * (ITEMS[id].kind === 'carta' ? 6 : 5)) : Math.min(1, ch * 2)]) };
     SPR_MOBS['alfa_' + t] = { ...s, h: s.h * 1.6 };
   }
-  const FIRST = 90, EVERY = 240, LIFE = 480;   // segundos
+  const FIRST = 90, EVERY = 600, LIFE = 480;   // segundos (pedido do Rone: alfa de 10 em 10 minutos)
   let wait = FIRST, cur = null, life = 0;
   function where() {
     for (const sp of SPAWNS) if (sp.area && BASE.includes(sp.type) && P.x > sp.area[0] && P.x < sp.area[1] && P.z > sp.area[2] && P.z < sp.area[3]) return sp;
@@ -203,7 +222,8 @@ const Alfas = (() => {
     if (!m.d.alfa) return;
     banner(`⭐ ${m.d.name} derrotado!`);
     P.alfaKills = (P.alfaKills || 0) + 1;
+    if (typeof Net !== 'undefined' && Net.send && m.d.base) Net.send({ t: 'mvpmorte', id: 'al:' + m.d.base, nome: m.d.name });   // 👑 painel: quem matou por último
     if (cur === m) { cur = null; wait = EVERY; }
   }
-  return { update, onKill, get cur() { return cur; } };
+  return { get espera() { return cur && !cur.dead ? 0 : Math.max(0, wait); }, get regiao() { const sp = where(); return sp ? sp.type : null; }, update, onKill, BASE, get cur() { return cur; } };
 })();

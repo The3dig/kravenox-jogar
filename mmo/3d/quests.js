@@ -56,6 +56,13 @@ const Quests = (() => {
     { id: 'h5', type: 'principal', giver: 'Náufraga Ilene', req: 'h4', title: 'Vozes que não são suas', txt: 'Os Ecos da Cidade e as Sentinelas Submersas guardam o caminho até o fundo.', steps: [{ kill: 'ecoCidade', n: 12 }, { kill: 'sentinelaSubmersa', n: 10 }], rw: { xp: 380000, zeny: 34000, items: { red: 40 } } },
     { id: 'h6', type: 'principal', giver: 'Náufraga Ilene', req: 'h5', title: 'Onde não há ponte', txt: 'Entre as Torres Rachadas e O Fundo não existe ponte. Não havia chão, mas a cada passo os pés encontravam uma superfície invisível. Atravesse.', steps: [{ kill: 'larvaAbismo', n: 10 }, { reach: [CILHAS[4].x, CILHAS[4].z, 8], label: 'Chegue a O Fundo' }], rw: { xp: 400000, zeny: 36000 } },
     { id: 'h7', type: 'principal', giver: 'Náufraga Ilene', req: 'h6', title: 'A Sombra da Fonte', txt: 'No fundo há uma figura coberta de raízes negras. Ela segura um cristal partido ao meio. As raízes não deixam ninguém chegar perto.', steps: [{ kill: 'sombraFonte', n: 1 }], rw: { xp: 900000, zeny: 90000, items: { raiz_fonte: 1, cristal_tres: 1 } }, lore: 'As raízes se soltam. Por baixo há uma garota, de cabelos longos e olhos dourados. — Lira... — Esse foi o nome que me deram depois. Meu nome é <b>Lyra</b>. Eu sou a irmã que vocês esqueceram. O cristal na mão dela já uniu três irmãos.' },
+    // Rio das Memórias (livro I, cap. 11): a história segue o livro; Ondina e os detalhes do acampamento foram criados para o jogo
+    { id: 'r1', type: 'principal', giver: 'Náufraga Ilene', to: 'Guardiã Ondina', req: 'h7', lv: 86, title: 'O Sétimo Sino', txt: 'Um sino toca e a Cidade Submersa começa a desaparecer. Em O Fundo, na beira norte, a água se abre num redemoinho. Pule: <i>"dessa vez não havia abismo, mas água."</i> Lá embaixo, alguém acampa na margem.', steps: [], rw: { xp: 500000, zeny: 40000 } },
+    { id: 'r2', type: 'principal', giver: 'Guardiã Ondina', req: 'r1', title: 'Rostos sob a água', txt: '<i>"A água brilhava. Sob a superfície havia milhares de pequenas luzes."</i> Algumas memórias se afogaram e voltaram com raiva. Acalme as Memórias Afogadas.', steps: [{ kill: 'memoriaAfogada', n: 14 }], rw: { xp: 560000, zeny: 44000, items: { blue_m: 15 } } },
+    { id: 'r3', type: 'principal', giver: 'Guardiã Ondina', req: 'r2', title: 'Luzes que se perdem', txt: 'Lumes Errantes saem do rio e esquecem para onde iam. Traga de volta os lumes que eles carregam.', steps: [{ kill: 'lumeErrante', n: 12 }, { item: 'lume_memoria', n: 6 }], rw: { xp: 620000, zeny: 48000, items: { red_m: 20 } } },
+    { id: 'r4', type: 'principal', giver: 'Guardiã Ondina', req: 'r3', title: 'Raízes negras saltaram do solo', txt: '<i>"Raízes negras saltaram do solo, cristais explodiram."</i> As raízes chegaram até o rio. Abra caminho até as Galerias Afogadas.', steps: [{ kill: 'raizRio', n: 12 }, { reach: [MILHAS[3].x, MILHAS[3].z, 10], label: 'Chegue às Galerias Afogadas' }], rw: { xp: 680000, zeny: 52000 }, lore: 'Na água, um rosto passa devagar. É uma batalha antiga, de quando o Reino ainda era inteiro. <i>"Milhares de anos de história guardados ali."</i>' },
+    { id: 'r5', type: 'principal', giver: 'Guardiã Ondina', req: 'r4', title: 'Batalhas lembradas', txt: 'Os soldados das batalhas que o rio guarda levantaram da água. Mais adiante, guardas de armadura escura cuidam de uma porta enorme.', steps: [{ kill: 'soldadoMemoria', n: 12 }, { kill: 'guardaEspinhos', n: 8 }, { reach: [MILHAS[4].x, MILHAS[4].z, 9], label: 'Chegue à Porta dos Três Espinhos' }], rw: { xp: 760000, zeny: 58000, items: { red_g: 10 } }, lore: '<i>"Uma porta enorme, diferente de todas as outras. Não tinha fechadura, apenas uma marca no centro: três espinhos."</i>' },
+    { id: 'r6', type: 'principal', giver: 'Guardiã Ondina', req: 'r5', title: 'O Guardião Branco', txt: 'Diante da porta está ele: o Guardião Branco. <i>"Você continua acreditando que pode impedir isso."</i> Derrote-o.', steps: [{ kill: 'guardiaoBrancoRio', n: 1 }], rw: { xp: 1600000, zeny: 140000, items: { espinho_porta: 5 } }, lore: 'O Guardião cai de joelhos, mas sorri de canto. <i>"Quando a Fonte escolher, você terá que escolher também. Entre seu irmão e sua irmã."</i> Atrás dele, a porta continua fechada. Só três mãos juntas abrem a marca dos três espinhos. Pela fresta, uma luz branca, e uma voz que não vem de lugar nenhum: <i>"Filhos. Vocês voltaram."</i>' },
     // ---------------- secundárias
     { id: 's1', type: 'secundaria', giver: 'Irmã Celina', title: 'Ervas para os feridos', txt: 'Preciso de Raízes Secas para os unguentos.', steps: [{ item: 'raiz', n: 4 }], rw: { xp: 120, zeny: 80, items: { blue: 3 } } },
     { id: 's2', type: 'secundaria', giver: 'Mercador Bento', title: 'Gosma para o sabão', txt: 'Gosma de Larva faz o melhor sabão da região.', steps: [{ item: 'gosma', n: 8 }], rw: { xp: 100, zeny: 150, items: { anel_raiz: 1 } } },
@@ -82,6 +89,8 @@ const Quests = (() => {
     { id: 'c10', type: 'caca', board: 'clareira', repeat: true, title: 'Armaduras antigas', txt: 'Larvas Antigas carregam pedaços da armadura da Ordem.', steps: [{ kill: 'larvaAntiga', n: 15 }], rw: { xp: 60000, zeny: 8000, items: { blue: 6 } } },
     { id: 'c11', type: 'caca', board: 'vigilia', repeat: true, title: 'Mãos na névoa', txt: 'Ninguém dorme com mãos saindo da terra.', steps: [{ kill: 'maoPalida', n: 15 }], rw: { xp: 130000, zeny: 14000 } },
     { id: 'c12', type: 'caca', board: 'vigilia', repeat: true, title: 'Ossos da ponte', txt: 'A Vigília paga por cada Guarda de Ossos que cai no abismo.', steps: [{ kill: 'guardaOssos', n: 12 }], rw: { xp: 170000, zeny: 18000, items: { blue: 8 } } },
+    { id: 'c15', type: 'caca', board: 'margem', repeat: true, title: 'Rostos que não descansam', txt: 'As Memórias Afogadas sobem até a margem e assustam quem acampa.', steps: [{ kill: 'memoriaAfogada', n: 15 }], rw: { xp: 420000, zeny: 34000 } },
+    { id: 'c16', type: 'caca', board: 'margem', repeat: true, title: 'Soldados de outra era', txt: 'Os Soldados de Memória marcham pelas Galerias como se a guerra não tivesse acabado.', steps: [{ kill: 'soldadoMemoria', n: 12 }], rw: { xp: 520000, zeny: 40000, items: { blue_m: 10 } } },
     { id: 'c13', type: 'caca', board: 'refugio', repeat: true, title: 'Raízes famintas', txt: 'As raízes sobem pelas bordas do Refúgio à noite.', steps: [{ kill: 'raizSuspensa', n: 15 }], rw: { xp: 240000, zeny: 22000 } },
     { id: 'c14', type: 'caca', board: 'refugio', repeat: true, title: 'Calar os ecos', txt: 'Ninguém consegue dormir com vozes que não são de ninguém.', steps: [{ kill: 'ecoCidade', n: 12 }], rw: { xp: 300000, zeny: 26000, items: { blue: 8 } } },
     // ---------------- ocultas (quem dá está escondido pelo mapa)
@@ -113,23 +122,25 @@ const Quests = (() => {
   const available = q => !S().act[q.id] && (q.repeat || !S().done[q.id]) && (!q.req || S().done[q.req]) && (!q.lv || P.lv >= q.lv);
   const npcByName = n => NPCS.find(o => o.name === n);
 
-  // contratos do Quadro de Caça: no máximo 6 por dia (somando os aceitos e os já entregues hoje)
-  const LIM_CACA = 6, hoje = () => new Date().toLocaleDateString('pt-BR');
-  function cacas() { const s = S(); if (!s.caca || s.caca.d !== hoje()) s.caca = { d: hoje(), n: 0 }; return s.caca; }
-  const cacasUsadas = () => cacas().n + Object.keys(S().act).filter(id => byId[id] && byId[id].type === 'caca').length;
+  // contratos do Quadro de Caça: 2 por dia EM CADA QUADRO (pedido do Rone: antes eram 6 somando todos, e quem
+  // gastava tudo em Solmira não tinha motivo para ir às outras cidades). Conta os aceitos e os já entregues hoje.
+  const LIM_CACA = 2, hoje = () => new Date().toLocaleDateString('pt-BR');
+  function cacas() { const s = S(); if (!s.caca || s.caca.d !== hoje() || !s.caca.b) s.caca = { d: hoje(), b: {} }; return s.caca; }
+  const cacasUsadas = city => (cacas().b[city] || 0) + Object.keys(S().act).filter(id => byId[id] && byId[id].type === 'caca' && byId[id].board === city).length;
+  const quadrosAbertos = () => Object.keys(BOARDS).filter(c => cacasUsadas(c) < LIM_CACA);
   function accept(q) {
-    if (q.type === 'caca' && cacasUsadas() >= LIM_CACA) { log(`📋 Você já pegou os <b>${LIM_CACA} contratos de caça de hoje</b>. O quadro abre de novo amanhã.`, 'bad'); Audio8.sfx('miss'); return; }
+    if (q.type === 'caca' && cacasUsadas(q.board) >= LIM_CACA) { const o = quadrosAbertos().map(c => CITY_N[c]); log(`📋 Você já pegou os <b>${LIM_CACA} contratos deste quadro hoje</b>.${o.length ? ` Os quadros de outras cidades ainda têm: ${o.join(', ')}.` : ' Todos os quadros abrem de novo amanhã.'}`, 'bad'); Audio8.sfx('miss'); return; }
     P.qGo = null;
     S().act[q.id] = { k: {} }; Audio8.sfx('buff');
     log(`${TYPE[q.type].dot} Missão aceita: <b style="color:${colorOf(q)}">${q.title}</b>`, 'gold'); save();
   }
   function finish(q) {
     for (const st of q.steps) if (st.item) P.inv[st.item] = Math.max(0, (P.inv[st.item] || 0) - st.n);
-    if (q.type === 'caca') cacas().n++;
+    if (q.type === 'caca') { const c = cacas(); c.b[q.board] = (c.b[q.board] || 0) + 1; }
     delete S().act[q.id]; S().done[q.id] = (S().done[q.id] || 0) + 1;
     const r = q.rw || {}; P.zeny += r.zeny || 0;
     const got = [];
-    for (const [id, n] of Object.entries(r.items || {})) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n}× ${ITEMS[id] ? ITEMS[id].ic + ' ' + ITEMS[id].name : id}`); }
+    for (const [id, n] of Object.entries(r.items || {})) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n}× ${ITEMS[id] ? icoTxt(id) + ' ' + ITEMS[id].name : id}`); }
     Audio8.sfx('coin'); buildHotbar();
     // XP de missão com teto (antes uma missão do Vale dava até 2 níveis): principal até 25% de um nível, secundária 15%, caça 10%
     const tetoXp = Math.round(xpNeed(P.lv) * (q.type === 'principal' ? 0.25 : q.type === 'caca' ? 0.10 : 0.15)), xpQ = r.xp ? Math.min(r.xp, tetoXp) : 0;
@@ -141,7 +152,7 @@ const Quests = (() => {
     if (nx && available(nx) && nx.giver === (q.to || q.giver)) accept(nx);
     save();
   }
-  function rewardTxt(q) { const r = q.rw || {}; return [r.xp ? r.xp + ' XP' : '', r.zeny ? r.zeny + ' cr' : '', ...Object.entries(r.items || {}).map(([id, n]) => `${n}× ${ITEMS[id] ? ITEMS[id].ic + ' ' + ITEMS[id].name : id}`)].filter(Boolean).join(' · '); }
+  function rewardTxt(q) { const r = q.rw || {}; return [r.xp ? r.xp + ' XP' : '', r.zeny ? r.zeny + ' cr' : '', ...Object.entries(r.items || {}).map(([id, n]) => `${n}× ${ITEMS[id] ? icoTxt(id) + ' ' + ITEMS[id].name : id}`)].filter(Boolean).join(' · '); }
   function questCard(q) { return `<b style="color:${colorOf(q)}">${TYPE[q.type].dot} ${q.title}</b> <small>(${TYPE[q.type].n})</small><br>${q.txt}<br>${q.steps.map((st, i) => '▫️ ' + stepTxt(st, i, q)).join('<br>')}<br><small>Recompensa: ${rewardTxt(q)}</small>`; }
 
   // conversa: entrega e oferece missões; "Outros assuntos" volta ao diálogo normal do NPC
@@ -164,22 +175,24 @@ const Quests = (() => {
     for (const q of qs) {
       if (S().act[q.id] && ready(q)) opts.push({ label: `✅ Receber: ${q.title}`, fn: () => { finish(q); setTimeout(() => boardTalk(city), 50); } });
       else if (S().act[q.id]) opts.push({ label: `⏳ ${q.title} (${prog(q, 0)}/${q.steps[0].n})`, fn: () => true });
-      else if (cacasUsadas() >= LIM_CACA) opts.push({ label: `🔒 ${q.title} — amanhã`, fn: () => true });
+      else if (cacasUsadas(city) >= LIM_CACA) opts.push({ label: `🔒 ${q.title} — amanhã (ou em outro quadro)`, fn: () => true });
       else opts.push({ label: `🟢 ${q.title} — ${rewardTxt(q)}`, fn: () => { accept(q); setTimeout(() => boardTalk(city), 50); } });
     }
     P.warps = P.warps || {}; P.warps[city] = 1;            // memória de viagem: só leva a cidades já visitadas
     opts.push({ label: '🧭 Viagem rápida', fn: () => { travel(city); return true; } });
     opts.push({ label: 'Fechar' });
-    dialog('📋 Quadro de Caça', `Contratos de caça da cidade. <b>Até ${LIM_CACA} por dia</b> (somando todos os quadros).<br><small>Hoje: <b>${cacasUsadas()} de ${LIM_CACA}</b>${cacasUsadas() >= LIM_CACA ? ' · o quadro abre de novo amanhã' : ''}</small>`, opts);
+    const u = cacasUsadas(city), outros = quadrosAbertos().filter(c => c !== city).map(c => CITY_N[c]);
+    dialog('📋 Quadro de Caça · ' + CITY_N[city], `Contratos de caça desta cidade. <b>Cada quadro dá ${LIM_CACA} contratos por dia</b>: para fazer mais, viaje e pegue nos quadros das <b>outras cidades</b>.<br><small>Aqui hoje: <b>${u} de ${LIM_CACA}</b>${u >= LIM_CACA ? ' · este quadro abre de novo amanhã' : ''}${outros.length ? `<br>Ainda com contratos hoje: ${outros.join(', ')}` : ''}</small>`, opts);
   }
-  const CITY_N = { solmira: 'Vila de Solmira', kharum: 'Oásis de Kharum', cidadela: 'Cidadela do Cisma', acampamento: 'Acampamento de Valdora', clareira: 'Clareira de Lira', praia: 'Praia de Cômodo', vigilia: 'Vigília do Vale', refugio: 'Refúgio Suspenso' };
+  const CITY_N = { solmira: 'Vila de Solmira', kharum: 'Oásis de Kharum', cidadela: 'Cidadela do Cisma', acampamento: 'Acampamento de Valdora', clareira: 'Clareira de Lira', praia: 'Praia de Cômodo', vigilia: 'Vigília do Vale', refugio: 'Refúgio Suspenso', margem: 'Margem das Memórias' };
   function travel(from) {
     const opts = Object.keys(BOARDS).filter(c => c !== from).map(c => P.warps[c]
-      ? { label: `🧭 ${CITY_N[c]} — 50 cr`, fn: () => {
+      ? { label: `🧭 ${CITY_N[c]} — 50 cr`, html: typeof ARTE_CIDADE !== 'undefined' && ARTE_CIDADE[c] ? `<img class="dest-ic" src="${arteSrc(ARTE_CIDADE[c])}" alt="">🧭 ${CITY_N[c]} — 50 cr` : null, fn: () => {
           if (P.zeny < 50) { log('Coroas insuficientes!', 'bad'); Audio8.sfx('miss'); return; }
           P.zeny -= 50; const b = BOARDS[c]; P.x = b.x + 2.5; P.z = b.z + 2.5; P.y = groundY(P.x, P.z); P.vy = 0;
           Audio8.sfx('buff'); burst(new THREE.Vector3(P.x, P.y + 1, P.z), 0x80c0ff, 30, 4, 0.9); log(`🧭 Você viajou para <b>${CITY_N[c]}</b>.`, 'sys'); } }
       : { label: `🔒 ${CITY_N[c]} — fale com o Guia de lá uma vez`, fn: () => { travel(from); return true; } });
+    if (typeof Central !== 'undefined' && Central) opts.unshift({ label: '🌀 Central das Masmorras (Limiar) — grátis', fn: () => { closeDialog(); Central.ir(); } });   /* Templo, Cripta, Arena e Catacumbas num lugar só (04/12) */
     opts.push({ label: 'Fechar' });
     dialog('🧭 Viagem rápida', 'Leva você até outra cidade que você já visitou. <small>(Cidade nova: fale com o Guia de Viagem de lá uma vez.)</small>', opts);
   }
@@ -214,9 +227,11 @@ const Quests = (() => {
     return q ? q.id : null;
   }
   // diário: ativas (seguir), disponíveis (a seta leva até quem dá a missão) e quantas já concluiu
+  // 📜 a seta leva até a FRENTE do quadro (pedido do Rone: parar bem na frente para já apertar o botão de conversa)
+  const frenteQuadro = b => ({ x: b.x, z: b.z + 1.6, quadro: b });
   const placeOf = (x, z) => { try { return ZONES[zoneOf(x, z)].name; } catch (e) { return ''; } };
   function giverPos(q) {
-    if (q.board) { const b = BOARDS[q.board]; return { x: b.x, z: b.z, name: 'Quadro de Caça · ' + placeOf(b.x, b.z) }; }
+    if (q.board) { const b = BOARDS[q.board]; return { ...frenteQuadro(b), name: 'Quadro de Caça · ' + placeOf(b.x, b.z) }; }
     const n = npcByName(q.giver); return n ? { x: n.x, z: n.z, name: n.name + ' · ' + placeOf(n.x, n.z) } : null;
   }
   // missões novas (que você ainda não pegou nem viu no diário): o 📜 mostra "!"
@@ -225,15 +240,14 @@ const Quests = (() => {
   function journal() {
     const act = Object.keys(S().act).map(id => byId[id]).filter(Boolean);
     // contratos de caça somem do diário quando o limite do dia já foi usado (antes apareciam e o quadro dizia "amanhã")
-    const cacaFechada = cacasUsadas() >= LIM_CACA;
-    const avail = Q.filter(q => q.type !== 'oculta' && available(q) && !(cacaFechada && q.type === 'caca'));
+    const avail = Q.filter(q => q.type !== 'oculta' && available(q) && !(q.type === 'caca' && cacasUsadas(q.board) >= LIM_CACA));
     const sv = S(); sv.vistas = sv.vistas || {}; const novo = new Set(novas().filter(q => !sv.vistas[q.id]).map(q => q.id)); for (const id of novo) sv.vistas[id] = 1;
     const done = Object.keys(S().done).length;
     const opts = [];
     for (const q of act) opts.push({ label: `🧭 ${TYPE[q.type].dot} ${q.title} — ${ready(q) ? 'pronta para entregar' : 'em andamento'}`, fn: () => { follow(q.id); P.qGo = null; $('quest').dataset.h = ''; andar(); } });
     for (const q of avail) { const g = giverPos(q); if (!g) continue; opts.push({ label: `${novo.has(q.id) ? '🆕 ' : ''}${TYPE[q.type].dot} ${q.title} — pegar com ${g.name}`, fn: () => { P.qGo = { ...g, qt: q.title, qc: colorOf(q) }; Audio8.sfx('click'); log(`🧭 A seta leva até <b>${g.name}</b> para pegar <b style="color:${colorOf(q)}">${q.title}</b>.`, 'sys'); $('quest').dataset.h = ''; andar(); } }); }
     opts.push({ label: 'Fechar' });
-    dialog('📖 Diário de Missões', `<small>🟡 principal · 🔵 secundária · 🟢 caça · 🟣 oculta</small><br>${act.length} ativa(s) · ${avail.length} disponível(is) · ${done} concluída(s).${cacaFechada ? `<br><small>🔒 Os ${LIM_CACA} contratos de caça de hoje já foram usados: voltam amanhã.</small>` : ''}<br><small>Toque numa disponível e a seta leva até quem dá a missão.</small>`, opts);
+    dialog('📖 Diário de Missões', `<small>🟡 principal · 🔵 secundária · 🟢 caça · 🟣 oculta</small><br>${act.length} ativa(s) · ${avail.length} disponível(is) · ${done} concluída(s).<br><small>🟢 Caça: <b>${LIM_CACA} contratos por dia em cada quadro</b> (são ${Object.keys(BOARDS).length} cidades com quadro). Os quadros que já deram os ${LIM_CACA} de hoje somem da lista.</small><br><small>Toque numa disponível e a seta leva até quem dá a missão.</small>`, opts);
   }
   // escolheu no diário: já sai andando sozinho até lá (antes só mudava a seta e ninguém ia)
   function andar() { if (typeof autoStart === 'function' && !inTower(P.z)) { if (AUTO.on) autoStop(''); autoStart(); } }
@@ -248,16 +262,24 @@ const Quests = (() => {
     return `<div class="wt">📜 Missões${typeof AUTO !== 'undefined' && AUTO.on ? ' <small>🚶 andando</small>' : ' <small>📖 diário</small>'}</div><div class="wb">` + pegar + act.map(q => q !== fq && act.length > 2 ? compact(q) : `<div class="qi${q.id === focusId() && !G ? ' focus' : ''}" data-q="${q.id}"><b style="color:${colorOf(q)}">${TYPE[q.type].dot} ${q.title}</b><br>${ready(q) ? `✅ Volte a ${q.board ? 'o Quadro de Caça' : (q.to || q.giver)}` : q.steps.length ? q.steps.map((st, i) => `${stepTxt(st, i, q)} <b>${prog(q, i)}/${need(st)}</b>`).join('<br>') : `Fale com ${q.to || q.giver}`}</div>`).join('') + (more > 0 ? `<div class="qi qmore">+${more} ${more > 1 ? 'missões' : 'missão'} </div>` : '') + `</div>`;
   }
   // destino da seta: missão principal ativa (ou a primeira)
+  // destino em outra região (painel de MVP, missão, qualquer "ir até"): vai passagem por passagem.
+  // Antes ia em linha reta, entrava numa passagem errada, voltava e ficava nesse vai-e-volta (relato do Wesley, Rei Caranguejo).
   function target() {
+    const t = target0(); if (!t || inTower(P.z) || inTower(t.z) || typeof mapaDe !== 'function' || typeof BigMap === 'undefined' || !BigMap.rota) return t;
+    const aqui = mapaDe(P.x, P.z), la = mapaDe(t.x, t.z);
+    if (!aqui || !la || aqui === la) return t;
+    const w = BigMap.rota(aqui, la); return { x: w.x, z: w.z, name: `${w.name}, caminho para ${t.name || 'o destino'}` };
+  }
+  function target0() {
     if (P.qGo && P.qGo.reg) {                        // indo para outro mapa (Mapa do Mundo): passagem por passagem até chegar
       const G = P.qGo, aqui = inTower(P.z) ? 'torre' : mapaDe(P.x, P.z);
       if (aqui === G.reg || (G.reg === 'torre' && Math.hypot(P.x - Tower.door.x, P.z - Tower.door.z) < 6)) { if (G.fim && Math.hypot(P.x - G.fim.x, P.z - G.fim.z) > 4) { G.x = G.fim.x; G.z = G.fim.z; G.name = `o ponto marcado (${G.regN})`; return G; } log(`🧭 Você chegou: <b>${G.regN}</b>.`, 'sys'); P.qGo = null; return null; }
       const w = BigMap.rota(aqui, G.reg); G.x = w.x; G.z = w.z; G.name = `${w.name}, caminho para ${G.regN}`; return G;
     }
-    if (P.qGo) { if (!P.qGo.grave && Math.hypot(P.x - P.qGo.x, P.z - P.qGo.z) < 4) { log(`🧭 Você chegou: <b>${P.qGo.name}</b>.`, 'sys'); P.qGo = null; } else return P.qGo; }
+    if (P.qGo) { if (!P.qGo.grave && Math.hypot(P.x - P.qGo.x, P.z - P.qGo.z) < (P.qGo.quadro ? 1.1 : P.qGo.name === 'o ponto marcado' ? 1.3 : 4)) { if (!P.qGo.seguir) log(`🧭 Você chegou: <b>${P.qGo.name}</b>.`, 'sys'); const seg = P.qGo.seguir; P.qGo = null; if (!seg && typeof autoStop === 'function' && typeof AUTO !== 'undefined' && AUTO.on) { autoStop(''); return null; } } else return P.qGo; }
     const act = Object.keys(S().act).map(id => byId[id]).filter(Boolean);
     const q = byId[focusId()]; if (!q) return null;
-    if (ready(q) || !q.steps.length) { if (q.board) return BOARDS[q.board]; const n = npcByName(q.to || q.giver); return n ? { x: n.x, z: n.z } : null; }
+    if (ready(q) || !q.steps.length) { if (q.board) return frenteQuadro(BOARDS[q.board]); const n = npcByName(q.to || q.giver); return n ? { x: n.x, z: n.z } : null; }
     const st = q.steps.find((s, i) => prog(q, i) < need(s));
     if (st && st.kill) { let best = null, bd = 1e9; for (const m of mobs) if (m.type === st.kill) { const d = Math.hypot(m.x - P.x, m.z - P.z); if (d < bd) { bd = d; best = m; } } if (best) return { x: best.x, z: best.z }; const sp = SPAWNS.find(s => s.type === st.kill); if (sp) return sp.at ? { x: sp.at.x, z: sp.at.z } : { x: (sp.area[0] + sp.area[1]) / 2, z: (sp.area[2] + sp.area[3]) / 2 }; if (['larva', 'verme', 'esfera', 'sentinela'].includes(st.kill)) return { x: Tower.door.x, z: Tower.door.z }; }
     if (st && st.item) {                                   // quem solta o item: monstro vivo perto, senão onde ele nasce
@@ -273,32 +295,140 @@ const Quests = (() => {
   }
 
   // ---------------- mundo: quadros de caça, tesouros e NPCs escondidos
-  const BOARDS = { solmira: { x: VIL.x - 9, z: VIL.z + 9 }, kharum: { x: OAS.x - 12, z: OAS.z - 18 }, cidadela: { x: CIT.x - 4, z: CIT.z - 6 }, acampamento: { x: VCAMP.x + 9, z: VCAMP.z + 3 }, clareira: { x: FCLAR.x + 9, z: FCLAR.z - 1 }, praia: { x: PVILA.x + 10, z: PVILA.z - 2 }, vigilia: { x: VIGIL.x + 9, z: VIGIL.z + 4 }, refugio: { x: CREF.x - 9, z: CREF.z - 3 } };
+  const BOARDS = { margem: { x: MREF.x + 11, z: MREF.z - 1 }, solmira: { x: VIL.x - 9, z: VIL.z + 9 }, kharum: { x: OAS.x - 12, z: OAS.z - 18 }, cidadela: { x: 186, z: 5 }, acampamento: { x: VCAMP.x + 9, z: VCAMP.z + 3 }, clareira: { x: FCLAR.x + 9, z: FCLAR.z - 1 }, praia: { x: PVILA.x + 10, z: PVILA.z - 2 }, vigilia: { x: VIGIL.x + 9, z: VIGIL.z + 4 }, refugio: { x: CREF.x - 9, z: CREF.z - 3 } };
   const opened = () => (P.secrets = P.secrets || {});
   const glintMats = [];
+  // 🟣 mais baús escondidos (pedido do Rone): um no canto de metade das áreas de caça de todos os mapas (Reino, Valdora,
+  // Floresta, Vale, Cidade Submersa, Rio das Memórias) e dois na Praia. Prêmio pelo nível dos bichos do lugar.
+  function gerarBaus() {
+    if (SECRETS.some(s => s.gerado)) return;
+    const NOMES = ['Baú Esquecido', 'Arca Enterrada', 'Cofre do Viajante', 'Baú Coberto de Musgo', 'Arca do Desertor', 'Caixa de Oferendas', 'Relicário Perdido', 'Baú do Caçador'];
+    const MSG = ['Meio enterrado, quase invisível, um baú que alguém escondeu com pressa.', 'Atrás das pedras, uma arca que ninguém lembrou de buscar.', 'Um cofre pequeno, preso por raízes. Alguém fugiu e deixou para trás.', 'O musgo cobre tudo, menos a fechadura dourada.'];
+    const pot = L => L >= 80 ? ['red_x', 'blue_g'] : L >= 60 ? ['red_g', 'blue_m'] : L >= 40 ? ['red_m', 'blue_m'] : ['red', 'blue'];
+    const premio = L => { const [r, b] = pot(L), it = { [r]: 3 + Math.floor(L / 25), [b]: 2 + Math.floor(L / 30) }; if (L >= 20) it.frag_carta = 1 + Math.floor(L / 40); if (L >= 50) it.frag_cisma = 1 + Math.floor(L / 50); return { zeny: Math.round(L * L * 3 + 300), items: it }; };
+    const vistos = new Set(); let k = 0;
+    // só em lugar aberto: livre em volta (3 m para cada lado) e fora de cidade
+    // (um Baú do Caçador nasceu no meio do túnel do Templo da Primeira Raiz e fechava a passagem)
+    const folgado = (x, z) => !blocked(x, z, 0.9) && [[3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => !blocked(x + a, z + b, 0.6)) && !(typeof naCidadeXZ === 'function' && naCidadeXZ(x, z));
+    for (const sp of SPAWNS) {
+      if (!sp.area || !MOBDEF[sp.type] || MOBDEF[sp.type].boss) continue; const key = sp.area.join(','); if (vistos.has(key)) continue; vistos.add(key);
+      if (k++ % 2) continue;
+      const [x0, x1, z0, z1] = sp.area, L = MOBDEF[sp.type].lv;
+      let pt = null; const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; for (const [cx, cz] of [[x0 + 1.5, z0 + 1.5], [x1 - 1.5, z1 - 1.5], [x0 + 1.5, z1 - 1.5], [x1 - 1.5, z0 + 1.5], [mx, z0 + 1.5], [mx, z1 - 1.5], [x0 + 1.5, mz], [x1 - 1.5, mz], [mx + 2, mz + 2]]) if (folgado(cx, cz)) { pt = [cx, cz]; break; }
+      if (!pt) continue;
+      SECRETS.push({ id: 'bx' + key.replace(/[^0-9-]/g, '').slice(0, 14), gerado: 1, kind: 'bau', name: NOMES[k % NOMES.length], x: pt[0], z: pt[1], lv: Math.max(1, L - 5), rw: premio(L), msg: MSG[k % MSG.length] });
+    }
+    // Praia de Cômodo (sem monstros): perto do farol e atrás da vila
+    for (const [id, bx, bz] of [['bpraia1', PFAROL.x + 7, PFAROL.z + 5], ['bpraia2', PVILA.x - 16, PVILA.z + 12]]) {
+      let pt = null; for (let r = 0; r < 10 && !pt; r += 2) for (let a = 0; a < 6.3 && !pt; a += 0.8) { const x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r; if (!blocked(x, z, 0.9)) pt = [x, z]; }
+      if (pt) SECRETS.push({ id, gerado: 1, kind: 'bau', name: 'Baú do Náufrago', x: pt[0], z: pt[1], rw: premio(25), msg: 'A maré trouxe um baú e a areia escondeu. Ainda está seco por dentro.' });
+    }
+  }
+  // 🧰 baú 3D de verdade (pedido do Rone, 04/12: o de duas caixas com a luzinha em cima era horrível):
+  // madeira em tábuas, tampa curva com dobradiça atrás, cintas e cantoneiras de ferro, fechadura dourada; aberto fica com a tampa erguida
+  const BAU_M = {};
+  function bauMats() {
+    if (BAU_M.mad) return BAU_M;
+    BAU_M.mad = PM('madeira.jpg', [1, 0.5], 0xb88a5a); BAU_M.tampa = PM('madeira.jpg', [1.2, 0.6], 0xa07448);
+    BAU_M.ferro = new THREE.MeshLambertMaterial({ color: 0x2c2824 }); BAU_M.ouro = new THREE.MeshLambertMaterial({ color: 0xc8963a, emissive: 0x2a1a04 });
+    BAU_M.dentro = new THREE.MeshLambertMaterial({ color: 0x2a1a10 }); BAU_M.moeda = new THREE.MeshLambertMaterial({ color: 0xe8b84a, emissive: 0x4a3008 });
+    return BAU_M;
+  }
+  function montarBau(s) {
+    const M = bauMats(), W = 1.1, H = 0.58, D = 0.74, R = D / 2;
+    const g = new THREE.Group(); g.position.set(s.x, groundY(s.x, s.z), s.z); g.rotation.y = ((s.x * 7.13 + s.z * 3.7) % 6.28); scene.add(g); s.g = g;
+    mesh(new THREE.BoxGeometry(W, H, D), M.mad, 0, H / 2, 0, g);
+    mesh(new THREE.BoxGeometry(W - 0.08, 0.02, D - 0.08), M.dentro, 0, H + 0.002, 0, g);
+    for (const x of [-0.38, 0.38]) mesh(new THREE.BoxGeometry(0.07, H + 0.02, D + 0.03), M.ferro, x, H / 2, 0, g);          // cintas de ferro
+    for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), M.ferro, x * 0.97, 0.06, z * 0.97, g);   // pés de ferro
+    mesh(new THREE.BoxGeometry(W + 0.03, 0.06, D + 0.03), M.ferro, 0, 0.03, 0, g);
+    // moedas lá dentro (só aparecem com a tampa aberta)
+    const ouro = new THREE.Group(); ouro.position.y = H + 0.012; g.add(ouro);
+    mesh(new THREE.SphereGeometry(0.3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.5, 0.28, 0.9), M.moeda, 0, 0, 0, ouro);   // montinho de moedas
+    for (let i = 0; i < 14; i++) { const c = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.018, 10), M.moeda, Math.sin(i * 2.3) * 0.4, 0.03 + (i % 3) * 0.025, Math.cos(i * 1.7) * 0.22, ouro); c.rotation.x = Math.sin(i * 3) * 0.4; }
+    // tampa: meio cilindro deitado, presa atrás
+    const tampa = new THREE.Group(); tampa.position.set(0, H, -R); g.add(tampa); s.tampa = tampa;
+    const meia = (r, len, mat, x) => { const geo = new THREE.CylinderGeometry(r, r, len, 14, 1, false, 0, Math.PI); geo.rotateZ(Math.PI / 2); return mesh(geo, mat, x, 0, R, tampa); };
+    const tp = meia(R, W, M.tampa, 0); tp.scale.set(1, 0.62, 1);
+    for (const x of [-0.38, 0.38]) meia(R + 0.018, 0.075, M.ferro, x).scale.set(1, 0.65, 1.03);
+    mesh(new THREE.BoxGeometry(0.2, 0.24, 0.04), M.ouro, 0, -0.06, D + 0.01, tampa);                                       // fechadura
+    mesh(new THREE.BoxGeometry(0.035, 0.08, 0.02), M.ferro, 0, -0.08, D + 0.035, tampa);
+    const abrir = a => { tampa.rotation.x = -a; ouro.visible = a > 0.3; };
+    s.abrir = () => { const t0 = performance.now(); (function anda() { const k = Math.min(1, (performance.now() - t0) / 700); abrir(1.95 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(anda); })(); };
+    abrir(opened()[s.id] ? 1.95 : 0);
+    addOb(s.x, s.z, 0.7);
+  }
+  let bausGerados = false;
+  function gerarDepois() {                                 // só depois que todos os mapas (Floresta, Vale, Cidade, Rio, Praia) carregaram
+    if (bausGerados || typeof running === 'undefined' || !running || typeof Memorias === 'undefined' || typeof Praia === 'undefined') return;
+    bausGerados = true; const antes = SECRETS.length; try { gerarBaus(); } catch (e) { } for (const s of SECRETS.slice(antes)) montarBau(s);
+  }
+  // papéis do quadro (criados para o jogo; nomes de lugares do mundo)
+  const AVISOS = [
+    ['PROCURA-SE', 'Larva da Essência', 'recompensa em coroas', '#efe4c8', '#7a2a1a', 'larva'],
+    ['AVISO', 'Não entre na Floresta', 'Morta depois do anoitecer', '#f2e8b8', '#2a3a6a', 'olho'],
+    ['VENDE-SE', 'Arado quase novo', 'falar com o Sítio', '#e8eed8', '#2a5a2a', 'arado'],
+    ['PERDIDO', 'Gato cinza, atende', 'por Bolota', '#f0e0e0', '#6a2a4a', 'gato'],
+    ['FESTA', 'Hoje na praça!', 'traga seu jarro', '#fff0c0', '#8a4a0a', 'estrela'],
+    ['RECOMPENSA', 'Quem achar o anel', 'da Dona Marta', '#efe4c8', '#7a5a0a', 'anel'],
+    ['PRECISA-SE', 'Ajudante na forja', 'paga bem', '#e0e8f0', '#2a3a5a', 'martelo'],
+    ['CUIDADO', 'Raízes na estrada', 'de Kharum', '#f4e0c8', '#8a2a0a', 'raiz'],
+    ['ACHADO', 'Uma bota, pé esquerdo', 'procurar a guarda', '#eceadc', '#4a4a3a', 'bota'],
+    ['CARAVANA', 'Sai ao nascer do sol', 'para a Cidadela', '#f2e4c0', '#5a3a1a', 'roda'],
+  ];
+  const AVTEX = {};
+  function avisoTex(i) {
+    if (AVTEX[i]) return AVTEX[i];
+    const [tit, l1, l2, fundo, tinta, des] = AVISOS[i], c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d');
+    x.fillStyle = fundo; x.fillRect(0, 0, 128, 160); x.fillStyle = 'rgba(120,90,50,.12)'; for (let k = 0; k < 40; k++) x.fillRect(Math.random() * 128, Math.random() * 160, 2 + Math.random() * 6, 1);
+    x.strokeStyle = 'rgba(90,60,30,.5)'; x.lineWidth = 3; x.strokeRect(4, 4, 120, 152);
+    x.fillStyle = tinta; x.textAlign = 'center'; x.font = 'bold 19px Georgia, serif'; x.fillText(tit, 64, 30);
+    // desenhinho no meio
+    x.save(); x.translate(64, 76); x.strokeStyle = tinta; x.fillStyle = tinta; x.lineWidth = 3;
+    const D = { larva: () => { for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(-24 + k * 15, 0, 9 - k, 0, 7); x.fill(); } },
+      olho: () => { x.beginPath(); x.ellipse(0, 0, 26, 13, 0, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 7, 0, 7); x.fill(); },
+      arado: () => { x.beginPath(); x.moveTo(-26, -10); x.lineTo(14, 8); x.lineTo(26, 14); x.stroke(); x.beginPath(); x.moveTo(10, 4); x.lineTo(16, 18); x.lineTo(28, 16); x.fill(); },
+      gato: () => { x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fill(); x.beginPath(); x.moveTo(-12, -4); x.lineTo(-8, -20); x.lineTo(-2, -8); x.moveTo(12, -4); x.lineTo(8, -20); x.lineTo(2, -8); x.fill(); },
+      estrela: () => { x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 9 : 22, a = k / 10 * Math.PI * 2 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); },
+      anel: () => { x.lineWidth = 5; x.beginPath(); x.arc(0, 4, 14, 0, 7); x.stroke(); x.beginPath(); x.moveTo(-6, -12); x.lineTo(0, -20); x.lineTo(6, -12); x.fill(); },
+      martelo: () => { x.fillRect(-4, -6, 8, 30); x.fillRect(-18, -18, 36, 13); },
+      raiz: () => { x.beginPath(); x.moveTo(0, -20); x.quadraticCurveTo(-14, 0, -24, 18); x.moveTo(0, -20); x.quadraticCurveTo(6, 4, 4, 20); x.moveTo(0, -20); x.quadraticCurveTo(16, -2, 26, 14); x.stroke(); },
+      bota: () => { x.fillRect(-8, -20, 16, 28); x.fillRect(-8, 4, 30, 12); },
+      roda: () => { x.beginPath(); x.arc(0, 0, 20, 0, 7); x.stroke(); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI; x.beginPath(); x.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); x.lineTo(-Math.cos(a) * 20, -Math.sin(a) * 20); x.stroke(); } } };
+    (D[des] || D.estrela)(); x.restore();
+    x.fillStyle = 'rgba(40,30,20,.85)'; x.font = 'bold 12px Georgia, serif'; x.fillText(l1, 64, 124); x.font = '11px Georgia, serif'; x.fillText(l2, 64, 141);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return (AVTEX[i] = new THREE.MeshLambertMaterial({ map: t }));
+  }
   function build() {
     for (const [city, b] of Object.entries(BOARDS)) {
       const g = new THREE.Group(); g.position.set(b.x, groundY(b.x, b.z), b.z); g.rotation.y = Math.atan2(P.x - b.x, P.z - b.z) * 0; scene.add(g);
       // quadro de caça: postes roliços, telhadinho de duas águas, moldura e papéis tortos presos com tachinhas
-      const wood = PM('madeira.jpg', [0.3, 1], 0x8a6a50), tabua = PM('madeira.jpg', [1, 0.6], 0xa08060), escuro = PM('madeira.jpg', [0.3, 1], 0x5a4030);
+      const wood = PM('madeira.jpg', [0.3, 1], 0x8a6a50), tabua = PM('madeira.jpg', [1, 0.6], 0xc8a478), escuro = PM('madeira.jpg', [0.3, 1], 0x5a4030);
       [-1.05, 1.05].forEach(x => { mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.9, 8), wood, x, 1.45, 0, g); mesh(new THREE.SphereGeometry(0.13, 8, 6), escuro, x, 2.92, 0, g); });
       mesh(new THREE.BoxGeometry(2.0, 1.25, 0.08), tabua, 0, 1.65, 0, g);
       for (const [w, h, x, y] of [[2.2, 0.1, 0, 2.3], [2.2, 0.1, 0, 1.0], [0.1, 1.4, -1.05, 1.65], [0.1, 1.4, 1.05, 1.65]]) mesh(new THREE.BoxGeometry(w, h, 0.14), escuro, x, y, 0.02, g, false);
       const tel = new THREE.Shape(); tel.moveTo(-1.35, 0); tel.lineTo(1.35, 0); tel.lineTo(0, 0.55); tel.closePath();
       const tj = new THREE.Mesh(new THREE.ExtrudeGeometry(tel, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }), PM('telha.jpg', [2, 1], 0x9a5a48)); tj.position.set(0, 2.42, -0.25); tj.castShadow = true; g.add(tj);
-      const papel = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 80; const x = c.getContext('2d'); x.fillStyle = '#efe4c8'; x.fillRect(0, 0, 64, 80); x.fillStyle = '#7a3a2a'; x.font = 'bold 14px serif'; x.fillText('PROCURA-SE', 3, 16); x.fillStyle = '#5a4a3a'; for (let i = 0; i < 6; i++) x.fillRect(6, 26 + i * 8, 40 + (i * 13) % 16, 2); x.strokeStyle = '#a08a60'; x.strokeRect(1, 1, 62, 78); return new THREE.CanvasTexture(c); })();
-      const pm = new THREE.MeshLambertMaterial({ map: papel }), tach = new THREE.MeshLambertMaterial({ color: 0xc03030 });
-      [[-0.55, 1.75, 0.08], [0.05, 1.5, -0.06], [0.6, 1.8, 0.12]].forEach(([x, y, r]) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.58), pm); p.position.set(x, y, 0.05); p.rotation.z = r; g.add(p); mesh(new THREE.SphereGeometry(0.035, 6, 4), tach, x, y + 0.25, 0.07, g, false); });
+      // avisos dos dois lados (pedido do Rone: "coloca uns avisos aleatórios; de um lado tem, do outro não"): cada quadro sorteia
+      // 5 papéis na frente e 4 atrás, de tamanhos, cores e inclinações diferentes, com tachinhas coloridas
+      const sorte = (() => { let h = 0; for (const ch of city) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296); })();
+      const tachs = [0xc03030, 0x3060c0, 0xd0a020, 0x30a050].map(c => new THREE.MeshLambertMaterial({ color: c }));
+      const ordem = AVISOS.map((_, i) => i).sort(() => sorte() - 0.5); let prox = 0;   // sem repetir aviso no mesmo quadro
+      for (const lado of [1, -1]) {
+        const vagas = lado > 0 ? [[-0.6, 1.95], [0.05, 1.98], [0.65, 1.9], [-0.42, 1.35], [0.45, 1.38]] : [[-0.55, 1.9], [0.35, 1.95], [-0.2, 1.38], [0.6, 1.4]];
+        for (const [x0, y0] of vagas) {
+          const tx = avisoTex(ordem[prox++ % ordem.length]), w = 0.42 + sorte() * 0.14, x = x0 + (sorte() - 0.5) * 0.12, y = y0 + (sorte() - 0.5) * 0.08;
+          const pp = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 1.25), tx); pp.position.set(x, y, lado * 0.05); pp.rotation.set(0, lado > 0 ? 0 : Math.PI, (sorte() - 0.5) * 0.3); g.add(pp);
+          mesh(new THREE.SphereGeometry(0.03, 6, 4), tachs[Math.floor(sorte() * 4)], x, y + w * 0.55, lado * 0.07, g, false);
+        }
+      }
       const tag = bangSprite(); tag.material = tag.material.clone(); tag.material.map = markTex('!:#7dff9a'); tag.material.fog = false; tag.material.toneMapped = false; tag.position.y = 3.1; tag.scale.setScalar(1.1); g.add(tag);
       addOb(b.x, b.z, 1.1);
     }
     for (const s of SECRETS) {
       if (s.kind === 'bau') {
-        const g = new THREE.Group(); g.position.set(s.x, groundY(s.x, s.z), s.z); scene.add(g); s.g = g;
-        const box = mesh(new THREE.BoxGeometry(1.1, 0.7, 0.75), PM('madeira.jpg', [1, 0.5], 0x7a5a3a), 0, 0.35, 0, g);
-        mesh(new THREE.BoxGeometry(1.15, 0.12, 0.8), new THREE.MeshLambertMaterial({ color: 0x4a3a20 }), 0, 0.72, 0, g);
-        const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex('✦:#ffe8a0'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glint.scale.setScalar(0.6); glint.position.y = 1.2; g.add(glint); s.glint = glint;
-        addOb(s.x, s.z, 0.7);
+        montarBau(s); const g = s.g;
         if (s.id === 'b2') { const sw = mesh(new THREE.BoxGeometry(0.08, 1.4, 0.18), new THREE.MeshLambertMaterial({ color: 0x9aa0a8 }), 0.9, 0.7, 0, g); sw.rotation.z = 0.15; }
       } else {
         const n = { id: 'h_' + s.id, name: s.name, x: s.x, z: s.z, hidden: true };
@@ -318,9 +448,9 @@ const Quests = (() => {
     if (s.lv && P.lv < s.lv) { dialog(`🟣 ${s.name}`, `${s.msg}<br><br><small>Uma força estranha te repele. Volte no nível ${s.lv}.</small>`); return; }
     opened()[s.id] = 1;
     const r = s.rw; P.zeny += r.zeny || 0; const got = [];
-    for (const [id, n] of Object.entries(r.items || {})) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n}× ${ITEMS[id].ic} ${ITEMS[id].name}`); }
+    for (const [id, n] of Object.entries(r.items || {})) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n}× ${icoTxt(id)} ${ITEMS[id].name}`); }
     Audio8.sfx('level'); burst(new THREE.Vector3(s.x, groundY(s.x, s.z) + 1, s.z), 0xffe8a0, 40, 4, 1.1); buildHotbar();
-    if (s.glint) s.glint.visible = false;
+    if (s.abrir) s.abrir();
     banner('🟣 Tesouro encontrado!');
     dialog(`🟣 ${s.name}`, `${s.msg}<br><br>Você encontrou: <b>${r.zeny} cr</b>${got.length ? ', ' + got.join(', ') : ''}.`);
     save();
@@ -328,6 +458,7 @@ const Quests = (() => {
   let tAcc = 0;
   function update(dt) {
     tAcc += dt; if (tAcc < 0.4) return; tAcc = 0;
+    gerarDepois();
     for (const s of SECRETS) if (s.glint) s.glint.visible = !opened()[s.id] && Math.hypot(s.x - P.x, s.z - P.z) < 22;
     for (const id in S().act) { const q = byId[id]; if (!q) continue; if (q.steps.some(st => st.reach === 'topo') && inTower(P.z) && Tower.floor === TOP && !S().act[id].r) { S().act[id].r = 1; log(`🟡 Você chegou ao topo. Volte ao <b>${q.giver}</b>.`, 'gold'); } }
     for (const id in S().act) { const q = byId[id]; if (!q) continue; const st = q.steps.find(t => Array.isArray(t.reach)); if (st && !S().act[id].r && Math.hypot(P.x - st.reach[0], P.z - st.reach[1]) < st.reach[2]) { S().act[id].r = 1; Audio8.sfx('level'); log(`${TYPE[q.type].dot} <b>${q.title}</b>: você chegou! Volte a ${q.to || q.giver}.`, 'gold'); } }
@@ -342,6 +473,6 @@ const Quests = (() => {
     }
     if (!Object.keys(s.act).some(id => byId[id] && byId[id].type === 'principal')) { const nx = Q.find(q => q.type === 'principal' && available(q)); if (nx) s.act[nx.id] = { k: {} }; }
   }
-  return { quadroPerto, warp, readyCount, novasCount, journal, needItems, follow, talk, boardTalk, mark, onKill, html, target, build, nearest, update, migrate, TYPE };
+  return { _boards: BOARDS, _baus: () => SECRETS.filter(s => s.kind === 'bau').map(s => [s.name, Math.round(s.x), Math.round(s.z), s.lv || 0]), quadroPerto, warp, readyCount, novasCount, journal, needItems, follow, talk, boardTalk, mark, onKill, html, target, build, nearest, update, migrate, TYPE };
 })();
 Quests.build();

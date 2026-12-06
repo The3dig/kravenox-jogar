@@ -52,9 +52,8 @@ const Arena = (() => {
   }
   function npc(eu) {
     const s = S();
-    dialog('💬 Mestre Brakus', `${eu ? `<b>${eu}</b>! ` : ''}Na minha arena ninguém perde nada além do orgulho. Entre, lute com quem estiver lá e cada vitória vai para o placar da temporada. No fim do mês, o primeiro do placar fica na história.<br><small>Nível 15+. Você: <b>${s.v}</b> vitórias nesta temporada.</small>`, [
-      { label: '⚔️ Entrar na Arena', fn: () => { entrar(); } },
-      { label: '🏆 Placar da temporada', fn: () => { ranking(() => npc(eu)); return true; } },
+    dialog('💬 Mestre Brakus', `${eu ? `<b>${eu}</b>! ` : ''}A minha arena agora fica na <b>Central das Masmorras</b>, no Limiar. Quem chama a luta lá é o <b>Pregoeiro Gaspar</b>: ele explica as regras e mostra o placar da temporada.<br><small>Quer ir? Eu te mando para lá.</small>`, [
+      { label: '🌀 Me leve à Central das Masmorras (Limiar)', fn: () => { closeDialog(); if (typeof Central !== 'undefined' && Central) Central.ir(); } },
       { label: 'Até mais' }]);
   }
   function update(dt) {
@@ -70,15 +69,15 @@ const Arena = (() => {
     mg.fillStyle = '#ffd860'; mg.font = 'bold 13px Georgia'; mg.fillText('⚔️ Arena', W / 2, H / 2 - 10);
     mg.fillStyle = '#f0e2c0'; mg.font = 'bold 11px sans-serif'; mg.fillText(`🏆 ${S().v} vitórias`, W / 2, H / 2 + 10); mg.textAlign = 'left';
   }
-  // o portão da arena em Solmira (atrás do Mestre Brakus)
-  {
-    const ex = VIL.x + 18.5, ez = VIL.z - 9, y = groundY(ex, ez), gg = new THREE.Group(); gg.position.set(ex, y, ez); gg.rotation.y = -Math.PI / 2; scene.add(gg);
-    const pm = PM('pedra.jpg', [1, 2], new THREE.Color(0.75, 0.66, 0.55));
-    const b = (w, h, d, x, yy, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pm); o.position.set(x, yy, z); o.castShadow = true; gg.add(o); };
-    b(0.8, 3.4, 0.8, -1.7, 1.7, 0); b(0.8, 3.4, 0.8, 1.7, 1.7, 0); b(4.3, 0.7, 0.9, 0, 3.7, 0);
-    for (const [x, c] of [[-1.7, 0xc03030], [1.7, 0x3060c0]]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.4), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); f.position.set(x, 2.4, 0.45); gg.add(f); }
-    addOb(ex, ez - 1.7, 0.6); addOb(ex, ez + 1.7, 0.6);
-  }
+  // o portão da arena em Solmira (atrás do Mestre Brakus): portal de coliseu com colunas, arco,
+  // espadas cruzadas, braseiros acesos, estandartes e uma luz dourada dentro do arco
+  // o portão da Arena saiu de Solmira (04/12): agora é um portal na Central das Masmorras, no Limiar (central.js).
+  // O Mestre Brakus continua na praça e também deixa entrar por lá.
+  const fogos = [], portalLuz = null;
+  // o fogo dos braseiros e a luz do portal se mexem (só quando alguém está perto de Solmira)
+  setInterval(() => { if (!running || Math.hypot(P.x - (VIL.x + 18.5), P.z - (VIL.z - 9)) > 70) return; const t = performance.now() / 1000;
+    for (const o of fogos) { const k = 1 + Math.sin(t * 9 + o.s + o.k) * 0.12; o.f.scale.set((0.9 - o.k * 0.2) * k, (1.2 - o.k * 0.25) * (2 - k), 1); o.f.material.opacity = 0.75 + Math.sin(t * 13 + o.s) * 0.2; }
+    if (portalLuz) portalLuz.material.opacity = 0.18 + Math.sin(t * 2) * 0.08; }, 60);
   const api = { update, minimap, pres: () => null, saida: SAIDA, entrar, sair, vitoria, morreu, volta, npc, ranking, temporada };
   MASMORRAS.arena = api;
   return api;

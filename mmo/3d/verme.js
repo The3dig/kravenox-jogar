@@ -146,7 +146,7 @@ const Verme = (() => {
     boss = spawnMob('vermeColosso', null, { x: F.x + b0.x, z: F.z + b0.z });
     boss.noRespawn = true; boss.hp = boss.maxHp = VIDA; boss.est = 'viaja'; boss.estT = 2.5; boss.prox = { x: boss.x, z: boss.z }; boss.sobe = 0; boss.invul = true;
     aviso(boss.x, boss.z, 7, 2.5, 2.6);
-    banner('🐛 O VERME COLOSSAL ACORDOU 🐛'); Audio8.sfx('boom'); setTimeout(() => Audio8.sfx('boom'), 350);
+    banner('🐛 O VERME COLOSSAL ACORDOU 🐛'); if (!naArena()) typeof Anuncio !== 'undefined' && Anuncio.mostrar({ ic: '🐛', cor: 'sangue', tag: 'CHEFE DO MUNDO', titulo: 'O Verme Colossal acordou!', sub: 'No Fundo do Abismo do Cisma. Corra para lá!', som: 'boom', seg: 9 }); Audio8.sfx('boom'); setTimeout(() => Audio8.sfx('boom'), 350);
     log('🐛 <b style="color:#ff7a40">O VERME COLOSSAL ACORDOU</b> no Fundo do Abismo! Ele sai de um buraco, ataca e mergulha: corra até o <b>círculo vermelho</b>, onde a terra treme.', 'bad');
   }
   function sumir() { if (boss) { mobs = mobs.filter(o => o !== boss); scene.remove(boss.model.g); boss.lab.remove(); } boss = null; limparAvisos(); limparCrias(); }
@@ -154,6 +154,7 @@ const Verme = (() => {
     boss = null; limparAvisos(); setTimeout(limparCrias, 1500);
     if (meuDano() < MIN_DANO && !forced()) { banner('🐛 O VERME COLOSSAL CAIU'); log(`🐛 O Verme Colossal caiu, mas você não lutou o bastante para o prêmio (pelo menos ${MIN_DANO.toLocaleString('pt-BR')} de dano).`, 'sys'); P.vermeCiclo = cicloId(); return; }
     P.vermeCiclo = cicloId(); P.vermeKills = (P.vermeKills || 0) + 1;
+    if (typeof Net !== 'undefined' && Net.send && !forced()) Net.send({ t: 'mvpmorte', id: 'vm:verme', nome: 'Verme Colossal' });   // 👑 painel: quem derrubou
     banner('🏆 O VERME COLOSSAL FOI DERROTADO! 🏆'); Audio8.sfx('level');
     // 2 peças PRIMORDIAIS garantidas (às vezes 3), as melhores do jogo; completar as 5 leva várias vitórias
     const MIT = ['presa_primordial', 'elmo_primordial', 'carapaca_primordial', 'anel_primordial', 'coracao_verme'].sort(() => Math.random() - 0.5), ids = MIT.slice(0, Math.random() < 0.3 ? 3 : 2), id = ids[0];

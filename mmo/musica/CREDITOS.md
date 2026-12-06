@@ -14,7 +14,11 @@ do próprio Rone, com os pontos de laço de `index.json` de lá.
 | cidade.mp4 | Oásis de Kharum |
 | abismo.mp4 | Cratera do Cisma |
 | fortaleza.mp4 | Cidadela do Cisma |
-| torre_doom.mp4 | Torre do Cisma: doom gótico (versão B de `scripts/compor_torre2.py`, FluidR3 GM, MIT), escolhida pelo Rone |
+| torre_epica.mp4 | Torre do Cisma desde 27/11: épica sombria de `scripts/compor_novas.py` (FluidR3 GM, MIT); o Rone não gostou mais do doom |
+| torre_doom.mp4 | a Torre de 16/11 a 27/11: doom gótico (versão B de `scripts/compor_torre2.py`); guardada |
+| mina.mp4 | Mina da Forja: canção de trabalho com bigorna (`scripts/compor_novas.py`) |
+| cripta.mp4 | Cripta das Cartas: misteriosa, celesta e harpa (`scripts/compor_novas.py`) |
+| arena.mp4 | Arena de Solmira: batalha com taikos e metais (`scripts/compor_novas.py`) |
 | torre_opera.mp4 | a Torre antes (metal ópera de `scripts/compor_torre.py`); guardada |
 | chefe.mp4 | Topo da Torre (Kravenox) |
 | guerra.mp4 | Estrada de Valdora |
@@ -36,3 +40,19 @@ Cada lugar tem a sua música (antes vários repetiam a da vila e a do abismo).
 
 `composicoes-geradas/`: as 5 trilhas orquestrais compostas antes por
 `scripts/compor.py` (MuseScore General, MIT). Guardadas, fora de uso.
+
+## Cada lugar com a sua música (27/11, pedido do Rone: "não deixa músicas repetidas")
+
+Antes a Fortaleza, o castelo da guilda e a Cidadela tocavam a mesma; os dois Templos também; e a Cidade Submersa
+dividia a sua com o Rio, as Galerias e a Porta. Agora cada um tem uma trilha do RPG Kravenox que ainda não era usada:
+
+| Arquivo | Onde toca |
+|---|---|
+| batalha.mp4 | Fortaleza das Bandeiras (guerra de guildas) |
+| auren.mp4 | Castelo da guilda |
+| primeiro.mp4 | Templo da Primeira Raiz |
+| silencio.mp4 | Templo do Eco Selado |
+| memoria.mp4 | Margem das Memórias |
+| entre.mp4 | Rio das Memórias |
+| aster.mp4 | Galerias Afogadas |
+| espinhos.mp4 | Porta dos Três Espinhos |
