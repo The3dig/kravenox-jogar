@@ -933,7 +933,7 @@ const Catacumba = (() => {
   const EXTRAS = [];   /* outras masmorras montadas no Limiar (central.js): { montar(g), update(dt, lx, lz), bloq(lx, lz, r) } */
   function limiarMontar() {
     if (limG) return; limG = new THREE.Group(); limG.position.set(LIM.x, 0, LIM.z); scene.add(limG);
-    const topo = new THREE.Mesh(new THREE.CircleGeometry(LIM.r, 96).rotateX(-Math.PI / 2), txMat('pedra_necropole.jpg', [30, 30])); topo.position.y = 0.01; limG.add(topo);
+    const topo = new THREE.Mesh(new THREE.CircleGeometry(LIM.r, 96).rotateX(-Math.PI / 2), txMat('pedra_necropole.jpg', [30, 30])); topo.position.y = 0.01; topo.material.polygonOffset = true; topo.material.polygonOffsetFactor = 2; topo.material.polygonOffsetUnits = 2; limG.add(topo);   /* o chão fica atrás do que encosta nele (a ponte piscava, Rone 07/12) */
     const beira = new THREE.Mesh(new THREE.CylinderGeometry(LIM.r, LIM.r * 0.4, 60, 80, 1, true), txMat('pedra_necropole.jpg', [36, 6], { side: THREE.DoubleSide, color: 0x8a8090 })); beira.position.y = -30; limG.add(beira);
     const cri = new THREE.MeshBasicMaterial({ color: 0x9a6aff, transparent: true, opacity: 0.85, toneMapped: false }), roc = txMat('pedra_necropole.jpg', [1, 1], { color: 0x6a6070 });
     for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2 + Math.random() * 0.2, rr = LIM.r + 20 + Math.random() * 70, y = -10 + Math.random() * 45;
@@ -943,10 +943,9 @@ const Catacumba = (() => {
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
     limG.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xc8b0ff, size: 1.4, fog: false })));
     limEnt = entradaModelo(); limEnt.scale.setScalar(ESC); limEnt.position.set(ENT.x, 0.73 - 1.05 * ESC, ENT.z); limG.add(limEnt);   /* a água fica na altura da canela: dá para entrar andando */
-    const vol = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.35, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe9a0, toneMapped: false })); vol.position.set(0, 2.8, LIM.r - 6); limG.add(vol);
-    const vi = new THREE.Mesh(new THREE.CircleGeometry(2.4, 28), new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.55, toneMapped: false, side: THREE.DoubleSide })); vi.position.copy(vol.position); limG.add(vi);
+    /* o portal amarelo de volta (onde se nascia antes) saiu (Rone 08/12): para voltar à cidade, o botão Sair */
     const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.font = 'bold 54px Cinzel, Georgia, serif'; x.textAlign = 'center'; x.lineWidth = 8; x.strokeStyle = '#000'; x.strokeText('Limiar do Ossário', 256, 60); x.fillStyle = '#d8c8ff'; x.fillText('Limiar do Ossário', 256, 60);
-    x.font = 'bold 30px Nunito, sans-serif'; x.strokeText('☀️ voltar à cidade (portal ao sul)', 256, 108); x.fillStyle = '#ffe9a0'; x.fillText('☀️ voltar à cidade (portal ao sul)', 256, 108);
+    x.font = 'bold 30px Nunito, sans-serif'; x.strokeText('☀️ voltar à cidade: botão Sair', 256, 108); x.fillStyle = '#ffe9a0'; x.fillText('☀️ voltar à cidade: botão Sair', 256, 108);
     const pl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); pl.scale.set(16, 4, 1); pl.position.set(ENT.x, 12.4 * ESC, ENT.z - 6); limG.add(pl);
     if (typeof Valdora !== 'undefined' && Valdora.FEIXE) { const fx = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 3.6, 90, 14, 1, true), new THREE.MeshBasicMaterial({ map: Valdora.FEIXE, color: 0x6aff9a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); fx.position.set(ENT.x, 10.6 * ESC + 45, ENT.z - 5.2 * ESC); limG.add(fx);
       Valdora.PORTAIS.push({ x: LIM.x + ENT.x, z: LIM.z + ENT.z, r: 4 * ESC + 14, d: [null, 'Catacumbas do Ossário', 'Nv 110–140', `${N} andares · fale com o Guardião`, 0x6aff9a] }); }
@@ -969,7 +968,7 @@ const Catacumba = (() => {
     if (Math.abs(lx - ENT.x) < 4 * ESC && Math.abs(lz - ENT.z) < 3.2 * ESC && !P.dead && !dialogOpen) margem();   /* caiu dentro do tanque (antes era só andar): volta para a margem */
     guardiaoLim();
     for (const e of EXTRAS) e.update(dt, lx, lz);
-    const dv = Math.hypot(lx, lz - (LIM.r - 6)); if (dv > 5) limVoltaArm = true; else if (limVoltaArm && dv < 2.4) { limVoltaArm = false; limG.visible = false; const vt = P.voltaLim; P.voltaLim = null; if (vt) { P.x = vt.x; P.z = vt.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; camS.y = P.y; Audio8.sfx('warp'); log('☀️ Você voltou para a cidade.', 'sys'); } else sair(); }   /* quem veio pela Central volta para onde estava */
+    const dv = 99; if (dv > 5) limVoltaArm = true; else if (limVoltaArm && dv < 2.4) {   /* portal amarelo removido (08/12) */ limVoltaArm = false; limG.visible = false; const vt = P.voltaLim; P.voltaLim = null; if (vt) { P.x = vt.x; P.z = vt.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; camS.y = P.y; Audio8.sfx('warp'); log('☀️ Você voltou para a cidade.', 'sys'); } else sair(); }   /* quem veio pela Central volta para onde estava */
   }
   // 🗿 Guardião do Limiar (criado pelo jogo, não é do livro): fica na beira da água e pergunta se quer descer
   let gLim = null;
@@ -1099,7 +1098,7 @@ const Catacumba = (() => {
         if (typeof Anuncio !== 'undefined' && Anuncio.global) Anuncio.global({ ic: I.ic, cor: 'verde', tag: 'CATACUMBAS', titulo: `${P.name} recebeu ${I.name}`, sub: 'Peça Primordial forjada pelo Mórbio, o Coveiro, com os triângulos das Catacumbas.', seg: 7 });
         verPeca(id, custo); return true; } }] : []), { label: '← Voltar', fn: () => { troca(); return true; } }]);
   }
-  function camFora(x, z, y) { const A = andarEm(x, z); if (A && A.lim) return false; return !!(A && (y > H - 0.8 || bloqueia(A, x, z, 0.35))); }
+  function camFora(x, z, y) { const A = andarEm(x, z); if ((!A || A.lim) && Math.hypot(x - LIM.x, z - LIM.z) < LIM.r + 500) return EXTRAS.some(e => e.cam && e.cam(x - LIM.x, z - LIM.z, y));   /* Limiar e anexos (arena): só o que o anexo disser */ return !!(A && (y > H - 0.8 || bloqueia(A, x, z, 0.35))); }
   const api = { update, minimap, criarRemoto, pres: () => null, get saida() { return npc ? { x: npc.x + 2.5, z: npc.z + 2.5 } : { x: VIL.x, z: VIL.z + 10 }; }, sair };
   MASMORRAS.cata = api;
   return { EXTRAS, ANEXOS, irLimiar, LIM, _portao: portao, lugarDo, camFora, andarEm, bloqueia, npc: falar, perguntaLim, entrar, sair, irPara, update, ANDARES, LAB, LV, hoje, get atual() { return atual; } };

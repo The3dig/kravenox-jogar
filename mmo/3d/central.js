@@ -15,7 +15,9 @@ const Central = (() => {
   const DG = [
     { id: 'templo', nome: 'Templo do Eco Selado', sub: 'enigmas e armadilhas · Nv 30+', lv: 'Nv 30+', lugar: 'Enigmas, armadilhas e chefe', x: -46, z: 34, cor: 0x5fd8e8, css: '#5fd8e8', abrir: () => falar('templo') },
     { id: 'cripta', nome: 'Cripta das Cartas', sub: 'fragmentos e Cartas Arcanas · Nv 20+', lv: 'Nv 20+', lugar: 'Fragmentos e Cartas Arcanas', x: -46, z: -26, cor: 0xb070ff, css: '#c890ff', abrir: () => falar('cripta') },
-    { id: 'arena', nome: 'Arena', sub: 'duelos com ranking', lv: 'Todos os níveis', lugar: 'Duelos com ranking', x: 46, z: 34, cor: 0xffa040, css: '#ffb050', abrir: () => falar('arena') },
+    { id: 'arena', nome: 'Arena de Duelos', sub: 'duelos com ranking · não é a das Facções', lv: 'Todos os níveis', lugar: 'Duelos com ranking', x: 46, z: 34, cor: 0xffa040, css: '#ffb050', abrir: () => falar('arena') },
+    /* ⛏️ a masmorra do ferreiro Doran também abre daqui (Rone 07/12) */
+    { id: 'mina', nome: 'Mina da Forja', sub: 'minério, têmpera e Selo da Forja', lv: '5 por semana', lugar: 'Materiais do refino', x: 46, z: 94, cor: 0xff9a40, css: '#ffb060', abrir: () => falar('mina') },
   ];
   for (const d of DG) d.ry = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;   /* frente (+z local) virada para o caminho do meio */
   const W = 3.4;   /* meia largura do vão do portal */
@@ -80,6 +82,16 @@ const Central = (() => {
         const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6), new THREE.MeshLambertMaterial({ color: 0x4a2a18 })); cb.position.y = -1.95; e.add(cb); }
       return t => { gg.rotation.y = Math.sin(t * 0.7) * 0.25; };
     }
+    if (d.id === 'mina') {   /* duas picaretas cruzadas sobre um cristal de minério em brasa */
+      const ferro = new THREE.MeshPhongMaterial({ color: 0x9aa4b0, specular: 0xffffff, shininess: 70 }), cabo = new THREE.MeshLambertMaterial({ color: 0x5a3a20 });
+      const gg = new THREE.Group(); gg.position.set(0, 14.6, 0.2); g.add(gg);
+      for (const s of [-1, 1]) { const p = new THREE.Group(); p.rotation.z = 0.7 * s; gg.add(p);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), cabo); p.add(c);
+        const h = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 0.3), ferro); h.position.y = 2; p.add(h);
+        for (const k of [-1, 1]) { const pt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 6), ferro); pt.rotation.z = -k * Math.PI / 2; pt.position.set(k * 1.6, 2, 0); p.add(pt); } }
+      const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshPhongMaterial({ color: 0xffa040, emissive: 0x803000, flatShading: true, shininess: 80 })); cr.scale.y = 1.4; cr.position.set(0, 0.3, 0.6); gg.add(cr);
+      return t => { cr.rotation.y = t * 0.9; gg.rotation.y = Math.sin(t * 0.6) * 0.2; };
+    }
     /* cripta: cinco cartas grandes girando em volta de uma chama roxa */
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 180; const x = cv.getContext('2d');
     x.fillStyle = '#efe0bc'; x.fillRect(0, 0, 128, 180); x.strokeStyle = '#7a4ac8'; x.lineWidth = 10; x.strokeRect(6, 6, 116, 168); x.strokeStyle = '#c8a050'; x.lineWidth = 3; x.strokeRect(16, 16, 96, 148);
@@ -102,8 +114,9 @@ const Central = (() => {
     /* escadinha de pedra: 3 degraus em volta de um patamar (o herói sobe de verdade: ver alturaDegrau) */
     for (let k = ESC_N - 1; k >= 0; k--) { const hw = PAT.w + k * ESC_D, z0 = PAT.z0 - k * ESC_D, z1 = PAT.z1 + k * ESC_D, h = (ESC_N - k) * ESC_H;
       add(uvMundo(new THREE.BoxGeometry(2 * hw, h, z1 - z0), 0, h / 2 - DESC, (z0 + z1) / 2, 3.2), k % 2 ? degM : degM2, 0, h / 2 - DESC, (z0 + z1) / 2, false);
-      add(new THREE.BoxGeometry(2 * hw + 0.08, 0.05, 0.08), quina, 0, h - DESC, z1, false);   /* quina da frente acesa */
-      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.08, 0.05, z1 - z0), quina, sx * hw, h - DESC, (z0 + z1) / 2, false); }
+      add(new THREE.BoxGeometry(2 * hw + 0.08, 0.05, 0.08), quina, 0, h - DESC + 0.02, z1 + 0.01, false);   /* quina da frente acesa */
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.08, 0.05, z1 - z0), quina, sx * (hw + 0.01), h - DESC + 0.02, (z0 + z1) / 2, false); }
+    for (const m of [degM, degM2]) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });   /* degraus atrás do que encosta neles: pilar, arco e fio de luz (piscavam, Rone 07/12) */
     /* pilares com base e capitel, arco ogival de pedra e as aduelas em volta */
     for (const s of [-1, 1]) { const x = s * (W + 0.9);
       add(new THREE.BoxGeometry(2.2, 0.9, 2.2), pedraE, x, 1.35, 0); add(new THREE.BoxGeometry(1.7, 7.2, 1.7), pedra, x, 5.2, 0); add(new THREE.BoxGeometry(2.1, 0.6, 2.1), pedraE, x, 9.1, 0);
@@ -114,7 +127,7 @@ const Central = (() => {
     const fora = arco(2 * W + 3.4, 13.4); fora.holes.push(new THREE.Path(arco(2 * W, 11.6).getPoints(24)));
     const ag = new THREE.ExtrudeGeometry(fora, { depth: 1.9, bevelEnabled: false, curveSegments: 16 }); ag.translate(0, 0.9, -0.95); add(ag, arcoM, 0, 0, 0);
     const fio = arco(2 * W + 0.5, 12.1); fio.holes.push(new THREE.Path(arco(2 * W, 11.6).getPoints(24)));
-    add(new THREE.ExtrudeGeometry(fio, { depth: 2.1, bevelEnabled: false, curveSegments: 16 }).translate(0, 0.9, -1.05), brilho, 0, 0, 0, false);
+    add(new THREE.ExtrudeGeometry(fio, { depth: 2.1, bevelEnabled: false, curveSegments: 16 }).translate(0, 0.92, -1.05), brilho, 0, 0, 0, false);
     /* o redemoinho dentro do arco */
     const vg = new THREE.ShapeGeometry(arco(2 * W, 11.6), 16), uv = vg.attributes.uv, ps = vg.attributes.position;
     for (let k = 0; k < ps.count; k++) uv.setXY(k, (ps.getX(k) + W) / (2 * W), ps.getY(k) / 11.6);
@@ -195,9 +208,13 @@ const Central = (() => {
       ops: eu => [{ label: `🃏 Entrar sozinho · restam ${Cartas.Cripta.restam()} de ${Cartas.Cripta.limite}`, fn: () => { Cartas.Cripta.entrar(); } },
         { label: Cartas.Cripta.corridaDoGrupo() ? `👥 Entrar com o seu grupo (${Cartas.Cripta.corridaDoGrupo().nome} já começou)` : '👥 Entrar em grupo (2 a 6: mais difícil, saque maior)', fn: () => { Cartas.Cripta.entrar('grupo'); } },
         { label: '🏆 Ranking da Cripta', fn: () => { Ranking.mostrar('cripta', () => falar('cripta')); return true; } }] },
-    arena: { nome: 'Pregoeiro Gaspar', fala: eu => `🎩 <b>Atenção, atenção!</b> O maior espetáculo do Limiar, ${eu}! Na <b>Arena</b> você enfrenta outros jogadores de verdade. Aqui <b>ninguém perde nada</b> além do orgulho: caiu, volta na porta com a vida cheia. Cada vitória sobe no <b>placar da temporada</b>, que vira no dia 1º de cada mês.<br><br>Entradas: <b>sem limite</b>, quantas vezes quiser!`,
-      ops: eu => [{ label: '⚔️ Entrar na Arena', fn: () => { Arena.entrar(); } },
+    arena: { nome: 'Pregoeiro Gaspar', fala: eu => `🎩 <b>Atenção, atenção!</b> O maior espetáculo do Limiar, ${eu}! Na <b>Arena de Duelos</b> você enfrenta outros jogadores de verdade, um contra um. <small>(A Arena das Facções é outra: siga a ponte ao sul.)</small> Aqui <b>ninguém perde nada</b> além do orgulho: caiu, volta na porta com a vida cheia. Cada vitória sobe no <b>placar da temporada</b>, que vira no dia 1º de cada mês.<br><br>Entradas: <b>sem limite</b>, quantas vezes quiser!`,
+      ops: eu => [{ label: '⚔️ Entrar na Arena de Duelos', fn: () => { Arena.entrar(); } },
         { label: '🏆 Placar da temporada', fn: () => { Arena.ranking(() => falar('arena')); return true; } }] },
+    mina: { nome: 'Pregoeiro Bertoldo', fala: eu => `🎩 <b>Venha, venha, ${eu}!</b> A <b>Mina da Forja</b> do Ferreiro Doran: ondas de monstros nas galerias e o <b>Capataz da Mina</b> no fundo. Lá caem o <b>Minério Rúnico</b>, a <b>Pedra de Têmpera</b> e o raro <b>Selo da Forja</b>, tudo para o refino. São <b>5 entradas por semana</b>.`,
+      ops: eu => [{ label: `⛏️ Entrar sozinho · restam ${Minas.restam()} de ${Minas.limite}`, fn: () => { Minas.entrar(); } },
+        { label: Minas.corridaDoGrupo() ? `👥 Entrar com o seu grupo (${Minas.corridaDoGrupo().nome} já começou)` : '👥 Entrar em grupo (2 a 6: mais difícil, saque maior)', fn: () => { Minas.entrar('grupo'); } },
+        { label: '🏆 Ranking da Mina', fn: () => { Ranking.mostrar('minas', () => falar('mina')); return true; } }] },
   };
   function falar(id) { const p = PREG[id], eu = (P && P.name) || 'viajante'; if (typeof Audio8 !== 'undefined') Audio8.sfx('pick'); dialog(`💬 ${p.nome}`, p.fala(eu), [...p.ops(eu), { label: 'Até mais' }]); }
   const pregs = [];

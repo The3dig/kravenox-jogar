@@ -93,7 +93,11 @@ const ArenaFac = (() => {
       if (i < TIER - 1) add(new THREE.CylinderGeometry(ri + TIER_D, ri + TIER_D, TIER_H, 96, 1, true, Math.PI / 2 + vaoA(ri + TIER_D, 9.5 + i * 1.5), Math.PI * 2 - 2 * vaoA(ri + TIER_D, 9.5 + i * 1.5)), paredeM, AC.x, hi + TIER_H / 2, AC.z);
     }
     const RT = R + 0.6 + TIER * TIER_D, HT = MURO + (TIER - 1) * TIER_H;   /* borda de fora e altura do último degrau */
-    add(new THREE.CylinderGeometry(RT, RT, HT + 0.1, 96, 1, true), PMc('parede_templo.jpg', [44, 2], 0xa8a0b0, em('parede_templo.jpg', [44, 2], 0.2)), AC.x, HT / 2, AC.z);
+    { const a = vaoA(RT, 7.3), mur = PMc('parede_templo.jpg', [44, 2], 0xa8a0b0, em('parede_templo.jpg', [44, 2], 0.2));   /* com o vão do portão: antes o muro de fora tampava a ponte e o herói passava por dentro dele (Rone 07/12) */
+      add(new THREE.CylinderGeometry(RT, RT, HT + 0.1, 96, 1, true, Math.PI / 2 + a, Math.PI * 2 - 2 * a), mur, AC.x, HT / 2, AC.z);
+      /* paredes dos dois lados do corredor, do muro de dentro ao de fora (tampam o vão embaixo da arquibancada) */
+      const cx0 = AC.x + R + 0.3, cx1 = AC.x + RT + 0.3;
+      for (const sz of [-1, 1]) add(new THREE.BoxGeometry(cx1 - cx0, HT + 0.1, 0.6), PMc('parede_templo.jpg', [6, 1], 0xa8a0b0, em('parede_templo.jpg', [6, 1], 0.2)), (cx0 + cx1) / 2, HT / 2, sz * 7.6); }
 
     // ---------------- colunas com braseiros na borda de cima (roxo ao norte, dourado ao sul)
     const N = 24;
@@ -143,7 +147,7 @@ const ArenaFac = (() => {
 
     // ---------------- ponte (deque de pedra, mureta, postes com lanternas)
     const comp = PONTE.x0 - PONTE.x1 + 8, mx = (PONTE.x0 + PONTE.x1) / 2;
-    add(new THREE.BoxGeometry(comp, 1.4, PONTE.w * 2 + 1.2), PMc('piso_templo.jpg', [comp / 6, 2], 0xc8c0c4, em('piso_templo.jpg', [comp / 6, 2], 0.25)), mx, -0.69, 0);
+    add(new THREE.BoxGeometry(comp, 1.4, PONTE.w * 2 + 1.2), PMc('piso_templo.jpg', [comp / 6, 2], 0xc8c0c4, em('piso_templo.jpg', [comp / 6, 2], 0.25)), mx, -0.65, 0);
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(comp, 1.1, 0.6), pedra, mx, 0.55, s * (PONTE.w + 0.3));
       for (let x = PONTE.x1 + 6; x < PONTE.x0; x += 12) {
@@ -296,6 +300,12 @@ const ArenaFac = (() => {
     for (const P0 of [NORTE, SUL]) if (Math.hypot(lx - P0.x, lz - P0.z) < 10.5 + r) return true;   /* pedestais das estátuas */
     return false;
   }
-  C.EXTRAS.push({ montar, update, bloq });
+  /* a câmera não entra no muro nem na arquibancada (Rone 07/12: a câmera ficava dentro da parede no portão) */
+  function cam(wx, wz, y) {
+    const [lx, lz] = paraQuadro(wx, wz), d = Math.hypot(lx - AC.x, lz - AC.z), RT = R + 0.6 + TIER * TIER_D;
+    if (d < R - 0.3 || d > RT + 3 || y > MURO + TIER * TIER_H + 4) return false;
+    return !(lx > AC.x && Math.abs(lz - AC.z) < 3.2);                /* o corredor do portão fica livre */
+  }
+  C.EXTRAS.push({ montar, update, bloq, cam });
   return { AC, R, NORTE, SUL, modelo, addDmg, onKill, batalhaEm, doQuadro };
 })();
