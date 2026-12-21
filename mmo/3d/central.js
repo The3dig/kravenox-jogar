@@ -24,6 +24,7 @@ const Central = (() => {
     { id: 'ftrono', nome: 'Trono do Rei do Vazio', sub: 'O Rei do Vazio · Nv 300', lv: 'Nv 300', lugar: 'Fenda do Vazio · Lâmina do Rei', x: 46, z: -86, cor: 0x7a3aff, css: '#a070ff', abrir: () => falar('ftrono') },
     /* 🎮 masmorras de jogo (jogos.js, Rone 20/12): Cofre dos Blocos, Trilha dos Ventos e Fliperama, na fileira de fora */
     ...(typeof Jogos !== 'undefined' && Jogos ? Jogos.DG.map(d => ({ ...d, abrir: () => falar(d.id) })) : []),
+    ...(typeof QuintaMarca !== 'undefined' && QuintaMarca ? QuintaMarca.DG.map(d => ({ ...d, abrir: () => falar(d.id) })) : []),   /* ✴️ Catacumba da Quinta Marca (quintamarca.js) */
   ].filter(d => !d.id.startsWith('f') || (typeof Fendas !== 'undefined' && Fendas && MASMORRAS[d.id]));
   for (const d of DG) d.ry = d.x < 0 ? Math.PI / 2 : -Math.PI / 2;   /* frente (+z local) virada para o caminho do meio */
   const W = 3.4;   /* meia largura do vão do portal */
@@ -292,6 +293,7 @@ const Central = (() => {
     Faccoes.ouvir(redesenha); redesenha(); Faccoes.buscar(true);
   }
   if (typeof Jogos !== 'undefined' && Jogos) Object.assign(PREG, Jogos.PREG);
+  if (typeof QuintaMarca !== 'undefined' && QuintaMarca) Object.assign(PREG, QuintaMarca.PREG);   /* ✴️ pregoeiro da Quinta Marca */
   function montar(pai) { for (const d of DG) portal(d, pai); pregoeiros(pai); painelFaccao(pai); if (C.LIM) C.LIM.ext = (x, z) => alturaDegrau(x - pai.position.x, z - pai.position.z); }
   function update(dt, lx, lz) {
     const t = performance.now() / 1000;
