@@ -65,6 +65,18 @@ scene.updateMatrixWorld = function (force) {
   if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; }
   for (const c of this.children) if (c.visible || c.isLight) c.updateMatrixWorld(force);
 };
+/* 22/12: sala grande escondida há mais de 1 minuto devolve a memória das formas à placa de vídeo
+   (elas voltam sozinhas quando a sala aparece de novo). Só grupos grandes (salas e masmorras). */
+setInterval(() => {
+  const t = performance.now();
+  for (const c of scene.children) {
+    const u = c.userData; if (c.visible) { u._oc = 0; u._lib = false; continue; }
+    if (u._lib || c.isLight) continue; if (!u._oc) { u._oc = t; continue; }
+    if (t - u._oc < 60e3) continue;
+    let n = 0; c.traverse(() => n++); u._lib = true; if (n < 150) continue;
+    c.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
+  }
+}, 10e3);
 const SKY_GREEN = new THREE.Color(0xa8b6bf), SKY_DESERT = new THREE.Color(0xd9c4a2);
 const SKY_TOP_G = new THREE.Color(0x4b6684), SKY_TOP_D = new THREE.Color(0x7690ac);
 scene.fog = new THREE.Fog(SKY_GREEN.clone(), TOUCH ? 32 : 38, TOUCH ? 125 : 165);   /* celular: névoa mais perto, menos coisa desenhada (05/12) */
@@ -392,11 +404,15 @@ const TEX = {
 };
 // texturas fotográficas (ambientCG, CC0) em 3d/tex
 const TLOAD = new THREE.TextureLoader();
-const PHOTO = {};
+const PHOTO = {}, PHOTO_B = {};
 function photo(n, rep) {
   const k = n + (rep ? rep.join('x') : '');
   if (PHOTO[k]) return PHOTO[k];
-  const t = TLOAD.load(`${window.GAME_BASE || ''}tex/${n}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+  /* 22/12: cada repetição carregava a imagem de novo (pedra.jpg 39 vezes na memória do celular).
+     Agora a imagem é baixada uma vez e as repetições são cópias leves que dividem a mesma imagem. */
+  let b = PHOTO_B[n];
+  if (!b) { b = PHOTO_B[n] = { c: [] }; b.t = TLOAD.load(`${window.GAME_BASE || ''}tex/${n}`, () => { for (const c of b.c) c.needsUpdate = true; }); b.t.wrapS = b.t.wrapT = THREE.RepeatWrapping; b.t.encoding = THREE.sRGBEncoding; b.t.anisotropy = 4; }
+  const t = b.t.clone(); b.c.push(t);
   if (rep) t.repeat.set(rep[0], rep[1]);
   return (PHOTO[k] = t);
 }
@@ -840,7 +856,7 @@ function pontoLivre(x, z) {
 // o ponto livre mais perto (até 6 m): para tirar quem ficou preso dentro de um lugar bloqueado
 function pontoLivre(x, z) { for (let r = 0.5; r <= 6; r += 0.5) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (!blocked(px, pz)) return { x: px, z: pz }; } return null; }
 function blocked(x, z, r = 0.45) {
-  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (f && f.quintamarca && typeof QuintaMarca !== 'undefined' && QuintaMarca) return QuintaMarca.bloqueia(x, z, r);   /* ✴️ corredores da Quinta Marca */ if (!f || Math.hypot(x - f.x, z - f.z) > f.r - (f.casa ? 1 : 0.5) - r || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
+  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (!f || Math.hypot(x - f.x, z - f.z) > f.r - (f.casa ? 1 : 0.5) - r || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
   if (z < -300 && x >= 1400) { if (!MEM_OUT || MEM_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 1000) { if (!CID_OUT || CID_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 650) { if (!VALE_OUT || VALE_OUT(x, z, r)) return true; }
@@ -2929,8 +2945,7 @@ function updateCamera(dt) {
     if (inTower(camS.z) && zoneOf(camS.x, camS.z) !== 'castelo') { const fc = floorAt(x, z); if (!fc || (!fc.lim && Math.hypot(x - fc.x, z - fc.z) > fc.r - (fc.casa ? 1 : 0.4)) || (fc.casa && typeof ALT_CASA !== 'undefined' && y > (fc.y || 0) + ALT_CASA - 0.5)) {   // na casa a câmera fica embaixo do teto
       want = Math.max(1.4, camS.dist * (k - 1) / 16); break; } }
     if (typeof Castelo !== 'undefined' && Castelo.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }
-    if (z > 1500 && typeof Catacumba !== 'undefined' && Catacumba.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }
-    if (x > 2200 && typeof QuintaMarca !== 'undefined' && QuintaMarca && QuintaMarca.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }   /* ✴️ câmera fora da parede/teto da Quinta Marca */   // 💀 nas Catacumbas a câmera não entra na parede nem no teto   // 🏰 dentro do castelo a câmera não atravessa parede nem teto   // só a parede da Torre aproxima a câmera (corrimão e pilar não)
+    if (z > 1500 && typeof Catacumba !== 'undefined' && Catacumba.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }   // 💀 nas Catacumbas a câmera não entra na parede nem no teto   // 🏰 dentro do castelo a câmera não atravessa parede nem teto   // só a parede da Torre aproxima a câmera (corrimão e pilar não)
   }
   camS.cur = lerp(camS.cur ?? want, want, Math.min(1, dt * (want < (camS.cur ?? want) ? 20 : 2.5)));
   const cx = camS.x + dx * camS.cur, cz = camS.z + dz * camS.cur;
