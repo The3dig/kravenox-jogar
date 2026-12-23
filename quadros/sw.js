@@ -1,5 +1,5 @@
 // Guarda o jogo no celular para não baixar tudo de novo a cada vez que abre.
-// Gerado por ferramentas/versionar.py (versão 20c794510b-113d3675f7).
+// Gerado por ferramentas/versionar.py (versão 20c794510b-dc77fb313e).
 //
 // - Os arquivos grandes têm a impressão digital no nome (kx-....wasm,
 //   jogo-....pck): se estão guardados, saem do celular, sem internet.
@@ -8,7 +8,7 @@
 // - Numa versão nova, só os arquivos que mudaram são baixados; os que saíram
 //   da lista são apagados.
 const CAIXA = 'kravenox-quadros';
-const ARQUIVOS = ["jogo-113d3675f7.pck", "kx-20c794510b.audio.position.worklet.js", "kx-20c794510b.audio.worklet.js", "kx-20c794510b.js", "kx-20c794510b.wasm", "index.png", "index.icon.png", "index.apple-touch-icon.png"];
+const ARQUIVOS = ["jogo-dc77fb313e.pck", "kx-20c794510b.audio.position.worklet.js", "kx-20c794510b.audio.worklet.js", "kx-20c794510b.js", "kx-20c794510b.wasm", "kx-tela-barra-b5da4f2c.webp", "kx-tela-figura-fae72330.webp", "kx-tela-fundo-a515652a.jpg", "kx-tela-logo-en-0d132529.webp", "kx-tela-logo-pt-781f6d51.webp"];
 // Músicas: baixadas só quando tocam (ou aos poucos, por trás) e guardadas.
 const MUSICAS = ["mus-abertura-4d376ca0.m4a", "mus-abismo-caa17a15.m4a", "mus-alem-2c71696d.m4a", "mus-antigo-d4609da3.m4a", "mus-aster-177ed03a.m4a", "mus-batalha-990277fa.m4a", "mus-biblioteca-3b9a8f35.m4a", "mus-chefe-870e5cf2.m4a", "mus-cidade-02badb8c.m4a", "mus-entre-e71fc333.m4a", "mus-espinhos-69fa80ba.m4a", "mus-estrelas-094a03f3.m4a", "mus-floresta-a95328b6.m4a", "mus-fortaleza-1b65eb80.m4a", "mus-gameover-c60da029.m4a", "mus-guerra-97884e29.m4a", "mus-guerraMundos-2f145228.m4a", "mus-origem-7f1370e4.m4a", "mus-primeiro-d1bd0bd0.m4a", "mus-primeiroMundo-1d81135f.m4a", "mus-reiVazio-d17e3357.m4a", "mus-reino-baa2d8f4.m4a", "mus-semNome-5245faf5.m4a", "mus-valdora-617c37cb.m4a", "mus-vale-4ad29755.m4a", "mus-vitoria-38bbdc8a.m4a"];
 
