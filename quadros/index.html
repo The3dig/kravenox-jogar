@@ -1,6 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 	<head>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Kravenox"><meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Kravenox: Quadros do Cisma"><meta property="og:description" content="Desta vez, você é o vilão. Monte um caminho de poderes e veja a horda cair. Grátis, sem anúncios, joga sem internet."><meta property="og:url" content="https://the3dig.github.io/kravenox-jogar/quadros/">
+<meta property="og:image" content="https://the3dig.github.io/kravenox-jogar/quadros/index.capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:card" content="summary_large_image"><meta name="description" content="Desta vez, você é o vilão. Monte um caminho de poderes e veja a horda cair. Grátis, sem anúncios, joga sem internet."><meta name="google" content="notranslate"><meta name="theme-color" content="#0b0612">
+<link rel="manifest" href="index.manifest.json"><script>// Instalar o jogo como aplicativo, direto do site. O Chrome do Android avisa
+// quando dá para instalar; no iPhone é pelo botão Compartilhar, e o jogo explica.
+(function () {
+	window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.kxInstala = e; });
+	window.addEventListener('appinstalled', function () { window.kxInstala = null; });
+	// '' = já é aplicativo, ou não dá; 'sim' = tem o botão do Chrome; 'iphone' = passo a passo
+	window.kxComoInstalar = function () {
+		if (navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; })) return '';
+		if (window.kxInstala) return 'sim';
+		var u = navigator.userAgent;
+		return /iPhone|iPod|iPad/.test(u) && !/FBAN|FBAV|Instagram|Line\//.test(u) ? 'iphone' : '';
+	};
+})();
+</script>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
 		<title>Kravenox: Quadros do Cisma</title>
@@ -93,7 +111,7 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <style>@media (max-aspect-ratio: 3/4) { #status-splash.fullsize--true { object-fit: cover; } }</style>
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Kravenox Quadros"><script>try{var kxd=Math.min(window.devicePixelRatio||1,2);Object.defineProperty(window,'devicePixelRatio',{get:function(){return kxd;}});}catch(e){}</script><script>try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persist();}}catch(e){}</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});}(function(){var fora=0;document.addEventListener('visibilitychange',function(){if(document.hidden){fora=Date.now();return;}if(!fora||Date.now()-fora<300000)return;fora=0;fetch('index.html',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/jogo-[0-9a-f]+[.]pck/);if(m&&document.documentElement.innerHTML.indexOf(m[0])<0)location.reload();}).catch(function(){});});})();</script><style>html,body{background:#140a18;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}#status-progress{accent-color:#d6282c;-webkit-appearance:none;appearance:none;background:#1a1218;border:1px solid #7a5e34;border-radius:6px;height:10px}#status-progress::-webkit-progress-bar{background:#1a1218;border-radius:6px}#status-progress::-webkit-progress-value{background:#d6282c;border-radius:6px}#status-progress::-moz-progress-bar{background:#d6282c}</style>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Kravenox"><script>try{var kxd=Math.min(window.devicePixelRatio||1,2);Object.defineProperty(window,'devicePixelRatio',{get:function(){return kxd;}});}catch(e){}</script><script>try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persist();}}catch(e){}</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});}(function(){var fora=0;document.addEventListener('visibilitychange',function(){if(document.hidden){fora=Date.now();return;}if(!fora||Date.now()-fora<300000)return;fora=0;fetch('index.html',{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/jogo-[0-9a-f]+[.]pck/);if(m&&document.documentElement.innerHTML.indexOf(m[0])<0)location.reload();}).catch(function(){});});})();</script><style>html,body{background:#140a18;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}#status-progress{accent-color:#d6282c;-webkit-appearance:none;appearance:none;background:#1a1218;border:1px solid #7a5e34;border-radius:6px;height:10px}#status-progress::-webkit-progress-bar{background:#1a1218;border-radius:6px}#status-progress::-webkit-progress-value{background:#d6282c;border-radius:6px}#status-progress::-moz-progress-bar{background:#d6282c}</style>
 	<script>window.KX_MUSICAS={"abismo":["mus-abismo-29258236.m4a",120.0],"alem":["mus-alem-e0f82796.m4a",87.2727211],"antigo":["mus-antigo-6b2fc1c5.m4a",128.0],"aster":["mus-aster-7a764d3c.m4a",103.7837868],"batalha":["mus-batalha-775d6ca7.m4a",45.7142857],"biblioteca":["mus-biblioteca-e0c9b8c5.m4a",80.0],"chefe":["mus-chefe-6db057f4.m4a",51.2],"cidade":["mus-cidade-439ed805.m4a",106.6666667],"entre":["mus-entre-d3492e69.m4a",132.4137868],"espinhos":["mus-espinhos-e8f93477.m4a",101.0526304],"estrelas":["mus-estrelas-b09821ae.m4a",96.0],"floresta":["mus-floresta-c01c4042.m4a",98.461542],"fortaleza":["mus-fortaleza-f40c997b.m4a",91.4285714],"gameover":["mus-gameover-0b915d86.m4a",0],"guerra":["mus-guerra-31cf98a0.m4a",83.478254],"guerraMundos":["mus-guerraMundos-49f9454e.m4a",60.952381],"origem":["mus-origem-4d593875.m4a",116.3636281],"primeiro":["mus-primeiro-4f7da422.m4a",116.3636281],"primeiroMundo":["mus-primeiroMundo-3859ebe9.m4a",128.0],"reiVazio":["mus-reiVazio-b08b2ba4.m4a",53.3333333],"reino":["mus-reino-48ee3f04.m4a",76.8],"semNome":["mus-semNome-b91b46b5.m4a",80.0],"valdora":["mus-valdora-2e6681da.m4a",68.5714286],"vale":["mus-vale-420f2496.m4a",128.0],"vitoria":["mus-vitoria-e95021c4.m4a",0]};
 // Toca as músicas no navegador (Web Audio), uma por vez. Por que não pelo motor do
 // jogo: a cada troca de música o Godot guardava uma cópia inteira dela na memória e
@@ -183,7 +201,7 @@ window.kxMus = (function () {
 
 		<script src="kx-20c794510b.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"kx-20c794510b","experimentalVK":false,"fileSizes":{"jogo-3eb23def38.pck":12166792,"kx-20c794510b.wasm":17816603},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"jogo-3eb23def38.pck","serviceWorker":""};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"kx-20c794510b","experimentalVK":false,"fileSizes":{"jogo-f68aa9ed42.pck":12615696,"kx-20c794510b.wasm":17816603},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"jogo-f68aa9ed42.pck","serviceWorker":""};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
