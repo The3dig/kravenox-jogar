@@ -187,7 +187,14 @@ let drawN = 0;
 const draw = () => { if (TOUCH && (drawN++ % 3 === 0)) renderer.shadowMap.needsUpdate = true;   /* 22/12: sombra a cada 3 quadros no celular (era 2) */ return (POST && QUAL.level >= 1) ? POST.render() : renderer.render(scene, camera); };
 /* 05/12 (Solmira travando no celular): o que está inteiro além do fim da névoa não aparece, mas era desenhado (uns 300 objetos).
    A cada meio segundo esses objetos são escondidos; céu, horizonte e brilhos sem névoa (fog: false) ficam como estão. */
-const _ncS = new THREE.Sphere();
+const _ncS = new THREE.Sphere(), _vpA = new THREE.Vector3(), _vpB = new THREE.Vector3(); let vpT = 0;
+/* 23/12: casa, muro ou barraca entre a câmera e o herói: troca para o material que se desmancha em volta dele. Seis vezes por
+   segundo, só contas; poucas peças trocam. Folhagem já nasce com isso (upNormals) */
+function verPorTras(dt) {
+  camera.updateMatrixWorld(); const H = Pintura3D.HEROI.value; _vpA.set(P.x, P.y + 1.1, P.z); _vpB.copy(_vpA).applyMatrix4(camera.matrixWorldInverse); H.set(_vpB.x, _vpB.y, _vpB.z, running && !P.dead ? 1 : 0); Pintura3D.CIMA.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+  if ((vpT -= dt) > 0) return; vpT = 0.16; const c = camera.position, dx = _vpA.x - c.x, dy = _vpA.y - c.y, dz = _vpA.z - c.z, L = dx * dx + dy * dy + dz * dz || 1, { LITM, LITC, CENARIO } = Pintura3D;
+  for (const o of CENARIO) { const g = o.geometry; if (!g.boundingSphere) continue; _ncS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const q = _ncS.center, t = Math.max(0, Math.min(1, ((q.x - c.x) * dx + (q.y - c.y) * dy + (q.z - c.z) * dz) / L)), d = Math.hypot(q.x - c.x - dx * t, q.y - c.y - dy * t, q.z - c.z - dz * t), m = d < _ncS.radius + 1.5 ? LITC : LITM; if (o.material !== m) o.material = m; }
+}
 function nevoaCull() {
   if (!scene.fog || !running) return;
   const lim = scene.fog.far + 6, cp = camera.position, px1 = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight; Pintura3D.vagas.n = 4;
@@ -197,7 +204,7 @@ function nevoaCull() {
     /* 22/12: no celular só projeta sombra o que está perto (a sombra desenhava 400 peças a mais por quadro) */
     if (TOUCH && o.isMesh) { if (ud._cs === undefined) ud._cs = o.castShadow; if (ud._cs) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); o.castShadow = _ncS.center.distanceTo(P) - _ncS.radius < 42; } }
     /* monstro, casa e móvel do ateliê: de longe, sem as peças miúdas (pintura3d.js) */
-    if (o.material === Pintura3D.LITM || o.material === Pintura3D.LITF) { _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); Pintura3D.detalhe(o, _ncS.center.distanceTo(cp) - _ncS.radius * 0.6, px1, o.matrixWorld.getMaxScaleOnAxis()); }
+    if (o.material === Pintura3D.LITM || o.material === Pintura3D.LITF || o.material === Pintura3D.LITC) { _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); Pintura3D.detalhe(o, _ncS.center.distanceTo(cp) - _ncS.radius * 0.6, px1, o.matrixWorld.getMaxScaleOnAxis()); }
     if (ud._nc === undefined) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ud._nc = ms.every(m => m && m.fog !== false); }
     if (!ud._nc) return;
     if (!o.visible && !ud._nh) return;
@@ -907,7 +914,17 @@ function instanced(geo, mat, list, setup) {
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;   // as cópias se espalham pelo mapa: a esfera da malha não serve para cortar
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   list.forEach((o, i) => { setup(o, p, q, s, c); m4.compose(p, q, s); im.setMatrixAt(i, m4); im.setColorAt(i, c); });
-  scene.add(im); return im;
+  scene.add(im); if (list !== trees) cortavel(im, list); return im;
+}
+/* 23/12: cópias espalhadas pelo mapa (pedra, capim, trigo, flor): eram desenhadas as do mapa INTEIRO a cada quadro. Agora só as
+   que estão dentro da névoa; refaz a lista a cada 5 m andados, junto com as árvores (refreshTrees) */
+const CORTA = [];
+function cortavel(im, list) { const xz = new Float32Array(list.length * 2); list.forEach((o, i) => { xz[i * 2] = o.x; xz[i * 2 + 1] = o.z; }); CORTA.push({ im, xz, n: list.length, mt: im.instanceMatrix.array.slice(), cor: im.instanceColor ? im.instanceColor.array.slice() : null }); }
+function cortaLonge() {
+  const R = scene.fog.far + 9, R2 = R * R;
+  for (const c of CORTA) { const M = c.im.instanceMatrix.array, C = c.cor && c.im.instanceColor.array; let k = 0;
+    for (let i = 0; i < c.n; i++) { const dx = c.xz[i * 2] - P.x, dz = c.xz[i * 2 + 1] - P.z; if (dx * dx + dz * dz > R2) continue; M.set(c.mt.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.cor.subarray(i * 3, i * 3 + 3), k * 3); k++; }
+    if (!k && !c.im.count) continue; c.im.count = k; c.im.instanceMatrix.needsUpdate = true; if (C) c.im.instanceColor.needsUpdate = true; }
 }
 const trees = [], rocks = [], cacti = [], palms = [];
 // anel de árvores da vila
@@ -980,7 +997,7 @@ const leafQuads = [];
 for (let k = 0; k < 14; k++) { const yaw = k * 2.39, r = 0.6 + (k % 3) * 0.5, y = 3.6 + Math.sin(k * 1.7) * 1.0; leafQuads.push([Math.cos(yaw) * r, y, Math.sin(yaw) * r, yaw, (k % 2 ? 0.3 : -0.25), 2.8, 2.8, -1.4, k % 3 !== 0]); }
 const LEAF_G = cardGeo(leafQuads);
 // folhagem dos dois lados recebe a mesma luz (normal sempre para cima, sem inverter no verso)
-const upNormals = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;'); }; return m; };
+const upNormals = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;'); Pintura3D.verHeroi(sh); }; return m; };
 const cardMat = (n) => upNormals(new THREE.MeshLambertMaterial({ map: photo(n), alphaTest: 0.45, side: THREE.DoubleSide, emissive: 0x0c120a }));
 const pineMat = cardMat('pinheiro.png'), leafMat = cardMat('folhas.png');
 instanced(new THREE.CylinderGeometry(0.16, 0.32, 1, 7), PM('casca.jpg', [1, 3]), trees, (o, p, q, s, c) => { const pine = isPine(o), h = pine ? 8.0 : 3.6; p.set(o.x, height(o.x, o.z) + h * o.s / 2, o.z); s.set(o.s, h * o.s, o.s); c.setHSL(0.08, 0.1, pine ? 0.55 : 0.7); });
@@ -997,12 +1014,12 @@ const TREE_R = TOUCH ? 75 : 120;
 let treeRef = { x: 1e9, z: 1e9 };
 function refreshTrees(force) {
   if (!force && Math.hypot(P.x - treeRef.x, P.z - treeRef.z) < 5) return;
-  treeRef = { x: P.x, z: P.z };
+  treeRef = { x: P.x, z: P.z }; cortaLonge(); const nev = scene.fog.far + 9;
   treeIM.forEach((im, n) => {
     const cut = im.material === pineMat; let k = 0;
     for (const i of treeUse[n]) {
       if (treeHidden.has(i)) continue;
-      if (cut) { const t = trees[i]; if (Math.hypot(t.x - P.x, t.z - P.z) > TREE_R) continue; }
+      if (cut) { const t = trees[i]; if (Math.hypot(t.x - P.x, t.z - P.z) > TREE_R) continue; } else { const t = trees[i], dx = t.x - P.x, dz = t.z - P.z; if (dx * dx + dz * dz > nev * nev) continue; }
       im.setMatrixAt(k, treeOrig[n][i]); im.setColorAt(k, treeCol[n][i]); k++;
     }
     im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -1064,7 +1081,7 @@ const windU = { value: 0 };
   const wm = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.35, side: THREE.DoubleSide });
   wm.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;');
-    sh.uniforms.uTime = windU;
+    sh.uniforms.uTime = windU; Pintura3D.verHeroi(sh);
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       'vec3 transformed = position; float wx = instanceMatrix[3].x, wz = instanceMatrix[3].z; float gust = sin(uTime * 1.3 - wx * 0.22 - wz * 0.12) * 0.5 + 0.5; float h = max(position.y, 0.0); float sw = (0.12 + 0.35 * gust) * h * h + sin(uTime * 3.1 + wx * 1.7 + wz * 1.3) * 0.04 * h; transformed.x += sw; transformed.z += sw * 0.4; transformed.y -= sw * sw * 0.3;');
   };
@@ -1080,11 +1097,11 @@ const windU = { value: 0 };
   const gm = new THREE.MeshLambertMaterial({ map: photo('capim.png'), alphaTest: 0.4, side: THREE.DoubleSide });
   gm.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;');
-    sh.uniforms.uTime = windU;
+    sh.uniforms.uTime = windU; Pintura3D.verHeroi(sh);
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       'vec3 transformed = position; float ph = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27; transformed.x += sin(uTime * 2.2 + ph) * position.y * 0.25; transformed.z += cos(uTime * 1.7 + ph) * position.y * 0.15;');
   };
-  const N = TOUCH ? 2200 : 9000, list = [];
+  const N = TOUCH ? 3800 : 9000, list = [];   /* 23/12: era 2200 no celular; como só o de perto é desenhado, cabe mais capim */
   for (let i = 0; i < N * 3 && list.length < N; i++) { const x = rr(-WX + 6, 44), z = rr(-WZ + 6, WZ - 6); if (grassOk(x, z)) list.push({ x, z, s: rr(0.45, 0.85), r: rr(0, TAU) }); }
   const grass = instanced(gg, gm, list, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z), o.z); s.set(o.s, o.s * rr(0.8, 1.3), o.s); q.setFromEuler(new THREE.Euler(0, o.r, 0)); c.setHSL(0.2 + rr(0, 0.05), 0.2, 0.85 + rr(-0.08, 0.08)); });
   grass.castShadow = false; window.grassIM = grass;
@@ -1095,39 +1112,16 @@ const windU = { value: 0 };
   fm.castShadow = false;
 }
 
-// palmeiras: tronco com casca e folhas em cartões (horizontais, caídas)
-const PALM_G = cardGeo(Array.from({ length: 9 }, (_, i) => [0, 0, 0, i * TAU / 9 + (i % 2) * 0.2, 0.25 + (i % 3) * 0.12, 3.4, 1.0, 0.0]));
-const palmMat = cardMat('palmeira.png'); palmMat.emissive.setHex(0x2a3a18); palmMat.color.setHex(0xd8f0b0);   // folhas não ficam pretas contra o céu
-for (const p of palms) {
-  const g = new THREE.Group(); g.position.set(p.x, height(p.x, p.z), p.z); g.scale.setScalar(p.s); scene.add(g);
-  const trunk = mesh(new THREE.CylinderGeometry(0.14, 0.26, 4.6, 8), PM('casca.jpg', [1, 3], 0xb0a088), 0, 2.25, 0, g); trunk.rotation.z = p.lean;
-  const top = new THREE.Mesh(PALM_G, palmMat); top.position.set(-Math.sin(p.lean) * 4.5, 4.45, 0); top.castShadow = true; g.add(top);
-}
+// palmeiras do oásis (casas3d.js): quatro desenhos que se repetem
+palms.forEach((p, i) => { const k = i % 4, m = Casas3D.peca('palmeira' + k, o => Casas3D.palmeira(o, k + 1, 4.4 + k * 0.35, [0.7, 1.2, 0.35, 1.0][k]), {}, [5, 6, 5]); m.position.set(p.x, height(p.x, p.z), p.z); m.scale.setScalar(p.s); m.rotation.y = i * 2.4; scene.add(m); });
 
 // ---------------------------------------------------------------- construções
 const smokes = [];
 function house(x, z, rot, w, d, roofC, style) {
   const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); g.rotation.y = rot; scene.add(g);
   if (style === 'sand') {
-    // casa de adobe do deserto: paredes de barro de cantos arredondados, mureta no telhado, cúpula de cebola,
-    // porta em arco com toldo listrado, janelas com treliça acesa e vigas saindo da parede
-    const k = Math.abs(Math.round(x * 3 + z)) % 3, H = 3.4;
-    const barro = PMc('reboco.jpg', [w / 3, 1.2], 0xe2c49a), barro2 = PMc('reboco.jpg', [1, 0.4], 0xd0ae80), madeira = PMc('madeira.jpg', [0.2, 1], 0x6a5040);
-    const caixaRed = (W, Hh, D, mt, px, py, pz, bev = 0.25) => { const sh = new THREE.Shape(); const r = bev; sh.moveTo(-W / 2 + r, -D / 2); sh.lineTo(W / 2 - r, -D / 2); sh.quadraticCurveTo(W / 2, -D / 2, W / 2, -D / 2 + r); sh.lineTo(W / 2, D / 2 - r); sh.quadraticCurveTo(W / 2, D / 2, W / 2 - r, D / 2); sh.lineTo(-W / 2 + r, D / 2); sh.quadraticCurveTo(-W / 2, D / 2, -W / 2, D / 2 - r); sh.lineTo(-W / 2, -D / 2 + r); sh.quadraticCurveTo(-W / 2, -D / 2, -W / 2 + r, -D / 2);
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: Hh, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 2, curveSegments: 6 }); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mt); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-    caixaRed(w, H, d, barro, 0, 0, 0, 0.5);
-    caixaRed(w + 0.3, 0.35, d + 0.3, barro2, 0, H, 0, 0.55);                                      // cornija
-    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) caixaRed(a ? 0.35 : w + 0.2, 0.55, b ? 0.35 : d + 0.2, barro2, a * (w / 2 + 0.05), H + 0.35, b * (d / 2 + 0.05), 0.12);   // mureta do terraço
-    for (let q = -2; q <= 2; q++) { const v = mesh(new THREE.CylinderGeometry(0.09, 0.1, d + 0.9, 7), madeira, q * w / 5.5, H - 0.45, 0, g); v.rotation.x = Math.PI / 2; }   // vigas salientes
-    if (roofC) { const cup = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [1.25, 0], [1.35, 0.35], [1.25, 0.9], [0.85, 1.45], [0.35, 1.85], [0.12, 2.15], [0.05, 2.5], [0, 2.6]].map(([a, b]) => new THREE.Vector2(a, b)), 24), PMc('reboco.jpg', [2, 1], [0xf0e0c8, 0x9ac0c8, 0xd8b890][k])); cup.position.set(0, H + 0.35, 0); cup.castShadow = true; g.add(cup); }
-    // porta em arco com toldo listrado
-    const arco = (W2, H2) => { const sh = new THREE.Shape(); sh.moveTo(-W2 / 2, 0); sh.lineTo(-W2 / 2, H2 - W2 / 2); sh.absarc(0, H2 - W2 / 2, W2 / 2, Math.PI, 0, true); sh.lineTo(W2 / 2, 0); sh.closePath(); return sh; };
-    const porta = new THREE.Mesh(new THREE.ShapeGeometry(arco(1.2, 2.3), 12), PMc('madeira.jpg', [0.6, 1], 0x6a3a24)); porta.position.set(0, 0.02, d / 2 + 0.13); g.add(porta);
-    const LISTRA = MATC['listra' + k] || (MATC['listra' + k] = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x2 = c.getContext('2d'); for (let q = 0; q < 8; q++) { x2.fillStyle = q % 2 ? '#f2e6d0' : ['#b8402a', '#2a6a9a', '#3a8a5a'][k]; x2.fillRect(q * 8, 0, 8, 16); } return new THREE.CanvasTexture(c); })() }));
-    const toldo = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), LISTRA); toldo.position.set(0, 2.55, d / 2 + 0.55); toldo.rotation.x = -0.9; g.add(toldo);
-    // janelas em arco com treliça de madeira acesa
-    const TREL = MATC.trelica || (MATC.trelica = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, alphaTest: 0.2, map: (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 48; const x2 = c.getContext('2d'); x2.fillStyle = '#ffcf80'; x2.beginPath(); x2.moveTo(2, 47); x2.lineTo(2, 16); x2.arc(16, 16, 14, Math.PI, 0); x2.lineTo(30, 47); x2.fill(); x2.strokeStyle = '#5a3a20'; x2.lineWidth = 2; for (let q = -48; q < 48; q += 6) { x2.beginPath(); x2.moveTo(q, 0); x2.lineTo(q + 48, 48); x2.stroke(); x2.beginPath(); x2.moveTo(q + 48, 0); x2.lineTo(q, 48); x2.stroke(); } x2.globalCompositeOperation = 'destination-in'; x2.beginPath(); x2.moveTo(2, 47); x2.lineTo(2, 16); x2.arc(16, 16, 14, Math.PI, 0); x2.lineTo(30, 47); x2.fill(); return new THREE.CanvasTexture(c); })() }));
-    for (const [px, pz, ry] of [[-w / 2 + 1, d / 2 + 0.14, 0], [w / 2 - 1, d / 2 + 0.14, 0], [w / 2 + 0.14, 0, Math.PI / 2], [-w / 2 - 0.14, 0, -Math.PI / 2], [0, -d / 2 - 0.14, Math.PI]]) { const jn = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.05), TREL); jn.position.set(px, 2.0, pz); jn.rotation.y = ry; g.add(jn); }
+    // casa de adobe (casas3d.js): cúpula azulejada, torre de vento ou quarto alto com varanda
+    g.add(Casas3D.deserto(w, d, Math.abs(Math.round(x * 3 + z)) % 3));
   } else if (style === 'tent') {
     // barraca de feira (casas3d.js): cada tipo com a sua mercadoria; por dentro, o fundo pintado (cenas do Gemini, pedido do Rone)
     const k = Math.abs(Math.round(x + z * 3)) % 3, tipo = roofC && roofC.fundo || ['frutas', 'pocoes', 'tecidos'][k], cor = typeof roofC === 'string' ? roofC : roofC && roofC.cor || ['#a83a2e', '#2e5a8a', '#8a6a2a'][k];
@@ -2947,6 +2941,7 @@ function updateCamera(dt) {
   cy = Math.max(cy, (inTower(cz) ? groundY(camS.x, camS.z) : height(cx, cz)) + 0.6);
   camera.position.set(cx, cy, cz);
   camera.lookAt(camS.x, camS.y, camS.z);
+  verPorTras(dt);
   if (TREMOR > 0) { TREMOR = Math.max(0, TREMOR - dt); const k = Math.min(1, TREMOR) * 0.5; camera.position.x += rand(-k, k); camera.position.y += rand(-k, k); camera.position.z += rand(-k, k); }   // tremor dos golpes grandes do Kravenox
   hideTreesBetween(cx, cz, camS.x, camS.z, cy, camS.y);
   sun.position.set(P.x + SUN_OFF.x, P.y + SUN_OFF.y, P.z + SUN_OFF.z); sun.target.position.set(P.x, P.y, P.z);
@@ -3764,7 +3759,7 @@ function renderStats() {
   <div class="fc"><div class="fc-esq">
     <section class="fc-id">
       <div class="fc-nome">${P.name}${tit ? ` <em>${tit}</em>` : ''}</div>
-      <div class="fc-sub">${className(P.cls, P.gender)} · <b>Nível ${P.lv}</b>${P.tier ? ` · ${P.tier + 1}ª classe` : ''}${gd ? ` · ${gd.emblema || '🛡️'} ${gd.nome}` : ''}</div>
+      <div class="fc-sub">${className(P.cls, P.gender)} · <b>Nível ${P.lv}</b>${P.tier ? ` · ${P.tier + 1}ª classe` : ''}${gd ? ` · ${Brasoes.svg(gd.emblema || '🛡️', 16)} ${gd.nome}` : ''}</div>
       <div class="fc-xp"><div class="fc-xpt"><b>XP ${P.lv >= LV_MAX ? 'MÁXIMO' : xpPct.toFixed(2).replace('.', ',') + '%'}</b><small>${fmtN(P.xp)} / ${fmtN(need)} · faltam <b>${fmtN(Math.max(0, need - P.xp))}</b> para o nível ${P.lv + 1}</small></div>${barra('xp', xpPct, 100, '')}</div>
       ${barra('hp', P.hp, hpM, `HP ${fmtN(P.hp)} / ${fmtN(hpM)}`)}
       ${barra('sp', P.sp, spM, `SP ${fmtN(P.sp)} / ${fmtN(spM)}`)}
@@ -4504,6 +4499,8 @@ function loop(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   /* 23/12: nunca negativo. Num quadro lento, tickFundo põe 'last' à frente e o tempo andava para trás: a câmera fugia do herói */
   if (typeof Controle !== 'undefined') try { Controle.update(dt); } catch (e) { console.warn(e); }   // controle: também na tela de entrar
   LUZES.update(dt);
+  /* casas e barracas nascem quando se chega perto; na abertura, primeiro as de onde o herói está e depois as do sobrevoo */
+  if (running) Casas3D.tick(P.x, P.z, scene.fog.far + 25, 5); else { Casas3D.tick(P.x, P.z, 120, 12); if (window.INTRO) Casas3D.tick(camera.position.x, camera.position.z, 120, 8); }
   if (running && typeof Net !== 'undefined' && Net.pausa) {      // sem conexão: o mundo para (o jogo é todo on-line)
     Net.update(dt); sky.position.copy(camera.position); draw();
   } else if (running) {
@@ -4533,4 +4530,6 @@ function loop(now) {
     sky.position.copy(camera.position); draw();
   }
 }
+/* o material que se desmancha é preparado já na abertura (uma peça invisível de tão pequena), para não travar na primeira parede */
+{ const m = new THREE.Mesh(Casas3D.peca('banco', o => Casas3D.banco(o)).geometry, Pintura3D.LITC); m.scale.setScalar(0.001); m.frustumCulled = false; scene.add(m); setTimeout(() => scene.remove(m), 90000); }
 requestAnimationFrame(loop);
