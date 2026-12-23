@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Excluir conta Kravenox · Delete Kravenox account</title>
+<style>
+	:root { --fundo: #120c16; --texto: #e8e2ec; --ouro: #d6b26a; }
+	body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.6 system-ui, sans-serif; }
+	main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+	h1 { color: var(--ouro); font-size: 1.6em; }
+	h2 { color: var(--ouro); font-size: 1.15em; margin-top: 1.8em; }
+	a { color: #ffb27a; }
+	form { background: #1c1424; border: 1px solid #6b5230; border-radius: 12px; padding: 18px; margin: 20px 0; }
+	label { display: block; margin: 10px 0 4px; }
+	input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: 12px; font-size: 17px; border-radius: 8px; border: 1px solid #8a6d3b; background: #120e18; color: #fff; }
+	button { margin-top: 14px; width: 100%; padding: 14px; font-size: 17px; font-weight: bold; border-radius: 8px; border: 1px solid #ff9a8c; background: #a81420; color: #fff; }
+	button:disabled { opacity: .5; }
+	#aviso { min-height: 1.6em; font-weight: bold; }
+	.en { color: #b8acc8; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Excluir conta Kravenox</h1>
+<p>Para jogadores de <b>Kravenox: Quadros do Cisma</b>, de The3dig. Entre com o usuário e a senha do jogo para apagar a sua conta do servidor.</p>
+<p class="en">For players of <b>Kravenox: Schism Tiles</b>, by The3dig. Enter your game username and password to erase your account from the server.</p>
+<form id="f">
+<label for="u">Usuário <span class="en">· Username</span></label>
+<input type="text" id="u" autocomplete="username" autocapitalize="none" maxlength="16" required>
+<label for="s">Senha <span class="en">· Password</span></label>
+<input type="password" id="s" autocomplete="current-password" maxlength="64" required>
+<label><input type="checkbox" id="c" required> Entendo que não dá para desfazer. <span class="en">· I understand this cannot be undone.</span></label>
+<button id="b">Excluir a minha conta · Delete my account</button>
+<p id="aviso" role="status"></p>
+</form>
+<h2>O que é apagado <span class="en">· What is erased</span></h2>
+<p>Na hora e sem cópia: a conta (usuário e senha embaralhada), o perfil, o progresso guardado na conta, o seu lugar no ranking e o seu nome na Ordem. O progresso que está no seu celular continua lá; para apagá-lo, use Ajustes → Apagar progresso no jogo ou desinstale o app.</p>
+<p class="en">Immediately and with no copy kept: the account (username and scrambled password), the profile, the progress stored in the account, your place in the ranking and your name in the Order. The progress on your phone stays there; to erase it, use Settings → Erase progress in the game or uninstall the app.</p>
+<p><a href="privacidade.html">Política de Privacidade</a> · <a href="privacy.html">Privacy Policy</a></p>
+</main>
+<script>
+(function () {
+	var API = (new URLSearchParams(location.search).get('api') === 'local' && location.hostname === '127.0.0.1') ? 'http://127.0.0.1:8799/api' : 'https://kravenox-duelo.kravenox.workers.dev/api';
+	var $ = function (i) { return document.getElementById(i); };
+	function post(caminho, corpo) {
+		return fetch(API + caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(function (r) { return r.json(); });
+	}
+	function diz(t, ok) { $('aviso').textContent = t; $('aviso').style.color = ok ? '#8fe3a5' : '#ffb0a0'; }
+	$('f').addEventListener('submit', async function (e) {
+		e.preventDefault();
+		$('b').disabled = true; diz('Excluindo… · Deleting…', true);
+		try {
+			var id = ''; for (var i = 0; i < 20; i++) id += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)];
+			var r = await post('/conta/entrar', { usuario: $('u').value.trim(), senha: $('s').value, id: id });
+			if (r.erro) { diz(r.erro, false); $('b').disabled = false; return; }
+			try {   // tira o nome da lista da Ordem
+				var s = await post('/save/carregar', { id: r.id, token: r.token });
+				var ordem = s && s.save ? JSON.parse(s.save).ordem : '';
+				if (typeof ordem === 'string' && /^[A-Z0-9]{5}$/.test(ordem)) await post('/ordem/' + ordem + '/sair', { id: r.id });
+			} catch (x) { }
+			var x = await post('/conta/excluir', { id: r.id, token: r.token });
+			if (x.ok) { diz('Conta excluída. · Account deleted.', true); $('f').reset(); }
+			else { diz(x.erro || 'Não deu certo. Tente de novo. · Something went wrong. Try again.', false); $('b').disabled = false; }
+		} catch (x) { diz('Sem internet. Tente de novo. · No connection. Try again.', false); $('b').disabled = false; }
+	});
+})();
+</script>
+</body>
+</html>
