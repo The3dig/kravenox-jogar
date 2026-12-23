@@ -1,19 +1,21 @@
 # As dez evoluções do Kravenox
 
 Feitas no **Quadros do Cisma** (dezembro de 2026) para uso no **Reino Quebrado Online** e em
-qualquer outro projeto do universo Kravenox. Uma pasta por evolução, na ordem.
+qualquer outro projeto do universo Kravenox. Uma pasta por evolução, na ordem. `folha.jpg` mostra as
+dez lado a lado.
 
 ## O que tem em cada pasta
 
 | Arquivo | O que é |
 |---|---|
-| `frente.png` | corpo inteiro de frente, com a arte oficial do jogo, 1536 x 1536, fundo transparente |
+| `frente.png` | corpo inteiro de frente, com a arte oficial do jogo, 1280 x 1280, fundo transparente |
 | `lado.png`, `costas.png` | fotos do modelo 3D, na mesma pose, no mesmo quadro e na mesma escala |
 | `modelo.glb` | o Kravenox em 3D, com textura, esqueleto e três animações (0,6 a 0,8 MB) |
 | `andando-2d.png` | folha com os 4 quadros de passo, de lado, usados na luta do Quadros do Cisma |
 
-Nas três figuras, o quadro tem 10,8 unidades de largura e de altura, os pés ficam sempre na
-mesma linha (y = 1472) e o crescimento de uma forma para a outra aparece no tamanho.
+As três figuras têm a mesma escala nas dez formas (108 pixels por unidade; o boneco no tamanho
+1,00 tem 6 unidades de altura) e os pés ficam sempre na mesma linha, y = 1173. Por isso o
+crescimento de uma forma para a outra aparece nelas, e dá para trocar uma pela outra sem o boneco pular.
 
 ## As evoluções
 
@@ -23,7 +25,7 @@ original" é o nível que o Rone escreveu na folha de sprites dele.
 | Nº | Nome | Libera no nível | Folha original | Rachaduras | Lâminas (meio e ponta) | Tamanho | O que mudou em relação à anterior |
 |---|---|---|---|---|---|---|---|
 | 01 | Despertar Frágil | 1 | Lv 1 | nenhuma | nenhuma | 0,88 | O ponto de partida: menor, sem brasa e sem lâminas |
-| 02 | Essência Retornando | 3 | Lv 2 | `#ff3c1e` | nenhuma | 0,90 | A casca do peito racha e a brasa aparece; os olhos acendem |
+| 02 | Essência Retornando | 3 | Lv 2 | `#ff3c1e` | nenhuma | 0,90 | A casca do peito racha e a brasa aparece; os olhos brilham mais |
 | 03 | Espinhos Aflorados | 6 | Lv 3 | `#ff541c` | `#ff1a08` e `#ff5a18` | 0,92 | Brotam as primeiras lâminas: duas em cada ombro |
 | 04 | Sede de Poder | 10 | Lv 5 | `#ff3c22` | `#ff1808` e `#ff6a1c` | 0,94 | As dos ombros crescem e nasce uma de cada lado do quadril |
 | 05 | Corrupção Crescente | 15 | Lv 7 | `#ff2c4a` | `#ff0c24` e `#ff3c58` | 0,95 | Três lâminas por ombro e duas no quadril; as rachaduras chegam aos ombros e à testa |
@@ -76,7 +78,7 @@ obsidiana `#150f18`.
 | `andando` | 1,0 s (um passo de cada perna) | 30 | sim |
 | `atacando` | 0,9 s; a garra acerta perto de 0,45 s | 27 | não |
 
-`andando-2d.png` tem **4 quadros** de 320 x 288, olhando para a direita, com os pés em y = 274. Não há
+`andando-2d.png` tem **4 quadros** de 352 x 336, olhando para a direita, com os pés em y = 320. Não há
 folha 2D de parado nem de atacando.
 
 ## Como refazer ou mudar
@@ -86,7 +88,7 @@ folha 2D de parado nem de atacando.
 ```
 python3 -m venv bl && bl/bin/pip install bpy numpy scipy scikit-image pillow     # Python 3.13
 bl/bin/python fonte/evolucoes3d.py --forma=9 --saida=saida --vistas=nenhuma --glb=1      # modelo.glb (forma: 0 a 9)
-bl/bin/python fonte/evolucoes3d.py --forma=9 --saida=saida --vistas=lado,costas --w=1536 --am=24
+bl/bin/python fonte/evolucoes3d.py --forma=9 --saida=saida --vistas=lado,costas --w=1280 --am=18
 ```
 
 - Cores: `COR` em `formas.py` (lâminas) e `VIVA` em `evolucoes3d.py` (rachaduras).
