@@ -1,5 +1,5 @@
 // Guarda o jogo no celular para não baixar tudo de novo a cada vez que abre.
-// Gerado por ferramentas/versionar.py (versão 8e15a4e598-36d0ea0b7e).
+// Gerado por ferramentas/versionar.py (versão 20c794510b-65373f4bce).
 //
 // - Os arquivos grandes têm a impressão digital no nome (kx-....wasm,
 //   jogo-....pck): se estão guardados, saem do celular, sem internet.
@@ -8,7 +8,9 @@
 // - Numa versão nova, só os arquivos que mudaram são baixados; os que saíram
 //   da lista são apagados.
 const CAIXA = 'kravenox-quadros';
-const ARQUIVOS = ["jogo-36d0ea0b7e.pck", "kx-8e15a4e598.audio.position.worklet.js", "kx-8e15a4e598.audio.worklet.js", "kx-8e15a4e598.js", "kx-8e15a4e598.wasm", "index.png", "index.icon.png", "index.apple-touch-icon.png"];
+const ARQUIVOS = ["jogo-65373f4bce.pck", "kx-20c794510b.audio.position.worklet.js", "kx-20c794510b.audio.worklet.js", "kx-20c794510b.js", "kx-20c794510b.wasm", "index.png", "index.icon.png", "index.apple-touch-icon.png"];
+// Músicas: baixadas só quando tocam (ou aos poucos, por trás) e guardadas.
+const MUSICAS = ["mus-abismo-29258236.m4a", "mus-alem-e0f82796.m4a", "mus-antigo-6b2fc1c5.m4a", "mus-aster-7a764d3c.m4a", "mus-batalha-775d6ca7.m4a", "mus-biblioteca-e0c9b8c5.m4a", "mus-chefe-6db057f4.m4a", "mus-cidade-439ed805.m4a", "mus-entre-d3492e69.m4a", "mus-espinhos-e8f93477.m4a", "mus-estrelas-b09821ae.m4a", "mus-floresta-c01c4042.m4a", "mus-fortaleza-f40c997b.m4a", "mus-gameover-0b915d86.m4a", "mus-guerra-31cf98a0.m4a", "mus-guerraMundos-49f9454e.m4a", "mus-origem-4d593875.m4a", "mus-primeiro-4f7da422.m4a", "mus-primeiroMundo-3859ebe9.m4a", "mus-reiVazio-b08b2ba4.m4a", "mus-reino-48ee3f04.m4a", "mus-semNome-b91b46b5.m4a", "mus-valdora-2e6681da.m4a", "mus-vale-420f2496.m4a", "mus-vitoria-e95021c4.m4a"];
 
 self.addEventListener('install', (ev) => {
 	ev.waitUntil((async () => {
@@ -18,6 +20,12 @@ self.addEventListener('install', (ev) => {
 				try { await c.add(a); } catch (e) { /* baixa depois, quando o jogo pedir */ }
 			}
 		}
+		// a página também, já na primeira visita (antes só na segunda abertura
+		// o jogo passava a funcionar sem internet)
+		try {
+			const r = await fetch('index.html', { cache: 'no-store' });
+			if (r.ok) await c.put('index.html', r);
+		} catch (e) { /* fica para a próxima */ }
 		self.skipWaiting();
 	})());
 });
@@ -25,7 +33,7 @@ self.addEventListener('install', (ev) => {
 self.addEventListener('activate', (ev) => {
 	ev.waitUntil((async () => {
 		const c = await caches.open(CAIXA);
-		const fica = new Set(ARQUIVOS.map((a) => new URL(a, self.registration.scope).href));
+		const fica = new Set(ARQUIVOS.concat(MUSICAS).map((a) => new URL(a, self.registration.scope).href));
 		fica.add(new URL('index.html', self.registration.scope).href);
 		fica.add(self.registration.scope);
 		for (const req of await c.keys()) {
@@ -65,7 +73,7 @@ self.addEventListener('fetch', (ev) => {
 		})());
 		return;
 	}
-	if (ARQUIVOS.includes(nome)) {
+	if (ARQUIVOS.includes(nome) || MUSICAS.includes(nome)) {
 		ev.respondWith((async () => {
 			const c = await caches.open(CAIXA);
 			const guardado = await c.match(nome);
