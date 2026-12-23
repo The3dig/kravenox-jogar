@@ -95,7 +95,7 @@ const Comodos = (() => {
     const parede = PM('reboco.jpg', [3, 1.2], new THREE.Color(R.parede));
     box(H * 2 + 1, 3.8, 0.5, parede, 0, 1.9, -H, g); box(H * 2 + 1, 3.8, 0.5, parede, 0, 1.9, H, g);
     for (const sx of [-1, 1]) box(0.5, 3.8, H * 2 + 1, parede, sx * H, 1.9, 0, g);   // paredes leste e oeste inteiras: as portas são de luz (antes tinha um vão e atrás da porta aparecia o roxo de fora)
-    const viga = madeira(0x9a6a40);   // mais clara: a 0x5a3a24 ficava preta ("Quarto Real" com listras pretas) for (let k = -3; k <= 3; k++) { box(0.25, 3.8, 0.3, viga, k * 2.2, 1.9, -H + 0.35, g); box(0.25, 3.8, 0.3, viga, k * 2.2, 1.9, H - 0.35, g); }
+    const viga = madeira(0x9a6a40);   // mais clara: a 0x5a3a24 ficava preta ("Quarto Real" com listras pretas); as ripas em pé saíram de vez
     box(H * 2 + 1, 0.3, 0.4, viga, 0, 3.75, -H + 0.4, g); box(H * 2 + 1, 0.3, 0.4, viga, 0, 3.75, H - 0.4, g);
     // janelas no meio do vão entre as vigas (±3,3), com moldura, cruz da vidraça e peitoril (antes ficavam em cima de uma viga)
     for (const x of [-3.3, 3.3]) { const j = new THREE.Group(); j.position.set(x, 0, H - 0.26); j.rotation.y = Math.PI; g.add(j);
@@ -106,7 +106,7 @@ const Comodos = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#3a2a18'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#d9a63a'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90); x.fillStyle = '#ffd860'; x.font = 'bold 44px Georgia'; x.textAlign = 'center'; x.fillText(R.ic + ' ' + R.nome, 256, 64);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const pl = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.75), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); pl.position.set(0, 3.2, -H + 0.28); g.add(pl);
     tetoCasa(g, H, 3.8, parede, R.id === 'observ' ? 0x3a3a6a : 0xa0704a);
-    const luz = new THREE.PointLight(R.id === 'observ' ? 0xa0b0ff : 0xffd8a0, 1.8, 28); luz.position.set(0, 4.4, 0); g.add(luz);
+    const luz = new LuzP(R.id === 'observ' ? 0xa0b0ff : 0xffd8a0, 1.8, 28); luz.position.set(0, 4.4, 0); g.add(luz);
     // portas de luz: leste (volta) e oeste (próximo cômodo)
     const kk = ROOMS.indexOf(R), prox = SALAS[kk + 1];
     R.portaL = portaBonita(g, H - 0.32, 0, 0, -Math.PI / 2, kk === 0 ? '🏠 Sala' : `${SALAS[kk - 1].ic} ${SALAS[kk - 1].nome}`);

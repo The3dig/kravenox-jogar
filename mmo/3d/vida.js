@@ -299,6 +299,10 @@ const Vida = (() => {
   };
   for (const [t, l] of Object.entries(GEAR_DROP)) if (MOBDEF[t]) MOBDEF[t].drops.push(...l);
   // ---------------- cartas de monstro (Ragnarok): caem muito raramente; encaixe num espaço de equipamento
+  /* 22/12: "Carta da Guardião Branco" → "Carta do Guardião Branco" */
+  const MASC = /^(Eco|Fragmento|Guardião|Carrasco|Caranguejo|Sussurro|Guarda|Cristal|Lume|Soldado|Rei|Verme|Esqueleto|Elo|Prisioneiro|Devoto|Espinho|Livro|Leitor|Portador|Vigia|Sem-Rosto|Besouro|Lamento|Cavaleiro|Sacerdote|Guerreiro|Escriba|Primeiro|Golem|Rato|Morcego|Javali|Lobo)\b/;
+  const nomeCarta = n => /^O /.test(n) ? 'Carta do ' + n.slice(2) : /^A /.test(n) ? 'Carta da ' + n.slice(2) : /^Kravenox/.test(n) ? 'Carta de ' + n : (MASC.test(n) ? 'Carta do ' : 'Carta da ') + n;
+  const LUGAR_NOVO = {};   /* tipo → nome do lugar, dos mapas que chegam em outro arquivo */
   const CARD_MOD = {
     pompom: { hp: 40 }, zunzum: { sp: 25 }, fungolino: { def: 3 }, besouro: { crit: 0.03 }, serpe: { spd: 0.05 },
     larva: { hp: 80, def: 2 }, verme: { def: 6 }, esfera: { sp: 50, pow: 3 }, sentinela: { pow: 8 }, guardiao: { pow: 12, def: 6 },
@@ -310,27 +314,32 @@ const Vida = (() => {
   for (const [t, mods] of Object.entries(CARD_MOD)) {
     if (!MOBDEF[t]) continue;
     const id = 'carta_' + t, D = MOBDEF[t];
-    ITEMS[id] = { name: 'Carta ' + (D.name.startsWith('Kravenox') ? 'de ' : 'da ') + D.name, ic: '🃏', kind: 'carta', mods, mob: t, cslot: CARD_SLOT[t], sell: D.boss ? 900 : 300, price: 0 };
+    ITEMS[id] = { name: nomeCarta(D.name), ic: '🃏', kind: 'carta', mods, mob: t, cslot: CARD_SLOT[t], sell: D.boss ? 900 : 300, price: 0 };
     D.drops.push([id, t === 'kravenox' ? 0.2 : D.boss || t === 'guardiao' ? 0.04 : 0.004]);
   }
   // os monstros que ainda não tinham carta ganham uma (atributo e peça sorteados pelo nome, sempre iguais)
-  { const KS = ['pow', 'def', 'hp', 'sp', 'crit', 'spd'], SL = ['arma', 'armadura', 'capacete', 'luvas', 'botas', 'colar'], hs = t => { let h = 11; for (const c of t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; };
-    for (const t of Object.keys(MOBDEF)) {
-      if (t.startsWith('alfa_') || ITEMS['carta_' + t] || t === 'vermeColosso') continue;
-      const D = MOBDEF[t], h = hs(t), k = KS[h % 6], lv = D.lv || 1, f = D.boss || D.mini ? 1.6 : 1;
-      const v = { pow: 2 + lv * 0.18, def: 1 + lv * 0.12, hp: 20 + lv * 5, sp: 10 + lv * 2.5, crit: 0.01 + lv * 0.0003, spd: 0.01 + lv * 0.0003 }[k] * f;
-      ITEMS['carta_' + t] = { name: 'Carta da ' + D.name, ic: '🃏', kind: 'carta', mods: { [k]: ['crit', 'spd'].includes(k) ? Math.round(v * 1000) / 1000 : Math.round(v) }, mob: t, cslot: ['crit', 'sp', 'spd'].includes(k) && (h >>> 5) % 3 === 0 ? 'anel' : SL[(h >>> 3) % SL.length], sell: D.boss ? 900 : 300, price: 0 };   // metade das cartas de crítico, SP e velocidade vai no anel (antes só existia 1 carta de anel)
-      D.drops.push(['carta_' + t, D.boss || D.mini ? 0.04 : 0.004]);
-    } }
+  const KS_C = ['pow', 'def', 'hp', 'sp', 'crit', 'spd'], SL_C = ['arma', 'armadura', 'capacete', 'luvas', 'botas', 'colar'], hsC = t => { let h = 11; for (const c of t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; };
+  function cartaBase(t) {
+    const D = MOBDEF[t], h = hsC(t), k = KS_C[h % 6], lv = D.lv || 1, f = D.boss || D.mini ? 1.6 : 1;
+    const v = { pow: 2 + lv * 0.18, def: 1 + lv * 0.12, hp: 20 + lv * 5, sp: 10 + lv * 2.5, crit: 0.01 + lv * 0.0003, spd: 0.01 + lv * 0.0003 }[k] * f;
+    ITEMS['carta_' + t] = { name: nomeCarta(D.name), ic: '🃏', kind: 'carta', mods: { [k]: ['crit', 'spd'].includes(k) ? Math.round(v * 1000) / 1000 : Math.round(v) }, mob: t, cslot: ['crit', 'sp', 'spd'].includes(k) && (h >>> 5) % 3 === 0 ? 'anel' : SL_C[(h >>> 3) % SL_C.length], sell: D.boss || D.mini ? 900 : 300, price: 0 };   // metade das cartas de crítico, SP e velocidade vai no anel (antes só existia 1 carta de anel)
+    D.drops.push(['carta_' + t, D.boss || D.mini ? 0.04 : 0.004]);
+  }
+  for (const t of Object.keys(MOBDEF)) if (!t.startsWith('alfa_') && !ITEMS['carta_' + t] && t !== 'vermeColosso') cartaBase(t);
   // 🃏 carta nova e exclusiva do Campeão Sombrio (só ele dá): forte em tudo, encaixa na armadura
   ITEMS.carta_campeao = { name: 'Carta do Campeão Sombrio', ic: '🃏', kind: 'carta', mods: { pow: 14, def: 8, hp: 220, crit: 0.03 }, cslot: 'armadura', sell: 3000, price: 0, arte: '🐉' };
+  /* 🐛 22/12: carta do Verme Colossal, com a pintura do Gemini (ele não tinha carta): 1 em 5 para quem ganhou o prêmio */
+  ITEMS.carta_vermeColosso = { name: 'Carta do Verme Colossal', ic: '🃏', kind: 'carta', mods: { hp: 600, def: 14, pow: 10 }, mob: 'vermeColosso', cslot: 'armadura', sell: 3000, price: 0 }; if (MOBDEF.vermeColosso) MOBDEF.vermeColosso.drops.push(['carta_vermeColosso', 0.2]);
   ITEMS.emblema_campeao = { name: 'Emblema do Campeão', ic: '🎖️', kind: 'mat', sell: 0, price: 0 };   // 1 por vitória sobre o Campeão Sombrio; troca com o Guarda Odair
   // ---------------- cartas em 4 níveis (ideia do Rone): Simples, Forte, Invocada e Suprema; cada uma bem mais rara que a anterior
   const TIER_C = [[2, 'Forte', 1.6], [3, 'Invocada', 2.4], [4, 'Suprema', 3.5]];
-  for (const id of Object.keys(ITEMS).filter(k => ITEMS[k].kind === 'carta' && !/_t\d$/.test(k))) {
+  const niveisCarta = id => {
     const I = ITEMS[id];
     for (const [t, nome, f] of TIER_C) ITEMS[id + '_t' + t] = { ...I, name: `${I.name} ${nome}`, tier: t, mods: Object.fromEntries(Object.entries(I.mods).map(([k, v]) => [k, ['crit', 'spd'].includes(k) ? Math.round(v * f * 1000) / 1000 : Math.round(v * f)])), sell: I.sell * t * 2 };
-  }
+  };
+  for (const id of Object.keys(ITEMS).filter(k => ITEMS[k].kind === 'carta' && !/_t\d$/.test(k))) niveisCarta(id);
+  /* mapas que chegam em outro arquivo (capitulos.js): cria a carta com os 4 níveis e diz ao Bestiário onde o bicho vive */
+  window.cartaDeMonstro = (t, lugar) => { if (!MOBDEF[t]) return; if (!ITEMS['carta_' + t]) { cartaBase(t); niveisCarta('carta_' + t); } if (lugar) LUGAR_NOVO[t] = lugar; };
   // ✨ efeito único da Carta do Campeão Sombrio (nenhuma outra carta faz): + dano em tudo, cresce com o nível da carta
   const DANO_CAMPEAO = { carta_campeao: 0.10, carta_campeao_t2: 0.14, carta_campeao_t3: 0.18, carta_campeao_t4: 0.25 };
   for (const [id, v] of Object.entries(DANO_CAMPEAO)) if (ITEMS[id]) { ITEMS[id].danoX = v; ITEMS[id].efeito = `+${Math.round(v * 100)}% de todo o dano (efeito único)`; }
@@ -1079,13 +1088,15 @@ const Vida = (() => {
     const slotName = sl => sl === 'anel' ? 'Anel' : SLOTS[sl] || 'Peça';
     const mobImg = t => { const k = typeof SPR_MOBS !== 'undefined' && SPR_MOBS[t] && SPR_MOBS[t].img; const b = k && SPR[k] ? SPR[k] : t === 'kravenox' && SPR.k_down_0 ? SPR.k_down_0 : null; return b ? `<img src="data:image/png;base64,${b}">` : `<span class="nopic">${iconeMob(t)}</span>`; };
     // carta desenhada: moldura dourada, retrato do monstro, bônus e onde encaixa
-    const cardArt = I => `<div class="tcard t-${typeof Icones !== 'undefined' && Icones.cartaTipo ? Icones.cartaTipo(I) : 'prata'}"><div class="tc-t">${I.name.replace(/^Carta (da |de )?/, '')}</div><div class="tc-pic">${I.arte ? `<span class="nopic arte">${I.arte}</span>` : mobImg(I.mob)}</div><div class="tc-b">${modTxt(I.mods)}</div><div class="tc-s">Encaixa em: <b>${slotName(I.cslot)}</b></div></div>`;
-    const bigArt = (I, id) => I.kind === 'carta' ? cardArt(I) : `<div class="ibig r${I.kind === 'equip' ? I.rar : 'x'}">${typeof Icones !== 'undefined' && id ? Icones.html(id, 'big') : `<span>${I.ic}</span>`}</div>`;
+    /* 22/12: a carta grande usa a moldura e o retrato pintados; o nome fica na plaquinha */
+    const cardArt = (I, id) => { const cid = id || Object.keys(ITEMS).find(k => ITEMS[k] === I), c = typeof Icones !== 'undefined' && cid ? Icones.carta(cid, 'grande') : null;
+      return `<div class="carta-g">${c || ''}<b class="cg-t${I.name.length > 26 ? ' longo' : ''}">${I.name.replace(/^Carta (da |de |do |Arcana: )?/, '')}</b><span class="cg-b">${modTxt(I.mods)}</span></div>`; };
+    const bigArt = (I, id) => I.kind === 'carta' ? cardArt(I, id) : `<div class="ibig r${I.kind === 'equip' ? I.rar : 'x'}">${typeof Icones !== 'undefined' && id ? Icones.html(id, 'big') : `<span>${I.ic}</span>`}</div>`;
     if (sel && sel.startsWith('eq:')) {
       const sl = sel.slice(3), id = P.equip[sl], cd = P.cards && P.cards[sl];
       if (id) {
         const I = it(id);
-        view = `<div class="iview"><div class="iv-art">${bigArt(I, id)}${cd ? `<div class="iv-mini">${cardArt(it(cd))}</div>` : ''}</div><div class="iv-txt">
+        view = `<div class="iview"><div class="iv-art">${bigArt(I, id)}${cd ? `<div class="iv-mini">${cardArt(it(cd), cd)}</div>` : ''}</div><div class="iv-txt">
           <b class="iv-n" style="color:${RARITY[I.rar || 0].c}">${nameOf(id)}</b><small>${RARITY[I.rar || 0].n} · ${slotName(sl.startsWith('anel') ? 'anel' : sl)} · ${acordado(id) ? `Nv ${nivelItem(id)} · equipado` : `<b style="color:#ff6a5a">Nv ${nivelItem(id)}: adormecido (sem bônus até o nível ${nivelItem(id)})</b>`}</small>
           <p>${modTxt(I.mods)}${refOf(id) ? `<br>🔨 Refino +${refOf(id)}: +${refOf(id) * 10}% de dano, defesa e HP` : ''}${I.set ? `<br>🔗 ${SETS[I.set].name} (${setTxt(I.set)})` : ''}${cd ? `<br>🃏 ${it(cd).name}: ${modTxt(it(cd).mods)}` : `<br><small>🃏 Espaço de carta vazio</small>`}</p>
           <div class="ibtn"><button data-a="unequip" data-v="${sl}">Tirar</button>${cartasPara(sl).length ? `<button data-a="cardlist" data-v="${sl}">🃏 ${cd ? 'Trocar' : 'Encaixar'} carta (${cartasPara(sl).length})</button>` : ''}${cd ? `<button data-a="uncard" data-v="${sl}">Tirar carta</button>` : ''}<button data-a="unsel">Fechar</button></div>
@@ -1384,9 +1395,9 @@ const Vida = (() => {
   const REGION = { pompom: 'Campos Dourados', zunzum: 'Campos Dourados', fungolino: 'Campos Dourados', besouro: 'Areias Rubras', serpe: 'Areias Rubras',
     guardiao: 'Ruínas das Areias (chefe)', larva: 'Torre do Cisma', verme: 'Torre do Cisma', esfera: 'Torre do Cisma', sentinela: 'Torre do Cisma', kravenox: 'Topo da Torre · sábado 20h (chefe mundial)',
     larvaMae: 'Campos Dourados (chefe de campo)', raizPetra: 'Floresta a oeste (chefe de campo)', cristalizado: 'Areias Rubras (chefe de campo)', larvaFogo: 'Perto das ruínas (chefe de campo)' };
-  const tiposBest = () => Object.keys(MOBDEF).filter(t => !t.startsWith('alfa_') && !t.startsWith('fb_') && t !== 'vermeColosso' && (REGION[t] || SPAWNS.some(q => q.type === t) || MOBDEF[t].boss)).sort((a, b) => MOBDEF[a].lv - MOBDEF[b].lv);
+  const tiposBest = () => Object.keys(MOBDEF).filter(t => !t.startsWith('alfa_') && !t.startsWith('fb_') && t !== 'vermeColosso' && (REGION[t] || LUGAR_NOVO[t] || SPAWNS.some(q => q.type === t) || MOBDEF[t].boss)).sort((a, b) => MOBDEF[a].lv - MOBDEF[b].lv);
   const regiaoCache = {};
-  const regiao = t => { if (regiaoCache[t]) return regiaoCache[t]; let r = MOBDEF[t].boss ? 'Chefe' : '—'; if (REGION[t]) r = REGION[t]; else { const sp = SPAWNS.find(q => q.type === t); if (sp) { try { r = ZONES[zoneOf(sp.at ? sp.at.x : (sp.area[0] + sp.area[1]) / 2, sp.at ? sp.at.z : (sp.area[2] + sp.area[3]) / 2)].name; } catch (e) { } } } return (regiaoCache[t] = r); };
+  const regiao = t => { if (regiaoCache[t]) return regiaoCache[t]; let r = MOBDEF[t].boss ? 'Chefe' : '—'; if (LUGAR_NOVO[t]) r = LUGAR_NOVO[t]; else if (REGION[t]) r = REGION[t]; else { const sp = SPAWNS.find(q => q.type === t); if (sp) { try { r = ZONES[zoneOf(sp.at ? sp.at.x : (sp.area[0] + sp.area[1]) / 2, sp.at ? sp.at.z : (sp.area[2] + sp.area[3]) / 2)].name; } catch (e) { } } } return (regiaoCache[t] = r); };
 
   // ---------------------------------------------------------------- 📚 livro das regiões (pedido do Rone, como no Ragnarok)
   // Cada região tem 5 níveis: 1 = matou todos os tipos de bicho da região; 2 = 100 de cada; 3 = 500; 4 = 1.500; 5 = 5.000.
@@ -1428,12 +1439,12 @@ const Vida = (() => {
     const cartas = types.filter(t => (P.bestCard || {})[t]).length, totC = types.filter(t => ITEMS['carta_' + t]).length;
     const R = regioes(), regOk = Object.keys(R).filter(r => nivelReg(R[r]) >= 5).length, regTot = Object.keys(R).length;
     return `<div class="mv-topo"><b>${uiIc('ic_bestiario', 'bs-tic')} Bestiário</b>
-      <span class="bs-chips"><span>${uiIc('ic_bestiario', 'bs-ic')} <b>${con}/${types.length}</b> conhecidos</span><span>${uiIc('st_atk', 'bs-ic')} <b>${fmtN(ab)}</b> abatidos</span><span>${typeof Icones !== 'undefined' && Icones.mobPng('kravenox') ? `<img class="bs-ic bs-cartinha" src="${Icones.mobPng('kravenox')}" alt="">` : ''} <b>${cartas}/${totC}</b> cartas do bestiário</span><span>${uiIc('ic_globo', 'bs-ic')} <b>${regOk}/${regTot}</b> regiões completas</span></span>
+      <span class="bs-chips"><span>${uiIc('ic_bestiario', 'bs-ic')} <b>${con}/${types.length}</b> conhecidos</span><span>${uiIc('st_atk', 'bs-ic')} <b>${fmtN(ab)}</b> abatidos</span><span>${typeof Icones !== 'undefined' ? `<img class="bs-ic bs-cartinha" src="${Icones.retrato('kravenox')}" alt="">` : ''} <b>${cartas}/${totC}</b> cartas do bestiário</span><span>${uiIc('ic_globo', 'bs-ic')} <b>${regOk}/${regTot}</b> regiões completas</span></span>
       <button class="x" data-b="x">✕</button></div>
       <div class="bs-abas"><button class="${aba === 'best' ? 'on' : ''}" data-b="${tiposBest()[0]}">${uiIc('ic_lobo', 'bs-ic')} Monstros</button><button class="${aba === 'reg' ? 'on' : ''}" data-b="regioes">${uiIc('ic_globo', 'bs-ic')} Livro das Regiões</button></div>`;
   }
   /* desenho do bicho (foto do modelo 3D ou o sprite) e ícones pintados dos prêmios (05/12, Rone: "revisa os ícones") */
-  const fotoB = t => { let u = ''; try { if (typeof MVP !== 'undefined' && MVP.foto) u = MVP.foto(t); } catch (e) { } if (!u && typeof Icones !== 'undefined') u = Icones.mobPng(t); return u ? `<img src="${u}" alt="">` : '<b class="bs-q">?</b>'; };
+  const fotoB = t => { const pt = typeof Icones !== 'undefined' && Icones.retrato(t); if (pt) return `<img class="bl-pt" src="${pt}" alt="" loading="lazy" decoding="async">`; let u = ''; try { if (typeof MVP !== 'undefined' && MVP.foto) u = MVP.foto(t); } catch (e) { } if (!u && typeof Icones !== 'undefined') u = Icones.mobPng(t); return u ? `<img src="${u}" alt="">` : '<b class="bs-q">?</b>'; };
   const premioHtml = p => Object.entries(p).filter(([, n]) => n > 0).map(([id, n]) => it(id).kind === 'carta' ? '1 carta de um bicho da região' : `${n}× ${typeof Icones !== 'undefined' ? Icones.html(id, 'bs-pi') : it(id).ic} ${it(id).name}`).join(', ');
   function livroRegioes(w) {
     const R = regioes();
@@ -1463,8 +1474,8 @@ const Vida = (() => {
     if (sel === 'regioes' || (!sel && w.dataset.sel === 'regioes')) { w.dataset.sel = 'regioes'; return livroRegioes(w); }
     sel = sel || w.dataset.sel; if (!MOBDEF[sel] || !types.includes(sel)) sel = types.find(t => (P.bestiary||{})[t] > 0) || types[0]; w.dataset.sel = sel;
     const seen = P.bestiary || {}, d = MOBDEF[sel];
-    const img = t => { const s = typeof SPR_MOBS !== 'undefined' && SPR_MOBS[t] && SPR_MOBS[t].img; return s && SPR[s] ? `<img src="data:image/png;base64,${SPR[s]}">` : (t === 'kravenox' && SPR.k_down_0 ? `<img src="data:image/png;base64,${SPR.k_down_0}">` : fotoB(t)); };
-    const foto = t => { let u = ''; try { if (typeof MVP !== 'undefined' && MVP.foto) u = MVP.foto(t); } catch (e) { } return u ? `<img src="${u}">` : img(t); };
+    const img = t => { const pt = typeof Icones !== 'undefined' && Icones.retrato(t); if (pt) return `<img class="bl-pt" src="${pt}" alt="" loading="lazy" decoding="async">`; const s = typeof SPR_MOBS !== 'undefined' && SPR_MOBS[t] && SPR_MOBS[t].img; return s && SPR[s] ? `<img src="data:image/png;base64,${SPR[s]}">` : (t === 'kravenox' && SPR.k_down_0 ? `<img src="data:image/png;base64,${SPR.k_down_0}">` : fotoB(t)); };
+    const foto = t => { const pt = typeof Icones !== 'undefined' && Icones.retrato(t); if (pt) return `<img class="bs-pt" src="${pt}" alt="">`; let u = ''; try { if (typeof MVP !== 'undefined' && MVP.foto) u = MVP.foto(t); } catch (e) { } return u ? `<img src="${u}">` : img(t); };
     const tag = t => { const D = MOBDEF[t]; return D.world ? uiIc('ic_globo', 'bs-ic') + ' Chefe do mundo' : D.boss ? uiIc('ic_coroa', 'bs-ic') + ' Chefe' : D.field ? uiIc('ic_coroa', 'bs-ic') + ' MVP' : D.mini ? uiIc('ic_caveira', 'bs-ic') + ' Mini' : ''; };
     const passa = t => bestFiltro === 'todos' || (bestFiltro === 'conh' && seen[t]) || (bestFiltro === 'falta' && !seen[t]) || (bestFiltro === 'chefe' && (MOBDEF[t].boss || MOBDEF[t].mini || MOBDEF[t].field)) || (bestFiltro === 'carta' && seen[t] && !(P.bestCard || {})[t] && ITEMS['carta_' + t]);
     const list = types.filter(passa).map(t => { const c = seen[t] ? nivelCaca(t) : null;
@@ -1479,24 +1490,27 @@ const Vida = (() => {
       const drops = dropsJ.map(([id, ch, qt]) => { const I = it(id); const cor = I.kind === 'equip' ? RARITY[I.rar].c : I.kind === 'carta' ? '#ffb640' : '#cfc8b8';
         return `<div class="bd2" style="--c:${cor}"><span class="bd2-i">${icI(id)}</span><span class="bd2-t"><b>${I.name}${qt > 1 ? ` <i class="bd2-x">×${qt}</i>` : ''}</b><small>${I.kind === 'equip' ? 'Equipamento' + (I.slot ? ' · ' + (SLOTS[I.slot] || I.slot) : '') : I.kind === 'carta' ? 'Carta' : I.kind === 'pot' ? 'Poção' : 'Material'}</small></span><em>${pct(ch)}</em></div>`; }).join('');
       const pips = Array.from({ length: 10 }, (_, i) => `<i class="${i < c.lv ? 'on' : ''}"></i>`).join('');
-      det = `<div class="bs-palco">${foto(sel)}${tag(sel) ? `<span class="bs-tag">${tag(sel)}</span>` : ''}</div>
+      const vivo3d = typeof Icones !== 'undefined' && Icones.retrato(sel) && typeof MVP !== 'undefined' && MVP.foto3d ? MVP.foto3d(sel) : '';
+      det = `<div class="bs-palco${vivo3d ? ' duplo' : ''}">${foto(sel)}${vivo3d ? `<img class="bs-vivo" src="${vivo3d}" alt="">` : ''}${tag(sel) ? `<span class="bs-tag">${tag(sel)}</span>` : ''}</div>
         <div class="bs-nome"><b>${d.name}</b> <span class="mvp-nv">Nv ${d.lv}</span></div>
         <div class="bs-onde">${uiIc('ic_mapa', 'bs-ic')} ${regiao(sel)}</div>
         <div class="bs-st"><div><small>${uiIc('st_hp', 'bs-ic')} Vida</small><b>${fmtN(d.hp)}</b></div><div><small>${uiIc('st_atk', 'bs-ic')} Ataque</small><b>${fmtN(d.atk)}</b></div><div><small>${uiIc('st_def', 'bs-ic')} Defesa</small><b>${fmtN(d.def)}</b></div>
           <div><small>${uiIc('ic_trofeu', 'bs-ic')} XP</small><b>${fmtN(d.xp)}</b></div><div><small>${uiIc('ic_coroa', 'bs-ic')} Coroas</small><b>${fmtN(z[0])}–${fmtN(z[1])}</b></div><div><small>${uiIc('st_speed', 'bs-ic')} Velocidade</small><b>${d.speed ? d.speed.toFixed(1).replace('.', ',') : '—'}</b></div></div>
         <div class="bs-caca"><div class="bs-caca-t"><b>Nível de caça ${c.lv}/10</b><small>${uiIc('st_atk', 'bs-ic')} ${fmtN(c.n)} abatidos${c.prox ? ` · próximo nível com ${fmtN(c.prox)}` : ` · ${uiIc('ic_trofeu', 'bs-ic')} máximo`}</small></div>
           <div class="bs-pips">${pips}</div><div class="lr-bar"><i style="width:${pc}%"></i></div>
-          ${cd ? `<small>${cd ? `<img class="bs-ic bs-cartinha" src="${(typeof Icones !== 'undefined' && Icones.mobPng(sel)) || ''}" alt="">` : ''} No nível 10 você ganha a <b>${cd.name}</b>${(P.bestCard || {})[sel] ? ' <b style="color:#6ad08a">(já recebida)</b>' : ''}. Cada nível deixa a carta <b>+10%</b> mais fácil de cair (agora: <b>+${c.lv * 10}%</b>).</small>` : ''}</div>
-        <div class="bs-bts">${SPAWNS.some(q => q.type === sel && q.area) ? `<button class="mv-ir" data-bir="${sel}">${uiIc('ic_pegada', 'bs-ic')} Ir caçar</button>` : ''}<button class="ms-b" data-b="regioes">${uiIc('ic_livro', 'bs-ic')} Ver a região</button></div>`;
+          ${cd ? `<small>${cd ? `<img class="bs-ic bs-cartinha" src="${(typeof Icones !== 'undefined' && (Icones.retrato(sel) || Icones.mobPng(sel))) || ''}" alt="">` : ''} No nível 10 você ganha a <b>${cd.name}</b>${(P.bestCard || {})[sel] ? ' <b style="color:#6ad08a">(já recebida)</b>' : ''}. Cada nível deixa a carta <b>+10%</b> mais fácil de cair (agora: <b>+${c.lv * 10}%</b>).</small>` : ''}</div>
+        <div class="bs-bts">${podeIr(sel) ? `<button class="mv-ir" data-bir="${sel}">${uiIc('ic_pegada', 'bs-ic')} Ir caçar</button>` : ''}<button class="ms-b" data-b="regioes">${uiIc('ic_livro', 'bs-ic')} Ver a região</button></div>`;
       det = `<div class="bs-esq">${det}</div><div class="bs-dir"><b class="bs-h">${uiIc('ic_presente', 'bs-ic')} O que ele solta</b><div class="bs-drops">${drops}</div></div>`;
-    } else det = `<div class="bs-esq"><div class="bs-palco desconhecido"><b class="bs-q">?</b></div><div class="bs-nome"><b>???</b> <span class="mvp-nv">Nv ${d.lv}</span></div><div class="bs-onde">${uiIc('ic_mapa', 'bs-ic')} ${regiao(sel)}</div><p class="bq">Derrote um para registrar a ficha completa: vida, ataque, XP e tudo o que ele solta.</p>${SPAWNS.some(q => q.type === sel && q.area) ? `<div class="bs-bts"><button class="mv-ir" data-bir="${sel}">${uiIc('ic_pegada', 'bs-ic')} Ir caçar</button></div>` : ''}</div>`;
+    } else det = `<div class="bs-esq"><div class="bs-palco desconhecido"><b class="bs-q">?</b></div><div class="bs-nome"><b>???</b> <span class="mvp-nv">Nv ${d.lv}</span></div><div class="bs-onde">${uiIc('ic_mapa', 'bs-ic')} ${regiao(sel)}</div><p class="bq">Derrote um para registrar a ficha completa: vida, ataque, XP e tudo o que ele solta.</p>${podeIr(sel) ? `<div class="bs-bts"><button class="mv-ir" data-bir="${sel}">${uiIc('ic_pegada', 'bs-ic')} Ir caçar</button></div>` : ''}</div>`;
     const lsOld = w.querySelector('.blist'), sc = lsOld ? lsOld.scrollTop : null;
     w.innerHTML = `${topoBest('best')}<div class="bb"><div class="bcol"><input class="b-busca" placeholder="nome ou nível (ex.: 40 ou 30-50)" value="${(bestBusca || '').replace(/"/g, '')}" autocomplete="off"><div class="bs-filt">${filtros}</div><div class="blist">${list}</div></div>
       <div class="bdet">${det}</div></div>`;
     w.classList.remove('hidden'); filtrarBest(w);
     const ls = w.querySelector('.blist'); if (ls) { if (sc != null) ls.scrollTop = sc; else { const on = ls.querySelector('.bl.on'); if (on) ls.scrollTop = on.offsetTop - 80; } }
   }
+  const podeIr = t => SPAWNS.some(q => q.type === t && q.area) || (LUGAR_NOVO[t] && typeof Central !== 'undefined' && !!Central);
   function irCacar(t) {
+    if (LUGAR_NOVO[t] && typeof Central !== 'undefined' && Central) { if (P.dead) return; $('bestwin').classList.add('hidden'); Central.ir(); log(`🧭 <b>${MOBDEF[t].name}</b> vive em <b>${LUGAR_NOVO[t]}</b>. O portal dos Capítulos do Livro fica aqui na Central.`, 'sys'); return; }
     const sp = SPAWNS.find(q => q.type === t && q.area); if (!sp) return; const x = (sp.area[0] + sp.area[1]) / 2, z = (sp.area[2] + sp.area[3]) / 2;
     $('bestwin').classList.add('hidden'); if (P.dead) return; P.caca = null; P.qGo = { x, z, name: MOBDEF[t].name };
     if (typeof autoStart === 'function') autoStart(); log(`🧭 Indo caçar <b>${MOBDEF[t].name}</b> (${regiao(t)}).`, 'sys');

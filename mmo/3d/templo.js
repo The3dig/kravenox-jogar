@@ -62,7 +62,7 @@ const Templo = (() => {
     const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.8), new THREE.MeshBasicMaterial({ color: 0xa0e0ff, transparent: true, opacity: 0, toneMapped: false, side: THREE.DoubleSide })); portal.position.set(0, 1.9, PORTA - 0.6); g.add(portal);
     // nome da sala na parede da entrada
     const placa = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), texto([NOMES[S.sala]], 512, 128)); placa.position.set(0, 5.45, -HL + 0.05); placa.scale.set(0.85, 0.8, 1); g.add(placa);   // acima da porta, de frente para quem entra
-    const luz = new THREE.PointLight(0xffe0b0, 1.2, 40); luz.position.set(0, 5, 0); g.add(luz);
+    const luz = new LuzP(0xffe0b0, 1.2, 40); luz.position.set(0, 5, 0); g.add(luz);
     return { S, g, box, porta, portal, aberta: false, obs: [] };
   }
   function abrir(sala, msg) {
@@ -376,7 +376,7 @@ const Templo = (() => {
       if (sala.pil.every(p => time < p.aceso) && time > sala.vulnAte) { sala.vulnAte = time + 12; for (const p of sala.pil) p.aceso = 0; banner('🔥 O ESCUDO CAIU!'); Audio8.sfx('boom'); log('🔥 Os 4 pilares estão acesos: o Guardião está <b>vulnerável por 12 segundos</b>!', 'gold'); }
       g.invul = time > sala.vulnAte;
       { const acesos = sala.pil.filter(p => time < p.aceso).length, txt = g.invul ? `🛡️ IMUNE · acenda os pilares: <b>${acesos}/4</b>` : `🔥 VULNERÁVEL · ${Math.ceil(sala.vulnAte - time)} s`, sp = g.lab && g.lab.querySelector('span');
-        if (sp && sp.dataset.t !== txt) { sp.dataset.t = txt; sp.innerHTML = `Guardião do Eco <small>${txt}</small>`; } }   // antes só aparecia "Imune" no golpe e não dava para saber o que fazer if (g.model && g.model.g) g.model.g.traverse(o => { if (o.material && o.material.emissive && o.isMesh) o.material.emissive.setHex(g.invul ? 0x101830 : 0x301000); });
+        if (sp && sp.dataset.t !== txt) { sp.dataset.t = txt; sp.innerHTML = `Guardião do Eco <small>${txt}</small>`; } }   // antes só aparecia "Imune" no golpe e não dava para saber o que fazer
       // armadilhas: círculos no chão que explodem
       if ((sala.armT -= dt) <= 0) {
         sala.armT = 2.4;

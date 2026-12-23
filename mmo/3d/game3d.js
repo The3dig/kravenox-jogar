@@ -21,6 +21,7 @@ const rr = (a, b) => a + R() * (b - a);
 THREE.ColorManagement.legacyMode = false;
 { const setHSL0 = THREE.Color.prototype.setHSL; THREE.Color.prototype.setHSL = function (h, s, l) { setHSL0.call(this, h, s, l); return this.convertSRGBToLinear(); }; }
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.debug.checkShaderErrors = false;   /* 22/12: conferir erro de cada shader parava o jogo a cada material novo (3 perguntas seguidas à placa de vídeo) */
 // placas e cartazes nítidos mesmo vistos de lado ou de cima (pedido do Rone: "todas as placas do jogo estão desfocadas"):
 // toda textura desenhada no jogo (CanvasTexture) ganha filtro anisotrópico
 { const MAXA = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1), CT = THREE.CanvasTexture;
@@ -123,6 +124,32 @@ sun.castShadow = true; sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 
 Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 140 });
 sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
+// 💡 22/12: número FIXO de luzes. Cada mapa tinha as suas (43 no jogo todo) e, ao ligar ou desligar uma, o aparelho refazia
+// TODOS os materiais: era a travada ao trocar de lugar. Agora existem sempre as mesmas luzes de verdade (3 no celular,
+// 5 no computador) e elas vão para as lâmpadas acesas mais perto de você. Para acender algo no mapa: new LuzP(cor, força,
+// alcance, queda), igual a uma PointLight; para o clima de uma sala fechada: new LuzC(céu, chão, força).
+class LuzP extends THREE.Object3D { constructor(cor = 0xffffff, forca = 1, alcance = 0, queda = 2) { super(); this.isLight = this.isLuzP = true; this.type = 'LuzP'; this.color = new THREE.Color(cor); this.intensity = forca; this.distance = alcance; this.decay = queda; LUZES.lista.push(new WeakRefSeguro(this)); } }
+class LuzC extends THREE.Object3D { constructor(ceu = 0xffffff, chao = 0x000000, forca = 1) { super(); this.isLight = this.isLuzC = true; this.type = 'LuzC'; this.color = new THREE.Color(ceu); this.groundColor = new THREE.Color(chao); this.intensity = forca; LUZES.salas.push(new WeakRefSeguro(this)); } }
+const WeakRefSeguro = typeof WeakRef !== 'undefined' ? WeakRef : class { constructor(o) { this.o = o; } deref() { return this.o; } };   /* luz de monstro que morreu sai da memória sozinha */
+const LUZES = { lista: [], salas: [], postos: [], sala: new THREE.HemisphereLight(0xffffff, 0x000000, 0), t: 0, px: 1e9, pz: 1e9 };
+for (let i = 0; i < (TOUCH ? 3 : 5); i++) { const l = new THREE.PointLight(0xffffff, 0, 30, 1.5); scene.add(l); LUZES.postos.push({ l, alvo: null, k: 0, sai: false }); }
+scene.add(LUZES.sala);
+{ const v = new THREE.Vector3(), acesa = o => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; };
+  LUZES.update = dt => {
+    const cx = camera.position.x, cz = camera.position.z, pulo = Math.hypot(cx - LUZES.px, cz - LUZES.pz) > 25; LUZES.px = cx; LUZES.pz = cz;
+    if (pulo || (LUZES.t -= dt) <= 0) {
+      LUZES.t = 0.2; const c = []; let mortos = 0;
+      for (const w of LUZES.lista) { const o = w.deref(); if (!o) { mortos++; continue; } if (!(o.intensity > 0.01) || !acesa(o)) continue; o.getWorldPosition(v); const al = o.distance || 90, d = Math.hypot(v.x - P.x, v.z - P.z), f = 1 - d / (al * 1.2 + 14); if (f > 0) c.push([o, o.intensity * f * f * Math.min(1.6, 0.6 + al / 60)]); }
+      if (mortos > 40) LUZES.lista = LUZES.lista.filter(w => w.deref());
+      c.sort((a, b) => b[1] - a[1]); const quer = new Set(c.slice(0, LUZES.postos.length).map(q => q[0]));
+      for (const p of LUZES.postos) { p.sai = !p.alvo || !quer.has(p.alvo); if (!p.sai) quer.delete(p.alvo); }
+      for (const o of quer) { const p = LUZES.postos.find(q => q.sai && (pulo || q.k < 0.05)); if (p) { p.alvo = o; p.sai = false; p.k = pulo ? 1 : 0; } }
+      let s = null; for (const w of LUZES.salas) { const o = w.deref(); if (o && acesa(o) && (!s || o.intensity > s.intensity)) s = o; }
+      if (s) { LUZES.sala.color.copy(s.color); LUZES.sala.groundColor.copy(s.groundColor); LUZES.sala.intensity = s.intensity; } else LUZES.sala.intensity = 0;
+    }
+    for (const p of LUZES.postos) { const a = p.alvo; p.k = p.sai || !a ? Math.max(0, p.k - dt * 5) : Math.min(1, p.k + dt * 4); if (!a || p.k <= 0) { p.l.intensity = 0; if (p.sai) p.alvo = null; continue; } a.getWorldPosition(p.l.position); p.l.color.copy(a.color); p.l.distance = a.distance; p.l.decay = a.decay; p.l.intensity = a.intensity * p.k; }
+  };
+}
 // ---------------------------------------------------------------- tratamento de cor de cinema (pós-processamento)
 const POST = (() => {
   if (!renderer.capabilities.isWebGL2) return null;
@@ -2271,7 +2298,7 @@ function nearestN(r, n) {
   for (let i = 0; l.length && l.length < n; i++) l.push(l[i]);
   return l;
 }
-function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; setTimeout(() => { try { const s0 = SKILLS[i]; if (s0 && !P.dead && (P.cds[s0.id] || 0) > cd0 + 0.01) falaMagia(P.x, P.y + 2.9, P.z, s0.icon + ' ' + s0.name); } catch (e) { } }, 0);   // só se a habilidade saiu mesmo (começou a recarga) P.usouSkill = 1;
+function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; setTimeout(() => { try { const s0 = SKILLS[i]; if (s0 && !P.dead && (P.cds[s0.id] || 0) > cd0 + 0.01) falaMagia(P.x, P.y + 2.9, P.z, s0.icon + ' ' + s0.name); } catch (e) { } }, 0);   /* só se a habilidade saiu mesmo (começou a recarga) */ P.usouSkill = 1;
   const c = CLS();
   if (!SKILLS[i] || P.dead || dialogOpen) return;
   if (P.montado && typeof Montaria !== 'undefined' && SKILLS[i].type !== 'passiva') Montaria.descer();
@@ -2539,6 +2566,7 @@ function update(dt) {
     d.t += dt; d.m.rotation.y += dt * (d.m.userData.flat ? 0.6 : 3);
     // pega sozinho: o item fica 2,5 s no chão para dar tempo de ver (pedido do Rone: "ficou tão bonito, deixa lá uns 2 segundos") e depois voa para você (até 60 m)
     const dd = Math.hypot(P.x - d.x, P.z - d.z);
+    if (d.t > 300 && dd > 60) { d.taken = true; scene.remove(d.m); continue; }   /* 22/12: item esquecido longe some em 5 min (antes ficava para sempre na memória) */
     if (d.t > DROP_ESPERA && !P.dead && dd < 60) { const k = Math.min(1, dt * (6 + d.t * 6)); d.x += (P.x - d.x) * k; d.z += (P.z - d.z) * k; d.m.position.set(d.x, P.y + 0.8 + Math.min(1.5, dd * 0.15), d.z); }
     else d.m.position.y = (typeof pisoY === 'function' ? pisoY(d.x, d.z) : groundY(d.x, d.z)) + 0.4 + (d.m.userData.flat ? 0 : Math.sin(d.t * 4) * 0.1) + (d.t < 0.5 ? Math.sin(d.t / 0.5 * Math.PI) * 0.9 : 0);   // pulinho ao sair do bicho
   }
@@ -2605,7 +2633,8 @@ function updatePlayer(dt) {
     P.deadT -= dt;
     if (P.deadT <= 0) {
       P.dead = false; P.hp = Math.round(stats.maxHp() * 0.5); P.sp = Math.round(stats.maxSp() * 0.5);
-      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   // nas terras do fundo, volta para a cidade de lá if (P.voltaCastelo) { P.voltaCastelo = false; P.hp = stats.maxHp(); P.sp = stats.maxSp(); }
+      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   /* nas terras do fundo, volta para a cidade de lá */
+      if (P.voltaCastelo) { P.voltaCastelo = false; P.hp = stats.maxHp(); P.sp = stats.maxSp(); }   /* 22/12: esta linha estava dentro do comentário: quem morria no Duelo uma vez voltava sempre para o castelo */
       P.x = h.x; P.z = h.z; P.y = groundY(P.x, P.z);
     }
     return;
@@ -2934,11 +2963,19 @@ function animateModel(dt) {
 }
 
 // ---------------------------------------------------------------- câmera
+/* 22/12: brilho do arco de saída das salas. Quem entra nasce perto do arco e a câmera ficava ATRÁS dele, olhando através da luz:
+   a tela inteira saía tingida (no Fliperama, tudo rosa). Agora ele quase some quando está entre a câmera e o herói. */
+const _ba = new THREE.Vector3(), _bn = new THREE.Vector3();
+function brilhoArco(m, base = 0.45, vel = 2) {
+  m.getWorldPosition(_ba); m.getWorldDirection(_bn); const lado = (x, z) => (x - _ba.x) * _bn.x + (z - _ba.z) * _bn.z, dc = lado(camera.position.x, camera.position.z), dp = lado(P.x, P.z);
+  m.material.opacity = dc * dp < 0 ? 0.04 : (base + Math.sin(time * vel) * 0.15) * Math.min(1, Math.max(0.05, (Math.abs(dc) - 0.6) / 2.2));
+}
 let TREMOR = 0;                                                   // tremor da tela (golpes grandes)
 function updateCamera(dt) {
   if (window.VR_ATIVO && typeof VR !== 'undefined') { VR.cameraVR(); return; }   // 🥽 câmera maquete
   const big = inTower(P.z) && (Tower.floor === TOP || Tower.floor === AB_FUNDO);                   // topo da torre: câmera para o gigante
-  camS.pitch = clamp(camS.pitch, -0.45, 1.25);   // dá para olhar de baixo para cima (antes parava em 0,08) camS.dist = clamp(camS.dist, big ? 10 : 4, big ? 32 : 18);
+  camS.pitch = clamp(camS.pitch, -0.45, 1.25);   /* dá para olhar de baixo para cima (antes parava em 0,08) */
+  camS.dist = clamp(camS.dist, big ? 10 : 3, big ? 40 : TOUCH ? 22 : 32);   /* 22/12: o limite estava dentro do comentário: a roda do mouse passava por dentro do herói ou ia até sumir */
   // a câmera nunca gira sozinha: só quem joga vira a câmera (antes ela se alinhava nas escadarias da Torre e trocava a direção do joystick)
   const tx = P.x, ty = P.y + (big ? 4.5 : 1.3), tz = P.z;
   camS.x = lerp(camS.x, tx, Math.min(1, dt * 10)); camS.y = lerp(camS.y, ty, Math.min(1, dt * 10)); camS.z = lerp(camS.z, tz, Math.min(1, dt * 10));
@@ -4072,19 +4109,27 @@ document.addEventListener('touchmove', e => { if (e.touches && e.touches.length 
 let _ultToque = 0; document.addEventListener('touchend', e => { const t = Date.now(); if (t - _ultToque < 300 && (e.target.tagName === 'CANVAS' || e.target === document.body || e.target.id === 'hud' || e.target.id === 'labels')) e.preventDefault(); _ultToque = t; }, { passive: false });
 const cvEl = renderer.domElement;
 let drag = null;
+/* 🤏 22/12: dois dedos na tela aproximam e afastam a câmera (no celular não tinha como; no computador é a roda do mouse) */
+const dedos = new Map(); let pinca = null;
+const vaoDedos = () => { const [a, b] = [...dedos.values()]; return Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); };
+const soltaDedo = e => { if (dedos.delete(e.pointerId) && pinca && dedos.size < 2) { pinca = null; drag = null; } };
+document.addEventListener('gesturestart', e => e.preventDefault());   /* o iPhone não pode dar zoom na página inteira */
 cvEl.addEventListener('contextmenu', e => e.preventDefault());
 cvEl.addEventListener('pointerdown', e => {
   if (!running) return;
   Audio8.init();
+  if (e.pointerType === 'touch') { dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 2) { pinca = { d: vaoDedos(), z: camS.dist }; drag = null; return; } if (dedos.size > 2) return; }
   drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), b: e.button, id: e.pointerId, mouse: e.pointerType === 'mouse' };
 });
 addEventListener('pointermove', e => {
+  if (dedos.has(e.pointerId)) { const q = dedos.get(e.pointerId); q.x = e.clientX; q.y = e.clientY; if (pinca && dedos.size === 2) { camS.dist = pinca.z * pinca.d / vaoDedos(); return; } }
   if (!drag || e.pointerId !== drag.id) return;
   const ts = e.pointerType === 'touch' ? 1.4 : 1;
   camS.yaw -= (e.clientX - drag.x) * 0.006 * ts; camS.pitch += (e.clientY - drag.y) * 0.005;
   drag.x = e.clientX; drag.y = e.clientY;
 });
 addEventListener('pointerup', e => {
+  soltaDedo(e);
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   // PC: clique rápido (sem arrastar) = clicar no mundo, como no Ragnarok. Arrastar continua girando a câmera.
@@ -4174,7 +4219,7 @@ function pontoNoChao(ray, out) {
 }
 // cursor muda em cima de monstro (mira) e de NPC (mão)
 cvEl.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || drag || !running) return; const a = soMouse(e.clientX, e.clientY); cvEl.style.cursor = !a ? 'default' : a.tipo === 'mob' ? 'crosshair' : 'pointer'; });
-addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) drag = null; });
+addEventListener('pointercancel', e => { soltaDedo(e); if (drag && e.pointerId === drag.id) drag = null; });
 cvEl.addEventListener('wheel', e => { camS.dist += e.deltaY * 0.01; e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => {
   if (!running || e.target.tagName === 'INPUT') return;
@@ -4458,8 +4503,9 @@ $('btn-cont').onclick = () => start(true);
 renderCreate();
 (function loadModels() {
   const btn = $('btn-new'), cont = $('btn-cont'), label = btn.textContent;
-  btn.disabled = true; cont.disabled = true;
+  btn.disabled = true; cont.disabled = true; window.CARREGA3D = true;
   Promise.all([ModelKit.load(p => { btn.textContent = `⏳ Carregando personagens… ${Math.round(p * 100)}%`; }), SpriteKit.load(), Props.load()]).then(([ok]) => {
+    window.CARREGA3D = false;
     Props.decorate();
     btn.disabled = false; cont.disabled = false; btn.textContent = label;
     if (SpriteKit.ready) spriteNPCs(); else if (ok) upgradeNPCs();
@@ -4507,6 +4553,7 @@ function loop(now) {
   lastFrame = now;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (typeof Controle !== 'undefined') try { Controle.update(dt); } catch (e) { console.warn(e); }   // controle: também na tela de entrar
+  LUZES.update(dt);
   if (running && typeof Net !== 'undefined' && Net.pausa) {      // sem conexão: o mundo para (o jogo é todo on-line)
     Net.update(dt); sky.position.copy(camera.position); draw();
   } else if (running) {
@@ -4515,7 +4562,10 @@ function loop(now) {
     updateLabels(); updateHUD(); drawBeat(); drawMinimap(); if (BigMap.open) BigMap.draw();
   } else {
     // vitrine na tela de título
-    time += dt; const ph = time % 4;
+    /* 22/12: enquanto os modelos carregam, a paisagem fica parada e quase não é desenhada: o aparelho inteiro
+       trabalha no carregamento e o "Toque para entrar" chega antes. O sobrevoo começa quando está tudo pronto. */
+    if (window.CARREGA3D) { if (now - (loop.vit || 0) < (window.VITRINE_MS || 500)) return; loop.vit = now; } else time += dt;
+    const ph = time % 4;
     if (CLS().rhythm) P.dance = ph < 1.2 ? 1 - ph / 1.2 : 0; else { P.dance = 0; P.cast = ph < 0.6 ? 1 - ph / 0.6 : 0; }
     P.moving = false; P.onGround = true;
     animateLyra(dt);
