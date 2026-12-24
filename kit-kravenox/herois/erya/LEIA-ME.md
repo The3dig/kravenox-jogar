@@ -30,7 +30,7 @@ Luz das dez: `#023a1e` na raiz, `#04b45e` no meio, `#8dffc6` na ponta; atrás da
 - **Do livro:** "Teria uns oito anos, cabelos escuros e olhos brancos" (Livro II, cap. 1). As quatro marcas "e, no
   centro delas, uma quinta marca" numa "árvore que ninguém havia plantado" (Livro I, cap. 35). O livro onde as
   frases aparecem sozinhas (II-32). "A Escolha que Faltava" é o título do cap. 38, quando a árvore brilha e "milhares
-  de portas começaram a aparecer". A página em branco é do último capítulo (II-41).
+  de portas começaram a aparecer". A página em branco, "sem nenhuma frase", é do cap. 40 (II-40).
 - **Do RPG do livro:** o vestido verde-escuro, a marca verde em cruz, Mil Possibilidades.
 - **Do MMO:** Quinta Marca, Escolha Livre, E se Fosse Você?, Erya Renascida, Consequência, Outro Caminho, Asas do Talvez.
 - **Criado agora:** a tiara, o halo, as portas em volta, as asas de páginas e a coroa. Se uma cena do livro
