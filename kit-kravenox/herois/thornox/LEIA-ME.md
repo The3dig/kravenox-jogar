@@ -1,8 +1,9 @@
 # As dez evoluções do Thornox
 
-> **Aguardando a aprovação do Rone.** A folha foi mostrada a ele em 23/12/2026. Não ponha no jogo antes do OK.
+> **Aprovado pelo Rone em 23/12/2026** ("com luz é melhor, pode fazer tudo"). Liberado para o jogo.
 
-Só para o **Reino Quebrado Online**. `folha.jpg` mostra as dez lado a lado.
+Feito para o **Reino Quebrado Online**. O Rone aprovou o mesmo visual também para o chefe do Quadros do
+Cisma, que usa fotos destes modelos. `folha.jpg` mostra as dez lado a lado.
 
 Onde o Kravenox ganha lâminas rasgadas em brasa, o irmão ganha **luz lisa e dourada**. Cada forma
 guarda o que a anterior ganhou.
@@ -40,7 +41,8 @@ Luz das formas 01 a 09: `#a14a06` na raiz, `#ff9d14` no meio, `#ffe48a` na ponta
   asas de cristal e os outros nomes. Se uma cena do livro descrever o Thornox de outro jeito, vale o livro.
 - **Mudança de rumo:** a ficha e a estátua mostram o Thornox de rosto claro, olhos pretos e sorriso
   aberto. Fiz primeiro assim e o Rone não gostou: "tem muito cara de bobão". A versão recusada está
-  guardada em `../antes`. No Livro 2 há um Thornox Coroado de roupa negra e sem luz; este aqui não é ele.
+  guardada em `../antes`. No Livro 2 há um Thornox Coroado de roupa negra e sem luz; o
+  Rone escolheu o de luz para os jogos.
 
 ## O modelo
 
