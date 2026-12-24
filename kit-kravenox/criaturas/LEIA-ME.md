@@ -1,5 +1,7 @@
 # Chefes e monstros do Kravenox em 3D
 
+> **Versão leve dos nove monstros comuns** (2.500 triângulos, uns 230 KB) em `leves/`, desde 24/12/2026.
+
 As criaturas do **Quadros do Cisma**, esculpidas em dezembro de 2026, em versão leve para o **Reino
 Quebrado Online** e outros projetos do universo Kravenox. `criaturas.jpg` mostra todas na mesma escala.
 
