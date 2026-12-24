@@ -54,7 +54,7 @@ def espada(N, por):
     if N >= 1:
         for i in range(leve(9, 6)): t = .10 + .72 * i / leve(8, 5); q(losango(c + e * L_ * t, b, e, w * (.20 if i % 2 else .30), .085 if i % 2 else .060, 3.2), 'luz_cheia')
     if N >= 4:      # a luz corre pelos dois fios
-        for s in (-1, 1): q(chama(c + e * .10 + b * s * w * .98, c + e * L_ * .90 + b * s * w * .80, .030 + .003 * N, .5, tuple(b * s * .05), n=leve(9, 4), eixo=tuple(f), gordo=.4), 'luz')
+        for s in (-1, 1): q(chama(c + e * .10 + b * s * w * 1.0, c + e * L_ * .92 + b * s * w * .72, .016 + .0022 * N, .7, tuple(b * s * .02), n=leve(9, 4), eixo=tuple(f), gordo=.4), 'luz_cheia')
 
 
 def capa(longe, n=70, m=150):
@@ -123,16 +123,18 @@ def pecas(N):
         for d, h in ((20, .52), (-20, .52), (40, .42), (-40, .42), (60, .32), (-60, .32)): q = math.radians(-90 + d); b = na_touca(q, 34 + abs(d) * .10, .06); por(chama(b, b + A(math.cos(q) * .22, math.sin(q) * .10, 1) * h, .062, .5, n=leve(8, 5), eixo=(math.cos(q), math.sin(q), 0), gordo=.36), 'ouro', 'cabeca')
         b = na_touca(-math.pi / 2, 30, .06); por(chama(b, b + A(0, -.05, .86), .095, .45, n=leve(9, 5), gordo=.38), 'branca', 'cabeca')
         c = PUL_E + (-.01, -.30, .44)
-        for i, mat in enumerate(('m_luz', 'm_memoria', 'm_vazio', 'm_sombra')): a = math.radians(90 * i + 45); p = c + A(math.cos(a) * .20, math.sin(a) * .20, .05 * (i % 2)); por(bolinha(p, .088, leve(16, 6), leve(22, 8)), mat, 'mao_e', 'filhos'); por(chama(p + (0, 0, .05), p + (0, 0, .27), .048, .8, n=leve(7, 4)), mat, 'mao_e', 'filhos')
+        for i, mat in enumerate(('m_luz', 'm_memoria', 'm_vazio', 'm_sombra')): a = math.radians(90 * i + 45); p = c + A(math.cos(a) * .20, math.sin(a) * .20, .05 * (i % 2)); por(bolinha(p, .105, leve(16, 6), leve(22, 8)), mat, 'mao_e', 'filhos'); por(chama(p + (0, 0, .05), p + (0, 0, .27), .048, .8, n=leve(7, 4)), mat, 'mao_e', 'filhos')
     # ---- o tronco de cristal branco, aberto ao meio, com ela saindo de dentro
     if N == 9:
-        W_, H_, c = 2.42, 4.05, A(0, 1.55, 4.02); am = lambda a: c + A(W_ * math.cos(a) * (1 - .10 * math.sin(a)), 0, H_ * math.sin(a) * (1 + .06 * max(0, math.sin(a)) ** 8)); aa = np.radians(np.linspace(-66, 246, leve(90, 34))); P = np.array([am(a) for a in aa]); por(tubo_malha(P, [.10, .085, .070, .085, .10], leve(10, 4)), 'branca', 'raiz', 'asas')
-        k = 32
-        for i in range(k):
-            a = math.radians(-64 + 308 * i / (k - 1)); p = am(a); o = A(math.cos(a) * 1.0, 0, math.sin(a) * .62); o /= np.linalg.norm(o); tg = A(-o[2], 0, o[0]); up = .55 if math.sin(a) > -.2 else .15; v = o + A(0, .10 * math.sin(i * 1.7), up * .5) + tg * .25 * math.sin(i * 2.3); v /= np.linalg.norm(v); h = (.95, .55, .78, .46)[i % 4] * (1.15 + .45 * max(0, math.sin(a))); por(cristal(p - v * .16, p + v * h, .175 if i % 2 == 0 else .13, 6, 130 + i, .60, .78), 'cristal', 'raiz', 'asas')
-        for i, (a, R) in enumerate(((58, 1.35), (76, 1.15), (104, 1.15), (122, 1.35), (38, 1.25), (142, 1.25))):      # os galhos
-            p = am(math.radians(a)); d = A(math.cos(math.radians(a)), 0, math.sin(math.radians(a)) * .8); d /= np.linalg.norm(d); por(raiz([p, p + d * R * .5 + (0, 0, .10), p + d * R + (0, 0, .30)], [.11, .075, .015], 170 + i, 4, .2, 3, .14, leve(8, 1), leve(12, 4)), 'cristal', 'raiz', 'asas')
-            for j in range(4): t = .40 + .20 * j; q = p + d * R * t + (0, 0, .24 * t); n_ = A(-d[2], 0, d[0]) * (1 if j % 2 else -1); v = d * .6 + n_ * .8; v /= np.linalg.norm(v); por(chama(q, q + v * .42, .095, .4, n=leve(6, 4), gordo=.42), 'luz', 'raiz', 'asas')
+        W_, H_, c = 2.30, 3.30, A(0, 1.55, 3.50); am = lambda a: c + A(W_ * math.cos(a) * (1 - .12 * math.sin(a)), 0, H_ * math.sin(a)); tg = lambda a: (lambda v: v / np.linalg.norm(v))(am(a + .02) - am(a - .02)); fo = lambda a: (lambda v: v / np.linalg.norm(v))(A(math.cos(a), 0, math.sin(a) * .55))
+        for l in (-1, 1):      # as duas metades do tronco: cristais compridos que sobem pela curva, um por cima do outro
+            for cam, (qt, a0, a1, h0, r0, dy, ab) in enumerate(((8, -62, 52, 2.05, .330, .0, .30), (7, -52, 58, 1.75, .27, .34, .10), (7, -56, 44, 1.25, .20, -.24, .62))):
+                for i in range(qt): v = i / (qt - 1); g_ = a0 + (a1 - a0) * v; a = math.radians(g_ if l > 0 else 180 - g_); d = tg(a) * l + fo(a) * ab + A(0, .05 * math.sin(i * 2.1), .12); d /= np.linalg.norm(d); h = h0 * (1 - .30 * v) * (1 + .12 * math.sin(i * 2.7 + cam)); p = am(a) + A(0, dy, 0); por(cristal(p - d * h * .30, p + d * h * .70, r0 * (1 - .30 * v), 6, 130 + i + cam * 10, .58, .80), 'cristal', 'raiz', 'asas')
+        for i, (g_, h, r) in enumerate(((64, 1.10, .17), (77, 1.45, .20), (90, 1.95, .24), (103, 1.45, .20), (116, 1.10, .17))): a = math.radians(g_); d = fo(a) + A(0, 0, .5); d /= np.linalg.norm(d); p = am(a); por(cristal(p - d * .22, p + d * h, r, 6, 170 + i, .58, .80), 'cristal', 'raiz', 'asas')
+        aa = np.radians(np.linspace(-50, 230, leve(90, 34))); por(tubo_malha(np.array([am(a) * (.93, 1, 1) + A(0, -.16, (3.5 - am(a)[2]) * .06) for a in aa]), [.012, .040, .050, .040, .012], leve(10, 4)), 'branca', 'raiz', 'asas')      # a luz de dentro
+        for i, (a, R) in enumerate(((44, 1.30), (59, 1.35), (121, 1.35), (136, 1.30))):      # os galhos
+            p = am(math.radians(a)); d = fo(math.radians(a)) + A(0, 0, .25); d /= np.linalg.norm(d); por(raiz([p, p + d * R * .5 + (0, -.05, .08), p + d * R + (0, -.05, .30)], [.12, .080, .015], 170 + i, 4, .2, 3, .14, leve(8, 1), leve(12, 4)), 'cristal', 'raiz', 'asas')
+            for j in range(5): t = .34 + .16 * j; q = p + d * R * t + (0, -.05, .24 * t); n_ = A(-d[2], 0, d[0]) * (1 if j % 2 else -1); v = d * .6 + n_ * .8; v /= np.linalg.norm(v); por(chama(q, q + v * .36, .085, .4, n=leve(6, 4), gordo=.42), 'luz', 'raiz', 'asas')
         for i in range(5): a = math.radians(72 * i + 18); d = A(math.cos(a), math.sin(a) * .7, 0); b = A(0, 1.55, 0); por(raiz([b + d * .9 + (0, 0, .30), b + d * 1.6 + (0, 0, .12), b + d * 2.4], [.17, .11, .015], 190 + i, 4, .2, 3, .14, leve(8, 2), leve(12, 4)), 'cristal', 'raiz', 'asas')
         for i in range(18): a = 2 * math.pi * i / 18 * 2.618; R = 1.7 + .9 * ((i * .37) % 1); por(losango(A(R * math.cos(a), .2 + R * .6 * math.sin(a), 1.0 + 5.2 * ((i * .618) % 1)), (1, 0, 0), (0, 0, 1), .038, .060, .9), 'luz_cheia', 'saia')      # as partículas douradas
     return L
@@ -142,17 +144,17 @@ def pecas(N):
 def m_peca(tipo, N):
     m = Material(tipo); t = m.atributo('comp'); fr = m.no('LayerWeight', {'Blend': .45}).outputs['Facing']
     if tipo in ('luz', 'luz_cheia', 'branca') or tipo in MARCAS:
-        a, b, c = ('#7a2416', '#ff8a62', '#ffeadc') if tipo == 'luz' else ('#ff9c78', '#ff9c78', '#fff0e4') if tipo == 'luz_cheia' else ('#ffd8c4', '#fff4ec', '#ffffff') if tipo == 'branca' else (MARCAS[tipo][0],) + MARCAS[tipo]; x = m.mistura(m.faixa(t, .60, 1.0), m.mistura(m.faixa(t, .0, .50), cor(a), cor(b)), cor(c)) if tipo == 'luz' else m.mistura(m.faixa(t, .3, 1.0), cor(b), cor(c)); return m.liga(m.no('BsdfPrincipled', {'Base Color': m.mistura(.55, x, cor('#2a0c06')), 'Roughness': .10, 'Coat Weight': .7, 'Coat Roughness': .04, 'Emission Color': m.mistura(m.conta('MULTIPLY', fr, .6), x, cor('#ffffff')), 'Emission Strength': m.faixa(t, 0, .9, .35, .95) if tipo == 'luz' else 1.0 if tipo != 'branca' else 1.3}).outputs[0])
-    if tipo == 'cristal': x = m.mistura(m.faixa(t, .05, .85), cor('#7f62cc'), cor('#f6f0ff')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .12, 'Coat Weight': .6, 'Coat Roughness': .05, 'Emission Color': m.mistura(m.faixa(t, .3, 1.0), cor('#a88cf0'), cor('#ffe2d6')), 'Emission Strength': m.conta('ADD', m.faixa(t, .2, 1.0, .06, .42), m.conta('MULTIPLY', fr, .22))}).outputs[0])
+        a, b, c = ('#b8503a', '#ffa684', '#fff2e8') if tipo == 'luz' else ('#ff9c78', '#ff9c78', '#fff0e4') if tipo == 'luz_cheia' else ('#ffd8c4', '#fff4ec', '#ffffff') if tipo == 'branca' else (MARCAS[tipo][0],) + MARCAS[tipo]; x = m.mistura(m.faixa(t, .60, 1.0), m.mistura(m.faixa(t, .0, .50), cor(a), cor(b)), cor(c)) if tipo == 'luz' else m.mistura(m.faixa(t, .3, 1.0), cor(b), cor(c)); return m.liga(m.no('BsdfPrincipled', {'Base Color': m.mistura(.55, x, cor('#2a0c06')), 'Roughness': .10, 'Coat Weight': .7, 'Coat Roughness': .04, 'Emission Color': m.mistura(m.conta('MULTIPLY', fr, .6), x, cor('#ffffff')), 'Emission Strength': m.faixa(t, 0, .9, .35, .95) if tipo == 'luz' else 1.0 if tipo != 'branca' else 1.3}).outputs[0])
+    if tipo == 'cristal': x = m.mistura(m.faixa(t, .05, .85), cor('#957cd8'), cor('#fbf7ff')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .12, 'Coat Weight': .6, 'Coat Roughness': .05, 'Emission Color': m.mistura(m.faixa(t, .3, 1.0), cor('#a88cf0'), cor('#ffe2d6')), 'Emission Strength': m.conta('ADD', m.faixa(t, .2, 1.0, .06, .42), m.conta('MULTIPLY', fr, .22))}).outputs[0])
     if tipo == 'ouro': return m.liga(m.no('BsdfPrincipled', {'Base Color': cor('#f0bd62'), 'Metallic': 1.0, 'Roughness': m.faixa(m.barulho(18, 5, .6), .3, .7, .20, .38), 'Emission Color': cor('#ffc878'), 'Emission Strength': .08}).outputs[0])
     if tipo == 'corrente': return m.liga(m.no('BsdfPrincipled', {'Base Color': cor('#f2ecfa'), 'Metallic': .7, 'Roughness': m.faixa(m.barulho(22, 6, .6), .3, .7, .22, .42), 'Emission Color': cor('#ffe4da'), 'Emission Strength': (.05 if N < 2 else .28)}).outputs[0])
-    if tipo == 'chapa': x = m.mistura(m.faixa(m.barulho(5, 7, .62, .4), .3, .72), cor('#a59ab8'), cor('#e2dbec')); x = m.mistura(m.conta('MULTIPLY', m.faixa(t, .46, .50), m.faixa(t, .62, .58)), x, cor('#6b5c86')); x = m.mistura(m.faixa(t, .36, .30), x, cor('#f0bd62')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Metallic': .88, 'Roughness': m.faixa(m.barulho(22, 6, .6), .3, .7, .24, .40), 'Coat Weight': .3, 'Coat Roughness': .12}).outputs[0])
+    if tipo == 'chapa': x = m.mistura(m.faixa(m.barulho(5, 7, .62, .4), .3, .72), cor('#cdc3da'), cor('#f7f3fc')); x = m.mistura(m.conta('MULTIPLY', m.faixa(t, .46, .50), m.faixa(t, .62, .58)), x, cor('#6b5c86')); x = m.mistura(m.faixa(t, .36, .30), x, cor('#f0bd62')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Metallic': .45, 'Roughness': m.faixa(m.barulho(22, 6, .6), .3, .7, .24, .40), 'Coat Weight': .3, 'Coat Roughness': .12}).outputs[0])
     if tipo == 'aco': x = m.mistura(m.faixa(t, .45, 1.0), cor('#8f86a8'), cor('#ffffff')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Metallic': .92, 'Roughness': m.faixa(m.barulho(26, 6, .6), .3, .7, .14, .30), 'Emission Color': cor('#ffe6da'), 'Emission Strength': m.faixa(t, .5, 1.0, .02, .12 + .055 * N)}).outputs[0])
     if tipo == 'couro': n = m.barulho(24, 7, .65, .5); return m.liga(m.no('BsdfPrincipled', {'Base Color': m.mistura(m.faixa(n, .3, .7), cor('#4a3568'), cor('#7a5f9c')), 'Roughness': .6, 'Normal': m.relevo(n, .5, .010)}).outputs[0])
     if tipo == 'pluma': n = m.barulho(12, 5, .6, .3); x = m.mistura(m.faixa(n, .3, .7), cor('#d8cde6'), cor('#fdfaff')); x = m.mistura(m.faixa(t, .62, 1.0, 0, .85), x, cor('#ffc0a4')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .66, 'Sheen Weight': .5, 'Emission Color': cor('#ff9c78'), 'Emission Strength': m.faixa(t, .70, 1.0, .02, .26 + .05 * (N - 7))}).outputs[0])
     n = m.barulho(3.5, 6, .6, .3)
     if tipo == 'manto': c0, c1 = ('#4c3a80', '#7d69b8') if N < 6 else ('#54408e', '#8c78cc') if N < 9 else ('#7a66b4', '#c0b0ec'); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(m.quina(), .505, .57, 0, .6), x, cor('#d4c6f8'))
-    else: x = m.mistura(t, cor('#a8506a'), cor('#ffb094')); x = m.mistura(m.faixa(n, .35, .75, 0, .35), x, cor('#7a3454'))
+    else: x = m.mistura(t, cor('#c97a90'), cor('#ffc8b0')); x = m.mistura(m.faixa(n, .35, .75, 0, .30), x, cor('#9a5474'))
     ent = {'Base Color': x, 'Roughness': .62, 'Sheen Weight': .5, 'Sheen Tint': cor('#e0d0ff'), 'Normal': m.relevo(m.barulho(60, 5, .6), .2, .008)}
     if N >= 6 and tipo == 'manto': v = m.no('TexVoronoi', {'Vector': m.no('NewGeometry').outputs['Position'], 'Scale': 4.2}).outputs['Distance']; ent.update({'Emission Color': cor('#fff0e0'), 'Emission Strength': m.conta('MULTIPLY', m.faixa(v, .02, .075, 1, 0), 1.5)})
     return m.liga(m.no('BsdfPrincipled', ent).outputs[0])
@@ -165,6 +167,59 @@ def m_parte(n, N, e=1.0):
     if n == 'cabelo': return m_lilas([0, 0, 0, 0, 0, .08, .22, .34, .46, .70][N]) if N < 9 else m_lilas(.70, '#8a78bc', '#c8b8ea', '#f6efff', '#6a5a94')
     if n == 'sapatos': return m_creme('#8a7450', '#b89c70')
     return m_creme(*(('#dccfb6', '#f8f0de', '#ffffff', '#c4ad86'), ('#e2d6c2', '#fbf5e8', '#ffffff', '#d8b88c'), ('#e8ddd0', '#fffaf2', '#ffffff', '#ffc8a8'), ('#f0e6e2', '#ffffff', '#ffffff', '#ffbfa4'))[q], acende=(0, .06, .20, .40)[q])
+
+
+# ------------------------------------------------------------ o que o exportador precisa saber (menina_glb.py)
+OSSOS = {  # nome: (começo, fim, pai). Os nomes são os do Kravenox; aqui a "cauda" é o cabelo comprido
+    'raiz': ((0, 0, 0), (0, 0, .6), None), 'quadril': ((0, .04, 2.06), (0, .03, 2.52), 'raiz'), 'tronco': ((0, .03, 2.52), (0, .04, 3.50), 'quadril'), 'cabeca': ((0, .04, 3.86), (0, .0, 5.80), 'tronco'),
+    'braco_e': ((-OMB[0], OMB[1], OMB[2]), COT_E, 'tronco'), 'mao_e': (COT_E, tuple(PUL_E), 'braco_e'), 'braco_d': (OMB, COT_D, 'tronco'), 'mao_d': (COT_D, tuple(PUL_D), 'braco_d'),
+    'perna_e': ((-.28, .02, 2.00), (-.29, -.04, 1.05), 'quadril'), 'pe_e': ((-.29, -.04, 1.05), (-.28, -1.2, .10), 'perna_e'), 'perna_d': ((.28, .02, 2.00), (.29, -.04, 1.05), 'quadril'), 'pe_d': ((.29, -.04, 1.05), (.28, -1.2, .10), 'perna_d'),
+    'cauda1': ((0, .80, 4.40), (0, .92, 3.20), 'cabeca'), 'cauda2': ((0, .92, 3.20), (0, 1.15, 1.95), 'cauda1'), 'cauda3': ((0, 1.15, 1.95), (0, 1.52, .55), 'cauda2'),
+    'asa_e': ((-.30, .98, 3.02), (-2.2, 1.25, 4.6), 'tronco'), 'asa_d': ((.30, .98, 3.02), (2.2, 1.25, 4.6), 'tronco'), 'saia': ((0, .05, 1.60), (0, .55, 1.40), 'quadril')}
+PARTES = {'pele': dict(cota=2700, uv=1.05, ext=.020, sombra=(.36, .32)), 'cabelo': dict(cota=5600, uv=.44, ext=.045, sombra=(.42, .22)), 'tecido': dict(cota=2700, uv=.78, ext=.040, sombra=(.80, .5)), 'sapatos': dict(cota=140, uv=.45, ext=.03, sombra=(.6, .3))}
+PANOS, FACETAS, COTA_PANO, CLARO, ESCALA_ROSTO = ('manto', 'forro'), ('luz', 'luz_cheia', 'branca', 'cristal', 'aco', *MARCAS), 1100, {'pele': 1.0, 'cabelo': .92, 'tecido': .84, 'sapatos': .9}, .086
+no_rosto = lambda p: (p[:, 1] < -.36) & (p[:, 2] > 4.00) & (np.abs(p[:, 0]) < .74)
+paleta = lambda N: 'abcd'[0 if N < 3 else 1 if N < 6 else 2 if N < 9 else 3]
+su = lambda t, a, b: np.clip((t - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((t - a) / (b - a), 0, 1))
+def material(n, N): return m_parte(n, N)
+
+
+def brilhos(N):
+    """quanto a íris e as pontas do cabelo acendem, e em que cor"""
+    return [.12, .15, .18, .24, .28, .32, .40, .48, .60, .80][N], [0, 0, 0, 0, 0, .04, .10, .16, .22, .34][N], '#ffc24a', '#ff9a78'
+
+
+def pesos(n, p):
+    """quanto cada osso manda em cada ponto da peça"""
+    from esqueleto_kravenox import d_tubo
+    p = np.asarray(p, F); x, y, z = p.T
+    if n == 'sapatos': return {'pe_e': (x < 0).astype(F), 'pe_d': (x >= 0).astype(F)}
+    if n == 'pele': c = su(z, 3.74, 4.04); mao = z < 3.44; meio = np.abs(x) < .56; return {'cabeca': c * (~mao | meio), 'tronco': (1 - c) * (~mao | meio), 'mao_d': (mao & ~meio & (x > 0)).astype(F), 'mao_e': (mao & ~meio & (x < 0)).astype(F)}
+    if n == 'cabelo':      # as costas balançam em três partes; a trança e as mechas da frente acompanham a cabeça e pousam no peito
+        fr = 1 - su(y, -.30, .06); a, b, c = su(-z, -4.45, -3.70), su(-z, -3.40, -2.60), su(-z, -2.25, -1.45); t = su(-z, -4.00, -3.25) * .85; return {'cabeca': (1 - a) * (1 - fr) + fr * (1 - t), 'tronco': fr * t, 'cauda1': a * (1 - b) * (1 - fr), 'cauda2': a * b * (1 - c) * (1 - fr), 'cauda3': a * b * c * (1 - fr)}
+    ve = (np.sqrt((x / rvx(z)) ** 2 + ((y - .03) / rvy(z)) ** 2) - 1) * .5; D = {s: d_tubo(p, [o, (np.array(o) + c) / 2 + (0, .02, .04), c, (np.array(c) + q) / 2, q], R_D if s == 'd' else R_E) for s, (o, c, q) in MANGAS.items()}; T = [ve, D['e'][0], D['d'][0]]; m = np.min(T, 0); e = [np.exp(-np.clip(k - m, 0, 9) / .06) for k in T]; so = sum(e); e = [k / so for k in e]; h = su(z, 2.25, 2.75); k = su(-z, -1.95, -.30) * .55 * (1 - h); l = su(x, -.42, .42); W = {'tronco': e[0] * h, 'quadril': e[0] * (1 - h) * (1 - k), 'perna_e': e[0] * (1 - h) * k * (1 - l), 'perna_d': e[0] * (1 - h) * k * l}
+    for s, i in (('e', 1), ('d', 2)): t = su(D[s][1], .36, .62); W['braco_' + s], W['mao_' + s] = e[i] * (1 - t), e[i] * t
+    return W
+
+
+def faixas(N):
+    """uma régua de cor e uma de brilho para cada material dos adornos"""
+    from menina_glb import lin, hexa
+    x = np.linspace(0, 1, 256)[:, None]; Lh = lambda h: lin(hexa(h)); g = lambda q: np.stack([np.interp(x[:, 0], [p for p, _ in q], [Lh(c)[i] for _, c in q]) for i in range(3)], 1); lz = g([(0, '#a03c28'), (.5, '#ff8a62'), (.62, '#ff9c78'), (1, '#ffe4d6')]); mt = ('#4a3a7c', '#7664ae') if N < 6 else ('#52408c', '#8472c4') if N < 9 else ('#7260ac', '#b4a4e4')
+    d = {'luz': (lz * .16, lz * np.interp(x, [0, .9], [.42, .80])), 'luz_cheia': (Lh('#ff8a62') * .10, (Lh('#ff9a76') * (1 - x) + Lh('#ffeadc') * x) * .82), 'branca': (Lh('#ffd8c4') * .16, g([(0, '#ffb89a'), (.4, '#ffe8dc'), (1, '#ffffff')]) * .92), 'cristal': (g([(0, '#7a62bc'), (.6, '#c9bcec'), (1, '#f4eeff')]) * .72, g([(0, '#20123c'), (.5, '#54408c'), (1, '#c8a8c8')]) * .55), 'ouro': (g([(0, '#8a5c1c'), (.6, '#cf9438'), (1, '#f4c468')]), g([(0, '#241404'), (1, '#6a4410')])), 'corrente': (g([(0, '#a8a0ba'), (1, '#efeaf6')]) * .9, x * 0 + Lh('#a86a58') * (.08 if N < 2 else .36)), 'chapa': (g([(0, '#d8a040'), (.32, '#d8a040'), (.38, '#cdc4da'), (.48, '#cdc4da'), (.52, '#8678a0'), (.58, '#8678a0'), (.63, '#d4ccdf'), (1, '#ece7f4')]) * .88, x * 0 + Lh('#0a0810')), 'aco': (g([(0, '#8e86a4'), (.5, '#b4aeca'), (1, '#ffffff')]) * .85, g([(0, '#0a0810'), (.5, '#141020'), (1, '#ffb498')]) * (.35 + .05 * N)), 'couro': (g([(0, '#4a3568'), (1, '#7a5f9c')]), x * 0), 'pluma': (g([(0, '#c4b8d6'), (.45, '#f2ecfa'), (.72, '#fdf6fa'), (1, '#ffbea4')]) * .84, g([(0, '#04040a'), (.66, '#0a080e'), (1, '#c05a3c')]) * (.7 + .1 * (N - 7))), 'manto': (g([(0, mt[1]), (.5, mt[0]), (1, mt[1])]), x * 0 + Lh('#0c0818')), 'forro': (g([(0, '#b06880'), (1, '#f4ac94')]) * .85, x * 0 + Lh('#1c0a0c'))}
+    for k, (a, b) in MARCAS.items(): d[k] = (Lh(a) * .14, (Lh(a) * (1 - x) + Lh(b) * x) * .88)
+    return d
+
+
+def animacoes():
+    S = lambda t, k=1, f=0.0: math.sin(2 * math.pi * (t * k + f)); cab = lambda t, a, k=1, b=0.0: {'cauda1': (b + a * .5 * S(t, k), 0, a * .5 * S(t, k, .2)), 'cauda2': (b * .8 + a * .8 * S(t, k, -.12), 0, a * .6 * S(t, k, .08)), 'cauda3': (b * .6 + a * 1.1 * S(t, k, -.24), 0, a * .7 * S(t, k, -.04))}
+    parado = lambda t: ({'tronco': (.9 * S(t), 0, 0), 'cabeca': (-1.0 * S(t, 1, -.08) + 1, .8 * S(t, 1, .2), 1.4 * S(t, 1, .1)), 'braco_e': (1.4 * S(t), 1.8 * S(t, 1, -.1), 0), 'mao_e': (-2.6 * S(t, 1, -.15), 0, 0), 'braco_d': (-1.0 * S(t, 1, -.05), 0, 0), 'mao_d': (-1.8 * S(t, 1, -.1), 0, 0), 'asa_e': (0, 5 * S(t, 1, -.05), 6 * S(t)), 'asa_d': (0, -5 * S(t, 1, -.05), -6 * S(t)), 'saia': (0, 0, 16 * S(t)), **cab(t, 2.8)}, .016 * S(t), .12 * S(t, 1, .25))
+    andando = lambda t: ({'perna_e': (-22 * S(t), 0, 0), 'perna_d': (22 * S(t), 0, 0), 'pe_e': (10 * S(t, 1, .18), 0, 0), 'pe_d': (-10 * S(t, 1, .18), 0, 0), 'braco_e': (9 * S(t), 3, 0), 'mao_e': (-4 + 5 * S(t, 1, -.1), 0, 0), 'braco_d': (-7 * S(t) - 4, 0, 0), 'mao_d': (-5 + 3 * S(t, 2), 0, 0), 'quadril': (3, 2.0 * S(t), 5 * S(t)), 'tronco': (3, -2 * S(t), -7 * S(t)), 'cabeca': (-5, 0, 3 * S(t)), 'asa_e': (0, 4 * S(t, 2), 7 * S(t, 2)), 'asa_d': (0, -4 * S(t, 2), -7 * S(t, 2)), 'saia': (3 * S(t, 2), 0, 8 * S(t)), **cab(t, 3.6, 2, 8)}, .05 * abs(S(t)) - .02, .06 * S(t, 2))
+    def golpe(t):      # ergue a lâmina por cima do ombro, avança um passo e corta de cima para baixo
+        k = [(0, 0), (.30, 1), (.38, 1), (.52, 2), (.64, 2), (1, 0)]
+        def v(a, b, c): q = (a, b, c); i = next(i for i in range(len(k) - 1) if t <= k[i + 1][0] + 1e-6); u = (t - k[i][0]) / (k[i + 1][0] - k[i][0]); u = u * u * (3 - 2 * u); return q[k[i][1]] * (1 - u) + q[k[i + 1][1]] * u
+        return ({'braco_d': (v(0, -34, 16), v(0, 4, -6), v(0, 10, 8)), 'mao_d': (v(0, -46, 66), v(0, 0, -8), v(0, 6, 22)), 'braco_e': (v(0, -8, 26), v(0, 10, 30), 0), 'mao_e': (v(0, -14, -20), 0, 0), 'quadril': (v(0, -4, 10), 0, v(0, -14, 16)), 'tronco': (v(0, -10, 16), 0, v(0, -18, 24)), 'cabeca': (v(0, 8, -14), 0, v(0, 24, -32)), 'perna_e': (v(0, 5, 14), 0, 0), 'perna_d': (v(0, -6, -20), 0, 0), 'pe_d': (v(0, 6, 10), 0, 0), 'asa_e': (0, v(0, 16, -12), v(0, 14, -18)), 'asa_d': (0, v(0, -16, 12), v(0, -14, 18)), 'saia': (0, 0, v(0, -34, 48)), 'cauda1': (v(0, -5, 14), 0, v(0, 9, -10)), 'cauda2': (v(0, -7, 17), 0, v(0, 10, -12)), 'cauda3': (v(0, -9, 21), 0, v(0, 11, -15))}, v(0, .03, -.06), v(0, .4, .1))
+    return [('parado', 72, 6, parado), ('andando', 30, 3, andando), ('atacando', 27, 1, golpe)]
 
 
 def monta(N, ps):
