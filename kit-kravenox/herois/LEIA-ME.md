@@ -8,8 +8,8 @@ os jogos, quem manda é o livro").
 |---|---|---|
 | Thornox | `thornox/` | dez formas prontas e **aprovadas pelo Rone** em 23/12/2026 |
 | Lyra | `lyra/` | dez formas prontas e **aprovadas pelo Rone** em 24/12/2026 |
-| Seraphyne | `seraphyne/` | folha pronta e mostrada ao Rone em 24/12/2026; **falta o OK dele** |
-| Erya e a Mãe | | depois da Seraphyne |
+| Seraphyne | `seraphyne/` | dez formas prontas e **aprovadas pelo Rone** em 24/12/2026 |
+| Erya e a Mãe | | em andamento: o Rone liberou fazer sem parar para aprovar |
 
 As dez evoluções seguem as missões do MMO: níveis 20 e 40, renascimento, 4ª classe e níveis 140, 170,
 200, 230, 260 e 300.
