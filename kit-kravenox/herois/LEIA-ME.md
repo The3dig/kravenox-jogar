@@ -1,14 +1,15 @@
 # Heróis do Reino Quebrado Online em 3D
 
 Pedido do Rone em 23/12/2026: os cinco heróis do MMO no mesmo molde do Kravenox (`../evolucoes`), cada
-um com dez evoluções e do seu jeito. **Só do MMO:** nada daqui entra no Quadros do Cisma, a não ser que
-o Rone peça.
+um um com dez evoluções e do seu jeito. Desde 24/12/2026 o Quadros do Cisma também usa as figuras ("pode juntar
+os jogos, quem manda é o livro").
 
 | Herói | Pasta | Como está |
 |---|---|---|
 | Thornox | `thornox/` | dez formas prontas e **aprovadas pelo Rone** em 23/12/2026 |
-| Lyra | `lyra/` | folha pronta; **aguardando a aprovação do Rone** |
-| Seraphyne, Erya e a Mãe | | depois da Lyra |
+| Lyra | `lyra/` | dez formas prontas e **aprovadas pelo Rone** em 24/12/2026 |
+| Seraphyne | `seraphyne/` | folha pronta e mostrada ao Rone em 24/12/2026; **falta o OK dele** |
+| Erya e a Mãe | | depois da Seraphyne |
 
 As dez evoluções seguem as missões do MMO: níveis 20 e 40, renascimento, 4ª classe e níveis 140, 170,
 200, 230, 260 e 300.
