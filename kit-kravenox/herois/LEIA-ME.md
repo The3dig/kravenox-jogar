@@ -7,7 +7,7 @@ o Rone peça.
 | Herói | Pasta | Como está |
 |---|---|---|
 | Thornox | `thornox/` | dez formas prontas e **aprovadas pelo Rone** em 23/12/2026 |
-| Lyra | `lyra/` | em andamento: primeiro a folha, para o Rone aprovar |
+| Lyra | `lyra/` | folha pronta; **aguardando a aprovação do Rone** |
 | Seraphyne, Erya e a Mãe | | depois da Lyra |
 
 As dez evoluções seguem as missões do MMO: níveis 20 e 40, renascimento, 4ª classe e níveis 140, 170,
