@@ -1,0 +1,17 @@
+# Heróis do Reino Quebrado Online em 3D
+
+Pedido do Rone em 23/12/2026: os cinco heróis do MMO no mesmo molde do Kravenox (`../evolucoes`), cada
+um com dez evoluções e do seu jeito. **Só do MMO:** nada daqui entra no Quadros do Cisma, a não ser que
+o Rone peça.
+
+| Herói | Pasta | Como está |
+|---|---|---|
+| Thornox | `thornox/` | dez formas prontas; **aguardando a aprovação do Rone** |
+| Lyra, Seraphyne, Erya e a Mãe | | só depois da aprovação do Thornox |
+
+As dez evoluções seguem as missões do MMO: níveis 20 e 40, renascimento, 4ª classe e níveis 140, 170,
+200, 230, 260 e 300.
+
+- `fonte/`: os programas que fazem tudo. `esqueleto_kravenox.py` é a cópia do esqueleto do Kravenox.
+- `antes/`: a primeira versão do Thornox, copiada da estátua (rosto claro e sorriso). O Rone não gostou:
+  "tem muito cara de bobão". Fica guardada, não é para usar. As letras em `fonte/letras` têm licença livre (`OFL.txt`).
