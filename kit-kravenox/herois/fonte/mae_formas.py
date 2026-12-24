@@ -10,7 +10,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mae import *
 from thornox_formas import bolinha, tubo_malha, DET
 from lyra_formas import anel, chama, cristal_duplo, anel_por, fita
-from seraphyne_formas import corrente
+from seraphyne_formas import corrente as _corrente
 from erya_formas import losango, MARCAS
 
 NOMES = [('Lâmina de Auren', 'nível 20'), ('Guardiã do Entre', 'nível 40'), ('Correntes Brancas', 'renascimento'), ('Mãe do Recomeço', '4ª classe'), ('Promessa', 'nível 140'), ('De Pé', 'nível 170'), ('Estilhaços de Auren', 'nível 200'), ('Asas de Mãe', 'nível 230'), ('Por Meus Filhos', 'nível 260'), ('A Primeira Mãe', 'nível 300')]
@@ -34,7 +34,7 @@ def gume(c, e, b, comp_, larg, grossa=.30, ombro=.08):
 
 def pluma(c, e, w, comp_, larg, curva_=.10, frente=(0, -1, 0)):
     """pena de ave: ponta redonda, nervura alta. comp cresce do pé para a ponta"""
-    c, e, w = (np.array(q, F) for q in (c, e, w)); e /= np.linalg.norm(e); w = w - e * (w @ e); w /= np.linalg.norm(w); n = np.cross(e, w); n *= np.sign(n @ np.array(frente, F)) or 1; T = leve([(0, .34), (.14, .62), (.36, .92), (.60, 1.0), (.78, .90), (.91, .60), (1, .0)], [(0, .40), (.40, .98), (.80, .86), (1, 0)]); vs, co = [], []
+    c, e, w = (np.array(q, F) for q in (c, e, w)); e /= np.linalg.norm(e); w = w - e * (w @ e); w /= np.linalg.norm(w); n = np.cross(e, w); n *= np.sign(n @ np.array(frente, F)) or 1; T = leve([(0, .34), (.14, .62), (.36, .92), (.60, 1.0), (.78, .90), (.91, .60), (1, .0)], [(0, .40), (.45, 1.0), (.84, .80), (1, 0)]); vs, co = [], []
     for t, k in T: m = c + e * comp_ * t - n * curva_ * comp_ * t * t; h = larg * .16 * (1 - t * .6); vs += [m + w * larg * k, m + n * h, m - w * larg * k, m - n * h * .4]; co += [t] * 4
     fs = [x for i in range(len(T) - 1) for j in range(4) for x in ((i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4), (i * 4 + j, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j))] + [(0, 2, 1), (0, 3, 2)]; vs = np.array(vs, F); return vs, fora(vs, np.array(fs)), {'comp': np.array(co, F)}
 
@@ -42,6 +42,15 @@ def pluma(c, e, w, comp_, larg, curva_=.10, frente=(0, -1, 0)):
 def estrela(c, t, frente=(0, -1, 0)):
     """estrela de quatro pontas"""
     c, fr = np.array(c, F), np.array(frente, F); fr /= np.linalg.norm(fr); x = np.cross(fr, (0, 0, 1)); x /= np.linalg.norm(x); y = np.cross(x, fr); P = [c + (x * math.cos(a) + y * math.sin(a)) * r for a, r in ((math.pi / 2 + i * math.pi / 4, t * (1 if i % 4 == 0 else .72 if i % 2 == 0 else .22)) for i in range(8))]; v = np.array(P + [c + fr * t * .20, c - fr * t * .20], F); f = np.array([x_ for i in range(8) for x_ in ((8, i, (i + 1) % 8), (9, (i + 1) % 8, i))]); return v, fora(v, f), {'comp': np.array([.4, .7] * 4 + [1, 1], F)}
+
+
+def corrente(P, passo=.17, r=.080, fio=.020):
+    """elos ao longo de um caminho; no modelo leve cada elo é uma argola chata de dezesseis triângulos"""
+    if DET[0] == 1: return _corrente(P, passo, r, fio)
+    c = curva(P, 16); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); L = []; pa = passo * 1.75; q4 = [(1, .30), (.30, 1), (-.30, 1), (-1, .30), (-1, -.30), (-.30, -1), (.30, -1), (1, -.30)][::2]
+    for i, d in enumerate(np.arange(pa / 2, s[-1], pa)):
+        p, q = (np.array([np.interp(d + k, s, c[:, j]) for j in range(3)]) for k in (0, .03)); e = q - p; e /= np.linalg.norm(e) + 1e-9; x = np.cross(e, (.2, .1, 1)); x /= np.linalg.norm(x); y = np.cross(e, x); a = math.pi / 4 + (math.pi / 2) * (i % 2); w = x * math.cos(a) + y * math.sin(a); n = np.cross(e, w); K = [(1, 0), (.35, 1), (-.35, 1), (-1, 0), (-.35, -1), (.35, -1)]; v = np.array([p + (e * u * r * 2.1 + w * h * r * .95) * k + n * z for k, z in ((1.0, 0), (.58, fio * .9), (.58, -fio * .9)) for u, h in K], F); f = [t for j in range(6) for g in (6, 12) for t in ((j, (j + 1) % 6, g + (j + 1) % 6), (j, g + (j + 1) % 6, g + j))]; L.append((v, np.array(f), {'comp': np.full(18, .75, F)}))
+    return junta(L)
 
 
 def espada(N, por):
@@ -66,7 +75,7 @@ def asa(l, k, por, osso, fecha=0.0):
     """asa de penas, em arco: abraça mais do que voa"""
     f = lambda x, y, z: A(x * l, y, z); b0 = f(.30, .98, 3.02); O = [b0, b0 + f(.72, .20, .98) * k, b0 + f(1.62, .30, 1.62) * k, b0 + f(2.46, .26, 1.50) * k]; c = curva(O, 14); at = lambda t: c[int(np.clip(t, 0, 1) * (len(c) - 1))]
     por(tubo_malha(np.array(c)[::leve(1, 5)], [.10, .13, .115, .080, .040], leve(12, 5)), 'pluma', osso, 'asas')
-    for t0, t1, qt, a0, a1, c0, c1, lg, dy in ((.50, 1.0, 9, -74, 30, 1.55, 1.42, .165, .05), (.06, .54, 8, -100, -78, 1.02, 1.52, .185, .03), (.10, .98, 13, -98, 10, .62, .74, .125, -.05), (.08, .96, 12, -94, 26, .34, .42, .095, -.12)):
+    for t0, t1, qt, a0, a1, c0, c1, lg, dy in ((.50, 1.0, 9, -74, 30, 1.55, 1.42, .165, .05), (.06, .54, 8, -100, -78, 1.02, 1.52, .185, .03), (.10, .98, leve(13, 9), -98, 10, .62, .74, leve(.125, .165), -.05), (.08, .96, leve(12, 7), -94, 26, .34, .42, leve(.095, .150), -.12)):
         for i in range(qt): v = i / (qt - 1); a = math.radians(a0 + (a1 - a0) * v ** 1.15); d = f(math.cos(a), .04, math.sin(a)); w = f(-math.sin(a), 0, math.cos(a)); p = at(t0 + (t1 - t0) * v) + (0, dy + .012 * (i % 2), 0); por(pluma(p, d, w, (c0 + (c1 - c0) * v) * k * (1 + .10 * math.sin(math.pi * v)), lg * k, .10), 'pluma', osso, 'asas')
 
 
@@ -83,14 +92,14 @@ def pecas(N):
         if s == 'e' or N < 2: por(corrente([p - (0, 0, .15), p - (.02, .02, .36), p - (-.03, -.02, .60 if s == 'e' else .46)], .16, .070, .020), 'corrente', 'mao_' + s)
     # ---- peitoral de aço claro e ombreiras com o fio de ouro
     if N >= 1:
-        q, t = np.linspace(-1, 1, leve(100, 20)), np.linspace(0, 1, leve(50, 9))[:, None]; a = np.radians(-90 + 78 * q); k = np.degrees(a) + 90; sv = lambda x, u, v: np.clip((x - u) / (v - u), 0, 1) ** 2 * (3 - 2 * np.clip((x - u) / (v - u), 0, 1)); zt = 3.44 - .16 * np.exp(-(k / 24) ** 2) - .30 * sv(np.abs(k), 46, 76); zb = 2.74 - .16 * np.exp(-(k / 20) ** 2); z = zt + (zb - zt) * t; P = no_corpo(a[None], z, .045); P[..., :2] *= (1 + .045 * np.exp(-(k / 8) ** 2) * np.sin(np.pi * np.clip(t, 0, 1)) ** .6)[..., None]; por(chapa(placa(P, .045)), 'chapa', 'tronco')
+        q, t = np.linspace(-1, 1, leve(100, 15)), np.linspace(0, 1, leve(50, 6))[:, None]; a = np.radians(-90 + 78 * q); k = np.degrees(a) + 90; sv = lambda x, u, v: np.clip((x - u) / (v - u), 0, 1) ** 2 * (3 - 2 * np.clip((x - u) / (v - u), 0, 1)); zt = 3.44 - .16 * np.exp(-(k / 24) ** 2) - .30 * sv(np.abs(k), 46, 76); zb = 2.74 - .16 * np.exp(-(k / 20) ** 2); z = zt + (zb - zt) * t; P = no_corpo(a[None], z, .045); P[..., :2] *= (1 + .045 * np.exp(-(k / 8) ** 2) * np.sin(np.pi * np.clip(t, 0, 1)) ** .6)[..., None]; por(chapa(placa(P, .045)), 'chapa', 'tronco')
         por(cristal_duplo((0, -.585, 3.10), .17 + .008 * N, .085, 8), 'luz_cheia', 'tronco')
         for s in (-1, 1): v, fa, at = espinho(A(.03 * s, -.56, 2.90), A(.20 * s, -.545, 3.24), .034, (.10 * s, -.02, -.02), leve(10, 4), leve(8, 4)); por((v, fa, {'comp': np.full(len(v), .8, F)}), 'ouro', 'tronco')
         for l, s in lados:
             if N < 3 and l < 0: continue
-            c = A(.66 * l, .03, 3.30); n_, m_ = leve(30, 7), leve(50, 11); por(chapa(casca(c, (.355, .345, .300), 30, 92, -74, 74, 18, l, .16, n_, m_)), 'chapa', 'braco_' + s); por(chapa(casca(c, (.405, .385, .345), -8, 58, -76, 76, 22, l, .20, n_, m_)), 'chapa', 'braco_' + s)
+            c = A(.66 * l, .03, 3.30); n_, m_ = leve(30, 4), leve(50, 8); por(chapa(casca(c, (.355, .345, .300), 30, 92, -74, 74, 18, l, .16, n_, m_)), 'chapa', 'braco_' + s); por(chapa(casca(c, (.405, .385, .345), -8, 58, -76, 76, 22, l, .20, n_, m_)), 'chapa', 'braco_' + s)
             if N >= 3: por(chapa(casca(c, (.455, .420, .395), -46, 24, -74, 74, 26, l, .26, n_, m_)), 'chapa', 'braco_' + s)
-    if N >= 3: cot, pul = np.array(COT_D, F), PUL_D; e = cot - pul; e /= np.linalg.norm(e); por(chapa(cano(pul + e * .02, cot - e * .02, .215, .235, (1, -.2, .2), .16, .04, 0, 1, leve(30, 6), leve(50, 12), .032)), 'chapa', 'mao_d')      # manopla do braço da espada
+    if N >= 3: cot, pul = np.array(COT_D, F), PUL_D; e = cot - pul; e /= np.linalg.norm(e); por(chapa(cano(pul + e * .02, cot - e * .02, .215, .235, (1, -.2, .2), .16, .04, 0, 1, leve(30, 4), leve(50, 9), .032)), 'chapa', 'mao_d')      # manopla do braço da espada
     # ---- as correntes brancas, agora a favor dela: dão a volta no corpo e terminam em ponta
     if N >= 2:
         for g0, g1, z0, z1, R, sem in ((-150, 78, 1.50, 2.75, 1.72, 1), (20, 236, 1.15, 2.20, 1.95, 2)) + (((-40, 150, 2.5, 3.9, 2.1, 3),) if N in (4, 5) else ()):
@@ -177,7 +186,7 @@ OSSOS = {  # nome: (começo, fim, pai). Os nomes são os do Kravenox; aqui a "ca
     'cauda1': ((0, .80, 4.40), (0, .92, 3.20), 'cabeca'), 'cauda2': ((0, .92, 3.20), (0, 1.15, 1.95), 'cauda1'), 'cauda3': ((0, 1.15, 1.95), (0, 1.52, .55), 'cauda2'),
     'asa_e': ((-.30, .98, 3.02), (-2.2, 1.25, 4.6), 'tronco'), 'asa_d': ((.30, .98, 3.02), (2.2, 1.25, 4.6), 'tronco'), 'saia': ((0, .05, 1.60), (0, .55, 1.40), 'quadril')}
 PARTES = {'pele': dict(cota=2700, uv=1.05, ext=.020, sombra=(.36, .32)), 'cabelo': dict(cota=5600, uv=.44, ext=.045, sombra=(.42, .22)), 'tecido': dict(cota=2700, uv=.78, ext=.040, sombra=(.80, .5)), 'sapatos': dict(cota=140, uv=.45, ext=.03, sombra=(.6, .3))}
-PANOS, FACETAS, COTA_PANO, CLARO, ESCALA_ROSTO = ('manto', 'forro'), ('luz', 'luz_cheia', 'branca', 'cristal', 'aco', *MARCAS), 1100, {'pele': 1.0, 'cabelo': .92, 'tecido': .84, 'sapatos': .9}, .086
+PANOS, FACETAS, COTA_PANO, CLARO, ESCALA_ROSTO = ('manto', 'forro'), ('luz', 'luz_cheia', 'branca', 'cristal', 'aco', *MARCAS), 1100, {'pele': 1.0, 'cabelo': .70, 'tecido': .84, 'sapatos': .9}, .086
 no_rosto = lambda p: (p[:, 1] < -.36) & (p[:, 2] > 4.00) & (np.abs(p[:, 0]) < .74)
 paleta = lambda N: 'abcd'[0 if N < 3 else 1 if N < 6 else 2 if N < 9 else 3]
 su = lambda t, a, b: np.clip((t - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((t - a) / (b - a), 0, 1))
@@ -207,7 +216,7 @@ def faixas(N):
     from menina_glb import lin, hexa
     x = np.linspace(0, 1, 256)[:, None]; Lh = lambda h: lin(hexa(h)); g = lambda q: np.stack([np.interp(x[:, 0], [p for p, _ in q], [Lh(c)[i] for _, c in q]) for i in range(3)], 1); lz = g([(0, '#a03c28'), (.5, '#ff8a62'), (.62, '#ff9c78'), (1, '#ffe4d6')]); mt = ('#4a3a7c', '#7664ae') if N < 6 else ('#52408c', '#8472c4') if N < 9 else ('#7260ac', '#b4a4e4')
     d = {'luz': (lz * .16, lz * np.interp(x, [0, .9], [.42, .80])), 'luz_cheia': (Lh('#ff8a62') * .10, (Lh('#ff9a76') * (1 - x) + Lh('#ffeadc') * x) * .82), 'branca': (Lh('#ffd8c4') * .16, g([(0, '#ffb89a'), (.4, '#ffe8dc'), (1, '#ffffff')]) * .92), 'cristal': (g([(0, '#7a62bc'), (.6, '#c9bcec'), (1, '#f4eeff')]) * .72, g([(0, '#20123c'), (.5, '#54408c'), (1, '#c8a8c8')]) * .55), 'ouro': (g([(0, '#8a5c1c'), (.6, '#cf9438'), (1, '#f4c468')]), g([(0, '#241404'), (1, '#6a4410')])), 'corrente': (g([(0, '#a8a0ba'), (1, '#efeaf6')]) * .9, x * 0 + Lh('#a86a58') * (.08 if N < 2 else .36)), 'chapa': (g([(0, '#d8a040'), (.32, '#d8a040'), (.38, '#cdc4da'), (.48, '#cdc4da'), (.52, '#8678a0'), (.58, '#8678a0'), (.63, '#d4ccdf'), (1, '#ece7f4')]) * .88, x * 0 + Lh('#0a0810')), 'aco': (g([(0, '#8e86a4'), (.5, '#b4aeca'), (1, '#ffffff')]) * .85, g([(0, '#0a0810'), (.5, '#141020'), (1, '#ffb498')]) * (.35 + .05 * N)), 'couro': (g([(0, '#4a3568'), (1, '#7a5f9c')]), x * 0), 'pluma': (g([(0, '#c4b8d6'), (.45, '#f2ecfa'), (.72, '#fdf6fa'), (1, '#ffbea4')]) * .84, g([(0, '#04040a'), (.66, '#0a080e'), (1, '#c05a3c')]) * (.7 + .1 * (N - 7))), 'manto': (g([(0, mt[1]), (.5, mt[0]), (1, mt[1])]), x * 0 + Lh('#0c0818')), 'forro': (g([(0, '#b06880'), (1, '#f4ac94')]) * .85, x * 0 + Lh('#1c0a0c'))}
-    for k, (a, b) in MARCAS.items(): d[k] = (Lh(a) * .14, (Lh(a) * (1 - x) + Lh(b) * x) * .88)
+    for k, (a, b) in MARCAS.items(): d[k] = (Lh(a) * .22, (Lh(a) * (1 - .30 * x) + Lh(b) * .30 * x) * .74)      # no jogo a cor forte some se clarear demais
     return d
 
 
