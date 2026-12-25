@@ -1,0 +1,52 @@
+# Conjunto Não Escrito (Livro II, cap. 32: "aquela cidade não tinha nome; aquele mundo não tinha história").
+# Porcelana branca remendada com ouro; peças que ainda não terminaram de ser feitas
+from bases import *
+
+HALO, SOL = '#f0dca8', '#ffd890'
+def _ouro(): return m_ouro('#6e400c', '#c98420', '#ffc65a', zinabre=0.0, rug=(.18, .36))
+def _branco(**k): return m_porcelana(**k)
+def _luz(k=.72): vitrine((0, 0, 0), 1.1, k, c_chave='#fff6ea', c_borda='#cdd8f0', c_borda2=HALO, mundo='#30323c', f_mundo=.6)
+
+
+def lamina_sem_historia():
+    """metade espada, metade bloco de pedra: quem a esculpia parou no meio, ou ainda não começou"""
+    br = _branco(esc=2.0, fio=0, cru=(2, .52, .86)); s = lambda t: .19 + .05 * liso((t - .55) / .25) + .02 * lascas(np.array(t * 9.0), 3, 5) * (t > .6); objeto('lamina', poe(lamina_reta(1.62, lambda t: float(s(t)), .15, 300, 30, .30, .22, lambda q: .06 + .10 * lascas(q * 1.4, 2, 5)), (0, 0, -.24)), br); topo = [(x, 0, 1.24) for x in np.linspace(-.20, .20, 7)]; objeto('cacos', solta(cacos(topo * 2, (.03, .10), 5, (.06, .46))), _branco(esc=4, fio=0)); ou = _ouro(); V = Volume((-.62, -.22, -.44), (.62, .22, -.08), .0095); V.caixa((0, 0, -.27), (.46, .075, .055), .02, .01); V.caixa((0, 0, -.27), (.13, .115, .095), .03, .02); objeto('guarda', V.malha(), _branco(esc=3.4, fio=0)); L = [poe(aro((0, 0, 0), .066, .024), (0, 0, z)) for z in (-.40, -.62, -.84, -1.04)] + [poe(gema(.075, .8, 6, .4), (0, -.115, -.27), (90, 0, 0))] + [poe(gema(.045, .8, 6, .4), (l * .47, 0, -.27), (0, 90 * l, 0)) for l in (-1, 1)]; objeto('ouro', solta(L), ou)
+    objeto('cabo', tubo_([(0, 0, -.34), (0, 0, -1.06)], [.058, .054], 18, 8), _branco(esc=4, fio=0)); W = Volume((-.16, -.16, -1.34), (.16, .16, -1.00), .0085); W.caixa((0, 0, -1.16), (.085, .085, .085), .02, .01, np.array(mathutils.Euler((.6, .6, .3)).to_matrix(), F)); objeto('pomo', W.malha(), _branco(esc=4, fio=0)); gira_tudo(38); _luz(); foto(arg('saida'), lado=-10, cima=6)
+
+
+def elmo_escolha():
+    """dois caminhos num elmo só: de um lado a asa, do outro o chifre, e uma linha de ouro no meio"""
+    br, ou = _branco(esc=1.7), _ouro(); testa = lambda a: .26 + .10 * math.exp(-(a / .55) ** 2); q = lambda z: float(np.interp(z, [-1, -.70, -.30, -.17, -.10, .10, .26, .32], [.34, .28, .15, .17, .58, .62, .50, .30])); L = [cupula(testa), *[lado_do_elmo(l, q, testa, lambda a: -.92 + .30 * max(0, abs(a) - .5) / 2.6 - .02) for l in (-1, 1)]]; objeto('chapas', solta(L, 0), br); objeto('breu', forro_elmo(), m_breu()); M = [no_elmo_fio([(0, .34), (0, .10), (0, -.14)], [.046, .038, .018], .045), no_elmo_fio([(0, .34), (0, .62), (0, .95)], [.030, .026, .012], .045), poe(gema(.085, .8, 6, .45), tuple(no_elmo(0, .42, .10)), (76, 0, 0))]
+    asa = []; [asa.append(ponta(tuple(no_elmo(-1.35, .16 + .05 * k, .05)), tuple(no_elmo(-1.35, .16 + .05 * k, .05) + np.array((-.18 - .03 * k, .44 + .07 * k, .30 + .15 * k))), .105, .024, (-.10, -.06, .02), (-1, 0, 0), 24, 16, 1.3, .55)) for k in range(6)]; ch = [espinho(tuple(no_elmo(1.35, .26, .02)), tuple(no_elmo(1.35, .26, .02) + np.array((.34, -.16, .86))), .150, (.26, .10, -.18), 24, 26)]; objeto('asa', solta(asa), _branco(esc=2.4, fio=0)); objeto('chifre', solta(ch), _branco(esc=2.0, fio=0, larg=.018)); M += [poe(aro((0, 0, 0), .150, .030, 'x'), tuple(no_elmo(1.35 * l, .22 + .03 * (l > 0), .05)), (0, 0, 14 * l)) for l in (-1, 1)] + [no_elmo_fio([(l * .95, -.20), (l * .95, -.80)], [.014, .014], .045) for l in (-1, 1)]
+    objeto('ouro', solta(M), ou); olhos_frios(SOL, .27, .03, -.50, 2.6, .066, .014, 12); _luz(); foto(arg('saida'), lado=-22, cima=5)
+
+
+def couraca_branco():
+    """nenhum brasão, nenhuma marca: ela espera a história de quem vestir"""
+    br, ou = _branco(esc=1.6), _ouro(); objeto('forro', forro(), m_tecido('#3a342a', '#7a705e', '#c8bca4')); objeto('chapa', solta([peito(.58, .28, .14, lasca=.16), costas()], 0), br); L = [placa(np.array([[(math.sin(a) * r, -math.cos(a) * r * .84 + .02, z - .07 * math.cos(a) + b) for a in np.linspace(0, 2 * np.pi, 90, endpoint=False)] for r, z in ((q + .13, .76), (q + .05, .83), (q, .90), (q + .02, .965))][::-1]), .034, True) for q, b in ((.44, -.05), (.385, .035))]; L += ombreira(1, (.56, .60, .45), 3, 28, abre=.12) + ombreira(-1, (.56, .60, .45), 2, 28, abre=.12); objeto('ombros', solta(L, 0), br)
+    raio = lambda z: (.60 + .10 * (-.78 - z), .42 + .12 * (-.78 - z)); objeto('fraldas', solta([lamina(g, -.80, z1, raio, 21, .36, .14, .036) for g, z1 in ((-90, -1.46), (-50, -1.32), (-130, -1.30), (-168, -1.24))], 0), br); objeto('cacos', solta(cacos([tuple(no_tronco(a, z, .10)) for a, z in ((.95, -.62), (1.1, -.70), (1.2, -.60), (.8, -.74), (1.3, -.74), (1.0, -.84))] * 2, (.03, .085), 7, (.0, .34), (.75, -.15, -.65)) + cacos([(-1.16, -.05, .42), (-1.20, .1, .30), (-1.10, -.2, .24), (-1.22, 0, .16)] * 2, (.03, .09), 9, (.02, .34), (-.80, -.05, -.45))), _branco(esc=4, fio=0)); M = [no_peito([(0, .56), (0, .10), (0, -.42), (0, -.92)], [.010, .020, .020, .008], .055)] + [no_peito([(a, z) for a, z in ((-.62, .84), (-.42, .66), (0, .585), (.42, .66), (.62, .84))], [.022, .022], .055)] + [no_peito([(l * .02, .10), (l * .34, .30), (l * .80, .34), (l * 1.15, .26)], [.018, .014, .012, .004], .052) for l in (-1, 1)] + [no_peito([(l * .02, -.12), (l * .40, -.02), (l * .90, -.10)], [.014, .011, .004], .052) for l in (-1, 1)]
+    objeto('ouro', solta(M), ou); objeto('cinto', placa(np.array([[no_tronco(a, z, .045) for a in np.linspace(0, 2 * np.pi, 90, endpoint=False)] for z in (-.74, -.80, -.86)]), .03, True), ou); _luz(); foto(arg('saida'), lado=-24, cima=8)
+
+
+def maos_escolhem():
+    """mãos de boneco grande, com juntas de bola; a direita ainda está sendo decidida"""
+    br, ou = _branco(esc=2.4, fio=.018), _ouro(); L = mao_de_chapas(1.02, True, (((0, .01, .16), (0, .01, .74), .205, .355, .10, .08), ((0, .01, -.06), (0, .01, .22), .190, .240, .05, .06))); J = []
+    for p, r in ossos_da_mao(): J += [poe(bolota_(r * 1.44, 22, 14), tuple(p[i])) for i in (0, 1, 2)] + [poe(bolota_(r * .92, 22, 14), tuple(p[3]))]
+    J += [poe(aro((0, 0, 0), R, .020), (0, .01, z)) for z, R in ((.10, .245), (.745, .378))]; C = cacos([(math.sin(a) * .36, .01 - math.cos(a) * .36, .76) for a in np.linspace(-1.6, 1.6, 9)], (.025, .075), 4, (.05, .30)); par_de_luvas([([luva_base(None)], m_tecido('#3a342a', '#7a705e', '#c8bca4'), 0), (L, br, 0), (J, ou, 0), (C, _branco(esc=4, fio=0), 0), ([poe(gema(.075, .8, 6, .45), (0, -.205, -.25), (98, 0, 0))], ou, 0)]); _luz(); foto(arg('saida'), lado=-10, cima=9)
+
+
+def botas_primeiro_passo():
+    """nunca pisaram em lugar nenhum"""
+    br, ou = _branco(esc=1.9), _ouro(); L = bota_de_placas(None, lames=5); L[-1] = joelheira(); R = lambda z: float(canela(z)) + .075; M = [tubo_([(0, .06 - R(z) * 1.04 - .004, z) for z in np.linspace(1.12, .14, 14)], [.006, .017, .017, .006], 8, 4)] + [tubo_([(math.sin(a) * (R(z) - .02), .06 - math.cos(a) * (R(z) - .02) * 1.04, z + .05 * math.cos(a)) for a in np.linspace(-1.7, 1.7, 40)], [.006, .016, .006], 7, 1) for z in (.34, .92)] + [poe(gema(.085, .8, 6, .45), (0, -.43, 1.18), (82, 0, 0)), ponta((0, -.72, -.17), (0, -.92, -.20), .080, .045, (0, 0, .03), (0, 0, 1))]; C = cacos([(math.sin(a) * .30, .05 - math.cos(a) * .30, 1.40) for a in np.linspace(.8, 5.4, 9)], (.025, .075), 6, (.0, .32)); par_de_botas([([bota_base(), sola()], m_tecido('#3a342a', '#7a705e', '#c8bca4'), 0), (L, br, 0), (M, ou, 0), (C, _branco(esc=4, fio=0), 0)]); _luz(); foto(arg('saida'), lado=-38, cima=14)
+
+
+def anel_sem_nome():
+    """a placa em que se grava o nome está lisa"""
+    br, ou = _branco(esc=3.0, fio=0), _ouro(); A, w = aro_do_anel(None, .60, .26, .15, .075); objeto('aro', A, br); topo = .74; V = Volume((-.44, -.34, topo - .18), (.44, .34, topo + .16), .0085); V.caixa((0, 0, topo), (.34, .235, .055), .045, .01); V.bola((0, 0, topo - .10), (.30, .20, .12), .06); V.caixa((0, 0, topo + .075), (.285, .180, .03), .02, .006, None, True); objeto('placa', V.malha(), br); L = [tubo_([(math.cos(a) * .665, s * w(a) * 1.0, math.sin(a) * .665) for a in np.linspace(math.radians(118), math.radians(422), 80)], [.018, .018], 8, 1) for s in (-1, 1)]; q = np.linspace(0, 2 * np.pi, 80); se = lambda x: np.sign(x) * np.abs(x) ** .42; L += [tubo_malha_([(se(math.cos(a)) * .345, se(math.sin(a)) * .240, topo + .052) for a in q], [.022, .022], 8)] + [poe(gema(.040, .8, 6, .45), (x * .345, y * .240, topo + .058)) for x in (-1, 1) for y in (-1, 1)]; objeto('ouro', solta(L), ou); _luz(); foto(arg('saida'), lado=-32, cima=34)
+
+
+def pingente_porta():
+    """uma porta sem parede, entreaberta; do outro lado é dia"""
+    br, ou = _branco(esc=2.6, fio=0), _ouro(); V = Volume((-.56, -.20, -.86), (.56, .20, .96), .0095); V.caixa((0, 0, 0), (.42, .085, .72), .025, .01); V.cone((0, -.0, .62), (0, 0, .70), .16, .02, .10); V.bola((0, 0, .70), (.42, .085, .16), .04); V.caixa((0, 0, -.06), (.295, .20, .60), .02, .006, None, True); V.bola((0, 0, .50), (.295, .20, .20), .03, True); V.caixa((0, -.02, -.74), (.50, .13, .055), .02, .01); objeto('moldura', V.malha(), br); W = Volume((-.05, -.07, -.70), (.64, .07, .72), .0095); W.caixa((.295, 0, -.06), (.285, .032, .60), .012, .004); W.bola((.295, 0, .50), (.285, .032, .20), .02); [W.caixa((x, -.035, z), (.095, .018, h), .012, .006, None, True) for x in (.165, .425) for z, h in ((.32, .20), (-.34, .26))]; folha_ = W.malha()
+    objeto('folha', poe(folha_, (-.285, -.03, 0), (0, 0, -52)), br); M = [poe(poe(bolota_(.034), (.51, -.055, -.03)), (-.285, -.03, 0), (0, 0, -52)), aro((0, 0, .98), .070, .024, 'y')] + [tubo_([(-.36, -.092, -.66), (-.36, -.092, .50), (-.24, -.092, .70), (0, -.092, .77), (.24, -.092, .70), (.36, -.092, .50), (.36, -.092, -.66)], [.015, .015], 8, 10)] + [poe(aro_osso(.12, .024), (-.300, -.045, z)) for z in (-.44, .28)] + [corrente([(.06 * l, 0, 1.05), (.24 * l, .03, 1.22), (.44 * l, .02, 1.38), (.62 * l, 0, 1.60)], .16, .108, .020, 10, 3 + l) for l in (-1, 1)] + [poe(gema(.05, .8, 6, .45), (0, -.13, -.74), (90, 0, 0))]; objeto('ouro', solta(M), ou)
+    m = Material('dia'); z = m.no('SeparateXYZ', {'Vector': pos(m)}).outputs[2]; m.liga(m.no('Emission', {'Color': m.mistura(m.faixa(z, -.6, .6), cor('#ffe2a0'), cor('#fff8e8')), 'Strength': 3.2}).outputs[0]); objeto('dia', pano(np.array([[(x, .045, zz) for x in np.linspace(-.30, .30, 8)] for zz in np.linspace(-.66, .70, 8)])), m.m); luz('POINT', (0, -.14, 0), (0, 0, 0), 3.0, SOL, .1); _luz(); foto(arg('saida'), lado=-16, cima=6)

@@ -46,8 +46,9 @@ def no_tronco(a, z, o=0.0):
     """ponto do peito: a = ângulo (0 é a frente), z = altura, o = quanto sai da pele"""
     a, z = np.asarray(a, float), np.asarray(z, float); r = TRONCO(z); sa, ca = np.sin(a), np.cos(a); b = np.where(ca > 0, 1, 0); g = lambda x: np.exp(-x ** 2); k = 1 + b * (.075 * g((np.abs(a) - .50) / .34) * g((z - .34) / .21) + .040 * g(a / .075) * np.clip((.62 - z) * 6, 0, 1) - .035 * g((np.abs(a) - .22) / .16) * g((z + .42) / .30)); x, y = r[..., 0] * np.sign(sa) * np.abs(sa) ** .92, -r[..., 1] * np.sign(ca) * np.abs(ca) ** .92; n = np.stack([sa / r[..., 0], -ca / r[..., 1], 0 * a], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return np.stack([x * k, y * k, z], -1) + n * np.asarray(o)[..., None]
 liso = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))
-def peito(z_gola=.60, z_cava=.30, bico=.15, n=70, m=150, grossa=.050, z_pe=-.80, folga=0.0):
-    a = np.linspace(-1.78, 1.78, m); q = np.abs(a); topo = np.where(q < .55, z_gola + (.84 - z_gola) * (q / .55) ** 2, np.where(q < .92, .84, .84 - (.84 - z_cava) * liso((q - .92) / .62))); pe = z_pe - bico * np.exp(-(a / .34) ** 2); T = np.linspace(0, 1, n)[:, None]; return placa(no_tronco(np.broadcast_to(a, (n, m)), topo + (pe - topo) * T, np.full((n, m), folga)), grossa)
+def lascas(a, sem=1, k=7): s = lambda x: 2 * np.abs(x - np.floor(x + .5)); return s(a * k * .37 + sem) * .55 + s(a * k + sem * 1.7) * .30 + s(a * k * 2.6 + sem * .3) * .15
+def peito(z_gola=.60, z_cava=.30, bico=.15, n=70, m=150, grossa=.050, z_pe=-.80, folga=0.0, lasca=0.0):
+    a = np.linspace(-1.78, 1.78, m); q = np.abs(a); topo = np.where(q < .55, z_gola + (.84 - z_gola) * (q / .55) ** 2, np.where(q < .92, .84, .84 - (.84 - z_cava) * liso((q - .92) / .62))); pe = z_pe - bico * np.exp(-(a / .34) ** 2) + lasca * lascas(a, 3, 5); topo = topo - lasca * .5 * lascas(a, 8, 4) * (q > .55); T = np.linspace(0, 1, n)[:, None]; return placa(no_tronco(np.broadcast_to(a, (n, m)), topo + (pe - topo) * T, np.full((n, m), folga)), grossa)
 def costas(n=50, m=110, grossa=.045): a = np.linspace(1.66, 2 * np.pi - 1.66, m); q = np.abs(a - np.pi); topo = np.where(q < .9, .86, .86 - .55 * liso((q - .9) / .6)); T = np.linspace(0, 1, n)[:, None]; return placa(no_tronco(np.broadcast_to(a, (n, m)), topo + (-.80 - topo) * T), grossa)
 def forro(): a, z = np.meshgrid(np.linspace(0, 2 * np.pi, 80), np.linspace(-.98, .92, 50)); P = no_tronco(a, z, np.full(a.shape, -.070)); P = np.concatenate([P, P[-1:] * np.array((0, 0, 1)) - np.array((0, 0, .16))]); return pano(P)
 def no_peito(pts, r, o=.05, m=9, n=8): P = curva([(a, z, 0) for a, z in pts], n); return tubo_malha_(no_tronco(P[:, 0], P[:, 1], np.full(len(P), o)), r, m)
@@ -147,6 +148,7 @@ def couraca(fe, couro, forro_=None, gola=2, ombros=5, R=(.56, .60, .44), fraldas
 
 def par_de_luvas(partes, lugar=(.44, .02, .02), giro=(4, 7, 15), boca=(.350, .70)):
     """partes = [(malhas, material, comp)...] da mão direita; a esquerda é o espelho"""
+    faixa_de_luz((0, -3.0, -2.6), (0, 0, -.6), 95, '#dfe4f4', 2.6, 1.6)      # os dedos ficam na sombra das chapas: uma luz de baixo mostra as garras
     for l in (-1, 1):
         p, g = (lugar[0] * l, lugar[1] * l, lugar[2]), (giro[0], giro[1] * l, giro[2] * l)
         for M, mat, k in partes: m = solta(M, k); objeto('luva', poe(m if l > 0 else espelho(m), p, g), mat)
@@ -164,3 +166,80 @@ def par_de_botas(partes, lugares=(((-.30, -.10, 0), (0, 0, 5)), ((.38, -.06, 0),
         for M, mat, k in partes: objeto('bota', poe(solta(M, k), p, g), mat)
         if boca: objeto('boca', poe(pano(np.array([[(math.cos(a) * r, .05 + math.sin(a) * r, z) for a in np.linspace(0, 2 * np.pi, 40)] for r, z in ((.250, 1.30), (.001, 1.12))])), p, g), m_breu())
 def joelheira(z=1.20, y=-.115): m = casca((0, 0, 0), (.30, .30, .27), 0, 86, -78, 78, 0, 1, 0, 24, 44, .034); return poe(m, (0, y, z), (0, 0, -90))
+
+
+# ---------------------------------------------------------------- mato de espinho, contas, livro
+def sarca(pts, r=.045, n=14, sem=1, comp=(.10, .24), n2=16, afina=(.9, 1, 1, .7), sobe=0.0):
+    """galho torcido com espinhos para todo lado"""
+    rs = np.random.RandomState(sem); L = [raiz(pts, [r * q for q in afina], sem, 5, .20, 6, .16, n2, 20, .14)]; c = curva(pts, 30); tg = np.gradient(c, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True)
+    for k in range(n): i = int((k + rs.uniform(.2, .8)) / n * (len(c) - 1)); v = rs.normal(0, 1, 3) + np.array((0, -.5, sobe)); v -= tg[i] * (v @ tg[i]); v /= np.linalg.norm(v); h = rs.uniform(*comp); L.append(espinho(tuple(c[i] + v * r * .5), tuple(c[i] + v * (r + h) + tg[i] * h * rs.uniform(-.5, .5)), r * rs.uniform(.55, .85), tuple(tg[i] * h * .16), 12, 9))
+    return L
+def simbolo_espinhos(esc=1.0, g=.05, lugar=(0, 0, 0), giro=(0, 0, 0)):
+    """o símbolo do livro (I, cap. 6): dois espinhos atravessados por uma linha vertical. Olha para -y"""
+    L = [ponta((.36 * l, 0, -.40), (-.36 * l, 0, .46), .105, g, (.12 * l, 0, .10), (0, -1, 0), 24, 20, 1.25, .55) for l in (-1, 1)] + [ponta((0, -.01, 0), (0, -.01, .62), .042, g * 1.1, (0, 0, 0), (0, -1, 0), 14, 14), ponta((0, -.01, 0), (0, -.01, -.62), .042, g * 1.1, (0, 0, 0), (0, -1, 0), 14, 14)]; return [poe(m, lugar, giro, esc) for m in L]
+def conta_(p, r): return poe(aro((0, 0, 0), r * .42, r * .62, 'z', 16, 10, 1.15), p)
+def colar_de_contas(pts, r=.045, sem=2, treme=.12): c = curva(pts, 40); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); n = int(d[-1] / (r * 2.05)); rs = np.random.RandomState(sem); return [conta_([np.interp((i + .5) * d[-1] / n, d, c[:, k]) for k in range(3)], r * (1 + rs.uniform(-treme, treme))) for i in range(n)]
+def livro(larg=.70, alto=1.0, grossa=.26, passo=.0085):
+    """livro fechado, a capa para -y e a lombada para -x: devolve (capa, folhas)"""
+    V = Volume((-larg / 2 - .08, -grossa / 2 - .08, -alto / 2 - .08), (larg / 2 + .08, grossa / 2 + .08, alto / 2 + .08), passo); g = .030
+    for s in (-1, 1): V.caixa((0, s * (grossa / 2 - g / 2), 0), (larg / 2, g / 2, alto / 2), .012, .004)
+    V.tubo([(-larg / 2 + .02, 0, -alto / 2), (-larg / 2 + .02, 0, alto / 2)], [grossa / 2 * .98, grossa / 2 * .98], .02, 6); V.caixa((larg * .06, 0, 0), (larg / 2 - .005, grossa / 2 - g, alto / 2 + .05), .008, .004, None, True); z = V.eixos[2][None, None, :]; V.D = np.maximum(V.D, np.abs(z) - alto / 2)
+    for q in (-.34, -.12, .12, .34): V.tubo([(-larg / 2 + .05, -grossa / 2 * .9, q * alto), (-larg / 2 - .035, 0, q * alto), (-larg / 2 + .05, grossa / 2 * .9, q * alto)], [.018, .026, .018], .015, 10)
+    W = Volume((-larg / 2, -grossa / 2, -alto / 2), (larg / 2 + .02, grossa / 2, alto / 2), passo); W.caixa((.0, 0, 0), (larg / 2 - .035, grossa / 2 - g, alto / 2 - .035), .012, .004); y = W.eixos[1][None, :, None]; W.D = W.D + .0035 * np.sin(y * 330) * np.ones(W.n, F); return V.malha(), W.malha()
+def cantoneiras(larg, alto, grossa, t=.17):
+    """os quatro cantos de metal da capa"""
+    L = []
+    for sx in (-1, 1):
+        for sz in (-1, 1): q = np.linspace(0, 1, 14); P = np.array([[(sx * (larg / 2 + .012 - t * a * (1 - b)), -grossa / 2 - .014 - .010 * math.sin(math.pi * a) * math.sin(math.pi * b), sz * (alto / 2 + .012 - t * (1 - a) * (1 - b) - 0 * b)) for a in q] for b in np.linspace(.98, 0, 10)]); P = P if sx * sz < 0 else P[:, ::-1]; L += [placa(P, .022), poe(gema(.022, .9, 8), (sx * (larg / 2 - t * .30), -grossa / 2 - .035, sz * (alto / 2 - t * .30)), (90, 0, 0))]
+    return L
+
+
+# ---------------------------------------------------------------- papel, pena, capuz
+def folha_solta(canto, eu, ev, amassa=.035, sem=1, enrola=0.0, rasgo=.022, n=46, m=34):
+    """uma folha de papel amassada e rasgada. canto = embaixo à esquerda; eu = para a direita; ev = para cima. Leva u e v para o texto"""
+    rs = np.random.RandomState(sem); U, V = np.meshgrid(np.linspace(0, 1, m), np.linspace(0, 1, n)); r = lambda k, x: rasgo * (np.sin(x * 23 + k) + .6 * np.sin(x * 61 + 2 * k) + .4 * np.sin(x * 131 + k * 3)); X = U + r(sem, V) * (2 * U - 1); Y = V + r(sem + 4, U) * (2 * V - 1); eu, ev, canto = (np.array(q, F) for q in (eu, ev, canto)); nor = np.cross(eu, ev); nor /= np.linalg.norm(nor); h = 0 * U
+    for _ in range(7): k = rs.uniform(2, 11, 2) * rs.choice((-1, 1), 2); f = rs.uniform(0, 6.28); w = np.sin(U * k[0] + V * k[1] + f); h += np.sign(w) * np.abs(w) ** .55 * rs.uniform(.3, 1)
+    h = h / 4 * amassa + enrola * (U - .5) ** 2 * 2 + enrola * .7 * (1 - V) ** 3; P = canto + X[..., None] * eu + Y[..., None] * ev + h[..., None] * nor; v, f, _ = pano(P); return v, f, {'u': U.ravel().astype(F), 'v': V.ravel().astype(F)}
+def pluma(eixo, larg, sem=1, n=420, m=26, falhas=9, ang=.62, grossa=.008):
+    """a barba da pena, dos dois lados do cálamo, com falhas onde os fios se separaram"""
+    rs = np.random.RandomState(sem); c = curva(eixo, 60); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); t = np.linspace(0, 1, n); em = lambda q: np.stack([np.interp(q * d[-1], d, c[:, k]) for k in range(3)], -1); L = []
+    for l in (-1, 1):
+        s = np.linspace(0, 1, m); T, S_ = np.meshgrid(t, s, indexing='ij'); w = np.array([larg(q, l) for q in t]); q = rs.uniform(.06, .94, falhas); corte = 1 - sum(rs.uniform(.25, .7) * np.clip(1 - np.abs(t - a) / rs.uniform(.004, .014), 0, 1) for a in q); w = w * np.clip(corte, .1, 1) * (1 + .03 * np.sin(t * 190)); C = em(t); tg = np.gradient(C, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); lado = np.cross(tg, (0, 1, 0)) * -l; P = C[:, None] + lado[:, None] * (S_ * w[:, None])[..., None] * .86 + tg[:, None] * (S_ ** 1.15 * w[:, None] * ang)[..., None] + np.array((0, 1, 0)) * ((.05 * S_ ** 2 - .02 * np.sin(T * 30 + l) * S_) * 1.0)[..., None]; v, f, _ = pano(P); L.append((v, f, {'sulco': np.sin(T * 560 - S_ * 9).ravel().astype(F)}))
+    return L
+
+
+def capuz(passo=.0135, fundo=(.545, .70, .70), abertura=(.44, .80, .60), sem=4):
+    """capuz de couro mole caindo nos ombros; devolve (malha, curva da beirada)"""
+    V = Volume((-1.12, -.92, -1.02), (1.12, 1.16, 1.36), passo); V.bola((0, .06, .14), (.665, .80, .80), .02); V.tubo([(0, .34, .72), (0, .70, .74), (0, .96, .50)], [.34, .20, .04], .22); V.bola((0, .05, -.52), (.62, .60, .34), .20); X, Y, Z = np.meshgrid(*V.eixos, indexing='ij'); a = np.arctan2(X, -Y); r = np.sqrt(X ** 2 + (Y * 1.22) ** 2); alt = np.clip((-.38 - Z) / .52, 0, 1); cone = np.maximum(r - (.56 + .50 * alt ** .8 + .045 * alt * np.sin(a * 9 + .6 * np.sin(a * 2))), np.maximum(Z + .36, -.92 - .05 * np.sin(a * 5 + 1) - Z)); k = .12; h = np.clip(.5 + .5 * (V.D - cone) / k, 0, 1); V.D = V.D * (1 - h) + cone * h - k * h * (1 - h)
+    V.D += .020 * np.sin(Z * 13 + 2.4 * np.abs(a) + 1.5 * V.ruido(.5, sem, 2)) * np.clip((Y + .5), 0, 1) + .012 * V.ruido(.22, sem + 1, 3); V.bola((0, -.12, .10), fundo, .03, True); V.bola((0, -.80, .06), abertura, .05, True); V.bola((0, .02, -.70), (.44, .40, .60), .05, True); return V.malha(), [(math.sin(g) * abertura[0] * 1.04, -.60 + .13 * math.cos(g) - .02, .06 + math.cos(g) * abertura[2] * 1.02) for g in np.linspace(-2.45, 2.45, 60)]
+def pontos_de_costura(pts, n=30, comp=.05, r=.010, lado=(1, 0, 0)): c = curva(pts, 12); idx = np.linspace(0, len(c) - 2, n).astype(int); L = []; [L.append(tubo_([tuple(c[i] - np.array(lado) * comp / 2), tuple(c[i] + np.array((0, -.015, 0))), tuple(c[i] + np.array(lado) * comp / 2)], [r, r], 6, 3)) for i in idx]; return L
+def engrenagem(r, dentes=16, g=.03, furo=.35): a = np.linspace(0, 2 * np.pi, dentes * 8, endpoint=False); R = r * (1 + .11 * np.clip(np.sin(a * dentes) * 3, -1, 1)); P = np.array([[(math.cos(q) * w, math.sin(q) * w, z) for q, w in zip(a, W)] for W, z in ((R * 0 + r * furo, g / 2), (R, g / 2), (R, -g / 2), (R * 0 + r * furo, -g / 2), (R * 0 + r * furo, g / 2))]); ext = np.concatenate([P, P[:, :1]], 1); return [pano(ext)] + [tubo_([(math.cos(q) * r * furo, math.sin(q) * r * furo, 0), (math.cos(q) * r * .1, math.sin(q) * r * .1, 0)], [g * .5, g * .5], 6, 2) for q in np.linspace(0, 2 * np.pi, 5, endpoint=False)]
+
+
+# ---------------------------------------------------------------- órbitas, cacos soltos, estrela
+def orbita(r, g=.014, giro=(0, 0, 0), lugar=(0, 0, 0), lua=None, r_lua=.05): L = [poe(aro((0, 0, 0), r, g, 'z', 130, 10), lugar, giro)]; return L + ([poe(bolota_(r_lua), tuple(np.array(poe((np.array([(math.cos(lua) * r, math.sin(lua) * r, 0)], F), np.zeros((0, 3), int), {}), lugar, giro)[0][0])))] if lua is not None else [])
+def bolota_(r, m=26, n=16): a, b = np.linspace(0, 2 * np.pi, m), np.linspace(-np.pi / 2, np.pi / 2, n); return pano(np.array([[(math.cos(q) * math.cos(w) * r, math.sin(q) * math.cos(w) * r, math.sin(w) * r) for q in a] for w in b]))
+def cacos(P, tam=(.03, .10), sem=1, longe=(.05, .22), para=(0, 0, 1)):
+    """lascas soltas no ar perto dos pontos P, cada vez menores quanto mais longe"""
+    rs = np.random.RandomState(sem); L = []
+    for p in P: k = rs.uniform(0, 1); r = tam[1] + (tam[0] - tam[1]) * k; v, f, at = gema(r, rs.uniform(.5, 1.1), rs.randint(4, 7), rs.uniform(.3, .7)); v = v * np.array((1, rs.uniform(.35, .6), rs.uniform(.8, 1.5)), F); L.append(poe((v, f, {**at, 'borda': np.full(len(v), 9.0, F)}), np.array(p, float) + np.array(para) * (longe[0] + (longe[1] - longe[0]) * k) + rs.normal(0, .02, 3), tuple(rs.uniform(-180, 180, 3))))
+    return L
+def estrela_(r, n=8, g=.05, fino=.13, meio=.45): return [ponta((0, 0, 0), (math.cos(a) * r * (1 if k % 2 == 0 else meio), 0, math.sin(a) * r * (1 if k % 2 == 0 else meio)), r * fino, g, (0, 0, 0), (0, -1, 0), 14, 12, 1.1, 1.0) for k, a in enumerate(np.linspace(0, 2 * np.pi, n, endpoint=False) + np.pi / 2)]
+
+
+# ---------------------------------------------------------------- faixas de pano enroladas, bocarra, sino
+def tiras_enroladas(c, raio, voltas=6, larg=.09, sem=1, folga=.010, n=420, treme=.18, ini=0.0):
+    """uma faixa de pano enrolada em volta de um eixo. c(t) = centro, raio(t) = (rx, ry); t vai de 0 a 1"""
+    rs = np.random.RandomState(sem); f = rs.uniform(0, 6.28, 5); t = np.linspace(0, 1, n); C = np.array([c(q) for q in t]); R = np.array([raio(q) for q in t]); tg = np.gradient(C, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); a = ini + t * voltas * 2 * np.pi + treme * np.sin(t * 23 + f[0]); u = np.cross(tg, (0, 1, 0)); u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(tg, u); W = np.linspace(-1, 1, 7); lg = larg * (1 + .22 * np.sin(t * 37 + f[1]) + .12 * np.sin(t * 91 + f[2])); o = folga * (1 + .8 * np.sin(t * 29 + f[3])); d = np.cos(a)[:, None] * u * (R[:, :1] + o[:, None]) + np.sin(a)[:, None] * w * (R[:, 1:] + o[:, None]); P = C[:, None] + d[:, None] * (1 + .02 * np.cos(W * np.pi)[None, :, None]) + tg[:, None] * (W[None] * lg[:, None] / 2 + .012 * np.sin(t * 60 + f[4])[:, None])[..., None]; return pano(P)
+def ponta_de_faixa(a, rumo, comp=.5, larg=.09, sem=1, cai=.3, n=60):
+    """a ponta solta da faixa, voando"""
+    rs = np.random.RandomState(sem); f = rs.uniform(0, 6.28, 3); t = np.linspace(0, 1, n); r = np.array(rumo, float); r /= np.linalg.norm(r); l = np.cross(r, (0, 1, 0)); l /= np.linalg.norm(l) + 1e-9; C = np.array(a, float) + r * (t * comp)[:, None] + np.array((0, 0, -1)) * (cai * comp * t ** 2)[:, None] + np.array((0, 1, 0)) * (.07 * np.sin(t * 7 + f[0]) * t)[:, None] + l * (.05 * np.sin(t * 9 + f[1]) * t)[:, None]; W = np.linspace(-1, 1, 7); lg = larg * (1 - .25 * t) * (1 - .8 * np.clip((t - .9) / .1, 0, 1) * np.abs(np.sin(t * 60))); return pano(C[:, None] + l * (W[None] * lg[:, None] / 2)[..., None] + np.array((0, 1, 0)) * (.018 * np.sin(W[None] * 2 + t[:, None] * 12))[..., None])
+def bocarra(larg=.5, alto=.9, n=9, comp=.16, sem=1, fundo=True):
+    """boca em pé, aberta para -y, com dentes dos dois lados: devolve (beiço, dentes, garganta)"""
+    rs = np.random.RandomState(sem); g = np.linspace(0, 2 * np.pi, 90); B = [(math.cos(a) * larg / 2 * (1 + .08 * math.sin(a * 5)), -.02 - .03 * abs(math.cos(a)), math.sin(a) * alto / 2) for a in g]; D = []
+    for l in (-1, 1):
+        for k in range(n): z = (k + .5) / n * 2 - 1; x = math.sqrt(max(0, 1 - z * z)) * larg / 2; h = comp * (.55 + .6 * math.sqrt(max(0, 1 - z * z))) * rs.uniform(.8, 1.15); D.append(espinho((l * x, 0, z * alto / 2), (l * (x - h), -.05, z * alto / 2 + rs.uniform(-.03, .03)), .045 * rs.uniform(.8, 1.1), (0, -.05, 0), 12, 10))
+    gar = pano(np.array([[(math.cos(a) * larg / 2 * r, y, math.sin(a) * alto / 2 * r) for a in g] for r, y in ((1.0, 0), (.85, .08), (.5, .15), (.001, .18))])); return tubo_malha_(B, [.050, .050], 10), D, gar
+def sino(r=.42, alto=.80, grossa=.045, m=110):
+    """sino aberto embaixo, de z = 0 (a boca) até o ombro; devolve a casca"""
+    t = np.linspace(0, 1, 46); R = r * np.interp(t, [0, .06, .18, .45, .75, .90, .97, 1], [1.0, .93, .80, .66, .60, .50, .30, .04]); z = alto * np.interp(t, [0, .06, .18, .45, .75, .90, .97, 1], [0, .05, .16, .44, .74, .90, .975, 1.0]); a = np.linspace(0, 2 * np.pi, m, endpoint=False); return placa(np.array([[(math.cos(q) * R[i], math.sin(q) * R[i], z[i]) for q in a] for i in range(46)])[::-1], grossa, True)

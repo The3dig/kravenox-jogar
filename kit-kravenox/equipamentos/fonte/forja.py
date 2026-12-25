@@ -22,7 +22,7 @@ def m_ferro(c0='#16181c', c1='#33373e', quina='#b9c0ca', sujo='#050506', fio=Non
     """ferro ou aço usado. fio = cor da beirada (onde a peça tem o atributo 'borda'); brilho = (cor, força) no filete gravado"""
     m = Material('ferro'); n1, n2 = m.barulho(3.2, 8, .64, .5), m.barulho(26, 7, .68); q, o, r = m.quina(), ao(m), riscos(m); d = m.atributo('borda'); x = m.mistura(m.faixa(n1, .30, .70), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(m.barulho(1.3, 5, .6, .8), .42, .66), .45), x, cor(quina)); fil = None
     if fio: e = m.faixa(d, f_fio, f_fio - .006); fil = m.conta('MULTIPLY', m.faixa(d, f_fio + .018, f_fio + .024), m.faixa(d, f_fio + .040, f_fio + .034)); x = m.mistura(e, x, m.mistura(m.faixa(n1, .3, .7), cor(fio), m.mistura(.45, cor(fio), cor('#1a0f06')))); x = m.mistura(m.conta('MULTIPLY', fil, .85), x, cor(sujo))
-    cq = m.mistura(e, cor(quina), cor('#ffe0a4')) if fio else cor(quina); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .508, .580), m.faixa(n2, .34, .64, .25, .95)), x, cq); x = m.mistura(m.conta('MULTIPLY', r, .16), x, cq); su = m.faixa(o, .25, .92, .96, 0); x = m.mistura(su, x, cor(sujo))
+    cq = m.mistura(e, cor(quina), cor('#' + ''.join('%02x' % int(int(fio[k:k + 2], 16) * .42 + 255 * .58) for k in (1, 3, 5)))) if fio else cor(quina); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .508, .580), m.faixa(n2, .34, .64, .25, .95)), x, cq); x = m.mistura(m.conta('MULTIPLY', r, .16), x, cq); su = m.faixa(o, .25, .92, .96, 0); x = m.mistura(su, x, cor(sujo))
     if ferrugem: fe = m.conta('MULTIPLY', m.faixa(m.conta('ADD', m.barulho(2.0, 8, .7, .8), m.conta('MULTIPLY', o, -.22)), .36, .50), ferrugem); x = m.mistura(fe, x, m.mistura(m.barulho(18, 6, .7), cor(c_fer), cor('#120804')))
     else: fe = 0.0
     alt = m.conta('ADD', m.conta('MULTIPLY', n2, .30), m.conta('MULTIPLY', r, -.35)); alt = m.conta('SUBTRACT', alt, m.conta('MULTIPLY', fil, 1.1)) if fil else alt
@@ -70,6 +70,80 @@ def m_tecido(c0, c1, claro, rug=.9, trama=70):
     m = Material('tecido'); p = m.no('SeparateXYZ', {'Vector': pos(m)}).outputs; t = m.conta('MULTIPLY', m.conta('SINE', m.conta('MULTIPLY', p[2], trama * 2)), m.conta('SINE', m.conta('MULTIPLY', m.conta('ADD', p[0], m.conta('MULTIPLY', p[1], .7)), trama * 2))); n = m.barulho(5, 8, .66, .5); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(m.quina(), .505, .56, 0, .7), x, cor(claro)); x = m.mistura(m.faixa(ao(m), .2, .9, .92, 0), x, cor('#020203')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': rug, 'Sheen Weight': .25, 'Normal': m.relevo(m.conta('ADD', m.conta('MULTIPLY', t, .25), m.barulho(30, 6, .7)), .4, .010)}).outputs[0])
 
 
+def m_espinho(c0='#0f0807', c1='#4a1c16', c2='#d8a088', rug=(.34, .60)):
+    """espinho vivo: preto na raiz, vermelho no meio, claro na ponta ('comp' vai de 0 a 1), com fibras ao comprido"""
+    m = Material('espinho'); t = m.atributo('comp'); n = m.barulho(16, 7, .7, .6); k = m.conta('ADD', t, m.conta('MULTIPLY', m.conta('SUBTRACT', n, .5), .35)); x = m.mistura(m.faixa(k, .05, .60), cor(c0), cor(c1)); x = m.mistura(m.faixa(k, .70, 1.05), x, cor(c2)); x = m.mistura(m.faixa(ao(m, .16), .2, .9, .92, 0), x, cor('#040202')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.faixa(n, .3, .7, *rug), 'Coat Weight': .25, 'Coat Roughness': .25, 'Normal': m.relevo(m.conta('ADD', n, m.conta('MULTIPLY', m.atributo('sulco'), .5)), .6, .014)}).outputs[0])
+
+
+def m_rocha(c0='#2a2624', c1='#6e6660', claro='#bdb2a6', fundo='#090706', musgo=.0, c_musgo='#3c4420', esc=1.0):
+    """pedra talhada: grão, marca de cinzel e lasca clara na quina"""
+    m = Material('rocha'); n1, n2, n3 = m.barulho(2.2 * esc, 9, .70, .6), m.barulho(38 * esc, 8, .76), m.barulho(9 * esc, 8, .72, 1.2); q, o = m.quina(), ao(m, .28 / esc, 8); x = m.mistura(m.faixa(n1, .32, .68), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(n3, .5, .7), .5), x, cor(c0)); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .505, .57), m.faixa(n2, .3, .62, .3, 1)), x, cor(claro)); x = m.mistura(m.faixa(o, .16, .94, .98, 0), x, cor(fundo))
+    if musgo: x = m.mistura(m.conta('MULTIPLY', m.faixa(m.conta('ADD', m.barulho(2.6 * esc, 8, .7, .8), m.conta('MULTIPLY', o, -.2)), .32, .44), musgo), x, cor(c_musgo))
+    return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.faixa(n2, .3, .7, .70, .95), 'Normal': m.relevo(m.conta('ADD', m.conta('MULTIPLY', n2, .8), n3), .8, .022 / esc)}).outputs[0])
+
+
+def m_papel(imagem=None, c0='#8a6a38', c1='#d9c08c', borda_='#4a2c10', f_tinta=.92):
+    """folha velha; com imagem, o texto vem dela pelos atributos u e v (0 a 1)"""
+    m = Material('papel'); n = m.barulho(3.0, 9, .68, .7); u, v = m.atributo('u'), m.atributo('v'); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); b = m.conta('MINIMUM', m.conta('MINIMUM', u, m.conta('SUBTRACT', 1.0, u)), m.conta('MINIMUM', v, m.conta('SUBTRACT', 1.0, v))); x = m.mistura(m.faixa(m.conta('ADD', b, m.conta('MULTIPLY', m.conta('SUBTRACT', m.barulho(9, 7, .7), .5), .12)), .09, .0), x, cor(borda_))
+    if imagem: im = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'desenhos', imagem), check_existing=True); im.colorspace_settings.name = 'Non-Color'; g = m.no('TexImage', {'Vector': m.no('CombineXYZ', {'X': u, 'Y': v}).outputs[0]}, image=im, extension='EXTEND', interpolation='Cubic').outputs[0]; x = m.mistura(m.conta('MULTIPLY', m.faixa(g, .1, .6), f_tinta), x, cor('#120a05'))
+    x = m.mistura(m.faixa(ao(m, .12), .2, .9, .85, 0), x, cor('#1a0e05')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .85, 'Normal': m.relevo(m.conta('ADD', m.barulho(28, 7, .7), m.conta('MULTIPLY', m.barulho(4, 5, .6, 1), 1.6)), .5, .014)}).outputs[0])
+
+
+def m_pena(c0='#07080c', c1='#1c2030', brilho='#3a4a86', raiz_='#2a2622'):
+    """pena de corvo: barba riscada ('sulco'), reflexo azulado de lado"""
+    m = Material('pena'); f = m.no('LayerWeight', {'Blend': .55}).outputs['Facing']; s = m.atributo('sulco'); x = m.mistura(m.faixa(s, -1, 1), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(f, .25, .85), .75), x, cor(brilho)); x = m.mistura(m.faixa(m.barulho(6, 6, .6), .55, .75, 0, .5), x, cor(c0)); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .38, 'Sheen Weight': .3, 'Normal': m.relevo(s, .55, .010)}).outputs[0])
+
+
+def m_manchado(z0, z1, c0='#23140b', c1='#5e3a22', quina='#a87a50', eixo=2, direcao=1):
+    """couro de encadernação que a tinta subiu: seco de um lado, preto e molhado do outro (entre z0 e z1)"""
+    m = Material('manchado'); p = m.no('SeparateXYZ', {'Vector': pos(m)}).outputs[eixo]; n1, n2 = m.barulho(4, 7, .62, .5), m.barulho(46, 6, .66); x = m.mistura(m.faixa(n1, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(m.quina(), .51, .58, 0, .8), x, cor(quina)); k = m.faixa(m.conta('ADD', p, m.conta('MULTIPLY', m.conta('SUBTRACT', m.barulho(5, 7, .7, .8), .5), .55 * direcao)), z1, z0); x = m.mistura(k, x, cor('#030306')); x = m.mistura(m.faixa(ao(m), .2, .9, .9, 0), x, cor('#030202')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.conta('SUBTRACT', m.faixa(n2, .3, .7, .45, .72), m.conta('MULTIPLY', k, .40)), 'Coat Weight': m.conta('MULTIPLY', k, .9), 'Coat Roughness': .05, 'Normal': m.relevo(n2, .5, .012)}).outputs[0])
+
+
+def m_tinta(): return m_liso('#020205', .06)
+def m_mostrador():
+    """a face do relógio: esmalte amarelado, algarismos e trincas; usa u e v"""
+    m = Material('mostrador'); im = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'desenhos', 'relogio.png'), check_existing=True); im.colorspace_settings.name = 'Non-Color'; u, v = m.atributo('u'), m.atributo('v'); g = m.no('TexImage', {'Vector': m.no('CombineXYZ', {'X': u, 'Y': v}).outputs[0]}, image=im, extension='EXTEND', interpolation='Cubic').outputs[0]; x = m.mistura(m.faixa(m.barulho(3, 8, .7, .6), .3, .7), cor('#8a7448'), cor('#d8c698')); d = m.no('TexVoronoi', {'Vector': m.no('CombineXYZ', {'X': m.conta('MULTIPLY', u, 4.0), 'Y': m.conta('MULTIPLY', v, 4.0)}).outputs[0], 'Scale': 1.0}, feature='DISTANCE_TO_EDGE').outputs['Distance']; x = m.mistura(m.conta('MULTIPLY', m.faixa(d, .014, .0), .7), x, cor('#2a1a0a')); x = m.mistura(m.faixa(g, .2, .7), x, cor('#0c0806')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .35, 'Coat Weight': .6, 'Coat Roughness': .05}).outputs[0])
+
+
+def m_prata(c0='#4c515c', c1='#a4abb8', quina='#ffffff', sujo='#07080d', rug=(.14, .32), fio=None, f_fio=.026): return m_ferro(c0, c1, quina, sujo, fio, rug, f_fio)
+def m_ceu(c0='#03050f', c1='#101a48', nevoa='#4a3a9a', estrela=5.0, esc=1.0, liso_=False):
+    """pano feito de noite: azul fundo, uma névoa e estrelas de três tamanhos"""
+    m = Material('ceu'); n = m.barulho(1.6 * esc, 8, .64, 1.2); x = m.mistura(m.faixa(n, .34, .66), cor(c0), cor(c1)); x = m.mistura(m.faixa(m.barulho(1.1 * esc, 7, .6, 2.0), .54, .74, 0, .8), x, cor(nevoa)); L = []
+    for s, r, k in ((7, .075, 1.0), (15, .095, .8), (30, .120, .5)): d = m.no('TexVoronoi', {'Vector': pos(m), 'Scale': s * esc}, feature='F1').outputs['Distance']; L.append(m.conta('MULTIPLY', m.conta('MULTIPLY', m.faixa(d, r, r * .3), m.faixa(m.barulho(s * esc * .43, 2, .5), .44, .54)), k))
+    e = m.conta('ADD', m.conta('ADD', L[0], L[1]), L[2]); x = m.mistura(m.faixa(ao(m), .2, .95, .8, 0), x, cor('#010208')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': .18 if liso_ else .62, 'Sheen Weight': 0 if liso_ else .08, 'Coat Weight': 1.0 if liso_ else 0, 'Coat Roughness': .03, 'Emission Color': m.mistura(m.conta('MULTIPLY', e, 1.0, prende=True), x, cor('#dfe8ff')), 'Emission Strength': m.conta('ADD', .34, m.conta('MULTIPLY', e, estrela)), 'Normal': m.relevo(m.barulho(30, 6, .7), .15, .008)}).outputs[0])
+
+
+def m_espelho(c='#aeb8cc', trinca=False):
+    """espelho antigo: reflete o escuro da sala e tem manchas na borda"""
+    m = Material('espelho'); n = m.barulho(5, 8, .7, .8); return m.liga(m.no('BsdfPrincipled', {'Base Color': m.mistura(m.faixa(n, .52, .74, 0, .8), cor(c), cor('#14161e')), 'Metallic': 1.0, 'Roughness': m.faixa(n, .4, .75, .015, .25)}).outputs[0])
+
+
+def m_porcelana(c0='#c9c3b8', c1='#f1eee8', ouro_='#e2a93c', larg=.012, esc=1.5, fio=.022, cru=None):
+    """porcelana branca remendada com ouro: as trincas são de metal. cru = (eixo, de, até): onde a peça ainda é pedra por terminar"""
+    m = Material('porcelana'); p = m.no('VectorMath', {0: pos(m), 1: m.no('VectorMath', {0: m.no('TexNoise', {'Scale': 2.0 * esc, 'Detail': 4}).outputs[1], 1: (.45 / esc,) * 3}, operation='MULTIPLY').outputs[0]}, operation='ADD').outputs[0]; v = m.no('TexVoronoi', {'Vector': p, 'Scale': esc}, feature='DISTANCE_TO_EDGE').outputs['Distance']; g = m.conta('MULTIPLY', m.faixa(v, larg, larg * .4), m.faixa(m.barulho(1.0 * esc, 2, .5), .38, .46)); d = m.atributo('borda'); g = m.conta('MAXIMUM', g, m.faixa(d, fio, fio - .005)) if fio else g; x = m.mistura(m.faixa(m.barulho(1.4, 7, .6, .5), .3, .7), cor(c0), cor(c1)); fi = m.no('TexVoronoi', {'Vector': p, 'Scale': esc * 5}, feature='DISTANCE_TO_EDGE').outputs['Distance']; x = m.mistura(m.conta('MULTIPLY', m.faixa(fi, .030, .0), .28), x, cor('#6a6258')); x = m.mistura(m.faixa(ao(m), .15, .95, .75, 0), x, cor('#3a342c')); x = m.mistura(g, x, cor(ouro_)); r = m.mistura(g, .12, .22) if False else m.conta('ADD', .11, m.conta('MULTIPLY', g, .10)); alt = m.conta('MULTIPLY', g, .7); met = g
+    if cru: k = m.faixa(m.conta('ADD', m.no('SeparateXYZ', {'Vector': pos(m)}).outputs[cru[0]], m.conta('MULTIPLY', m.conta('SUBTRACT', m.barulho(4, 6, .65), .5), .30)), cru[1], cru[2]); n2 = m.barulho(30, 8, .76); x = m.mistura(k, x, m.mistura(m.faixa(m.barulho(5, 8, .7), .3, .7), cor('#8e877c'), cor('#c9c2b6'))); r = m.conta('ADD', r, m.conta('MULTIPLY', k, .75)); alt = m.conta('ADD', alt, m.conta('MULTIPLY', k, m.conta('ADD', n2, m.barulho(11, 5, .6)))); met = m.conta('MULTIPLY', g, m.conta('SUBTRACT', 1.0, k))
+    return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Metallic': met, 'Roughness': r, 'Coat Weight': .6 if not cru else 0, 'Coat Roughness': .03, 'Subsurface Weight': .05, 'Normal': m.relevo(alt, .5, .012)}).outputs[0])
+
+
+def m_quitina(c0='#050406', c1='#1e1217', fio='#7a2c34', rug=(.14, .34), esc=1.0):
+    """casca de bicho: preta, molhada, avermelhada onde é fina, com estrias"""
+    m = Material('quitina'); n1, n2 = m.barulho(3.2 * esc, 8, .66, .7), m.barulho(22 * esc, 7, .7, .8); f = m.no('LayerWeight', {'Blend': .40}).outputs['Facing']; q = m.quina(); x = m.mistura(m.faixa(n1, .32, .68), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .505, .57), .85), x, cor(fio)); x = m.mistura(m.conta('MULTIPLY', m.faixa(f, .45, 1.0), .55), x, cor(fio)); d = m.atributo('borda'); x = m.mistura(m.faixa(d, .030, .0, 0, .8), x, cor(fio)); x = m.mistura(m.faixa(ao(m), .2, .9, .95, 0), x, cor('#010101'))
+    return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.faixa(n2, .3, .7, *rug), 'Coat Weight': .9, 'Coat Roughness': .10, 'Normal': m.relevo(m.conta('ADD', n2, m.conta('MULTIPLY', m.barulho(60 * esc, 4, .6), .4)), .45, .012 / esc)}).outputs[0])
+
+
+def m_brasa(c0='#0a0809', c1='#2a2528', fogo=('#d02a04', '#ff9a2a'), larg=.05, esc=1.7, forca=1.6, onde=None, cinza=.35, metal=0.0, rug=(.45, .85)):
+    """crosta queimada com brasa nas rachaduras; onde = (eixo, frio, quente) concentra o calor numa ponta"""
+    m = Material('brasa'); v = m.no('VectorMath', {0: pos(m), 1: m.no('VectorMath', {0: m.no('TexNoise', {'Scale': 2.4 * esc, 'Detail': 6, 'Roughness': .65}).outputs[1], 1: (.75 / esc,) * 3}, operation='MULTIPLY').outputs[0]}, operation='ADD').outputs[0]; d = m.no('TexVoronoi', {'Vector': v, 'Scale': esc}, feature='DISTANCE_TO_EDGE').outputs['Distance']; d2 = m.no('TexVoronoi', {'Vector': v, 'Scale': esc * 2.7}, feature='DISTANCE_TO_EDGE').outputs['Distance']; k = m.faixa(m.barulho(.9 * esc, 3, .5), .40, .60)
+    if onde: k = m.conta('MULTIPLY', m.conta('ADD', .35, m.conta('MULTIPLY', k, .65)), m.faixa(m.no('SeparateXYZ', {'Vector': pos(m)}).outputs[onde[0]], onde[1], onde[2]))
+    w = m.conta('MULTIPLY', k, larg); f = m.conta('SUBTRACT', w, d); r, r2 = m.faixa(f, -.010, .012), m.faixa(f, .0, larg * .8); r3 = m.conta('MULTIPLY', m.faixa(d2, .018, .0), k); n1, n2 = m.barulho(3.4, 8, .68, .6), m.barulho(24, 8, .74); q = m.quina(); x = m.mistura(m.faixa(n1, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .505, .57), .8), x, cor('#8a8486')); x = m.mistura(m.conta('MULTIPLY', m.faixa(m.barulho(5, 8, .72, .8), .52, .68), cinza), x, cor('#9a9496')); x = m.mistura(m.faixa(ao(m), .2, .9, .92, 0), x, cor('#020102')); d_ = m.atributo('borda'); x = m.mistura(m.faixa(d_, .026, .018, 0, .7), x, cor('#6a6468'))
+    return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Metallic': metal, 'Roughness': m.faixa(n2, .3, .7, *rug), 'Emission Color': m.mistura(r2, cor(fogo[0]), cor(fogo[1])), 'Emission Strength': m.conta('MULTIPLY', m.conta('ADD', m.conta('MULTIPLY', r, .7), m.conta('ADD', m.conta('MULTIPLY', r2, 1.0), m.conta('MULTIPLY', r3, .45))), forca), 'Normal': m.relevo(m.conta('SUBTRACT', m.conta('MULTIPLY', n2, .7), m.conta('MULTIPLY', r, 1.5)), .8, .03)}).outputs[0])
+
+
+def m_liso(c, rug=.15, metal=0.0, verniz=1.0):
+    """superfície lisa de uma cor só: esmalte, laca, vidro escuro"""
+    m = Material('liso'); return m.liga(m.no('BsdfPrincipled', {'Base Color': cor(c), 'Roughness': rug, 'Metallic': metal, 'Coat Weight': verniz, 'Coat Roughness': .04}).outputs[0])
+
+
 def m_breu(): m = Material('breu'); return m.liga(m.no('BsdfPrincipled', {'Base Color': cor('#020203'), 'Roughness': 1.0, 'Specular IOR Level': 0.0}).outputs[0])
 
 
@@ -93,7 +167,7 @@ def vitrine(alvo=(0, 0, 0), t=1.0, forca=1.0, c_chave='#fff0dc', c_borda='#c2d0e
 def solta(L, comp=0.0):
     """junta malhas que não têm os mesmos atributos"""
     R = []
-    for p in L: a = p[2] if len(p) > 2 else {}; n = len(p[0]); R.append((np.asarray(p[0], F), np.asarray(p[1]), {k: np.asarray(a.get(k, np.full(n, comp if k == 'comp' else 9.0 if k == 'borda' else 0.0)), F) for k in ('comp', 'borda', 'sulco', 'aceso')}))
+    for p in L: a = p[2] if len(p) > 2 else {}; n = len(p[0]); R.append((np.asarray(p[0], F), np.asarray(p[1]), {k: np.asarray(a.get(k, np.full(n, comp if k == 'comp' else 9.0 if k == 'borda' else 0.0)), F) for k in ('comp', 'borda', 'sulco', 'aceso', 'u', 'v')}))
     return junta(R)
 
 
