@@ -1,0 +1,922 @@
+{
+ "skins": {
+  "espinhos": {
+   "nome": "Rei dos Espinhos",
+   "nome_en": "King of Thorns",
+   "o_que_e": "armadura negra em brasa, capa de sangue e a coroa de espinhos",
+   "figura": {
+    "largura": 508,
+    "altura": 630,
+    "pe": [
+     254,
+     630
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 204,
+    "pe": [
+     83,
+     195
+    ]
+   }
+  },
+  "futuro": {
+   "nome": "Kravenox do Futuro",
+   "nome_en": "Kravenox of the Future",
+   "o_que_e": "mais velho, mais ferido e com uma armadura que ele ainda não conhece",
+   "figura": {
+    "largura": 508,
+    "altura": 603,
+    "pe": [
+     254,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "ossos": {
+   "nome": "Rei do Último Mundo",
+   "nome_en": "King of the Last World",
+   "o_que_e": "armadura e coroa feitas com os ossos de mundos mortos",
+   "figura": {
+    "largura": 508,
+    "altura": 603,
+    "pe": [
+     254,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 197,
+    "pe": [
+     83,
+     188
+    ]
+   }
+  },
+  "silencio": {
+   "nome": "O Silêncio",
+   "nome_en": "The Silence",
+   "o_que_e": "todo feito de escuro, desfazendo-se em fumaça",
+   "figura": {
+    "largura": 508,
+    "altura": 603,
+    "pe": [
+     254,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "rubra": {
+   "nome": "Kravenox da Coroa Rubra",
+   "nome_en": "Kravenox of the Crimson Crown",
+   "o_que_e": "coroa de rubis e um coração de fogo no peito",
+   "figura": {
+    "largura": 508,
+    "altura": 647,
+    "pe": [
+     254,
+     647
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 209,
+    "pe": [
+     83,
+     199
+    ]
+   }
+  },
+  "gelo": {
+   "nome": "Kravenox de Gelo",
+   "nome_en": "Ice Kravenox",
+   "o_que_e": "gelo de verdade, com pingentes e cristais nos ombros",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "ouro": {
+   "nome": "Kravenox Dourado",
+   "nome_en": "Golden Kravenox",
+   "o_que_e": "ouro maciço, martelado e polido, com rubis",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "sombrio": {
+   "nome": "Kravenox do Vazio",
+   "nome_en": "Void Kravenox",
+   "o_que_e": "pedra negra rachada de luz roxa, com ametistas brotando",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "brasa": {
+   "nome": "Kravenox de Brasa",
+   "nome_en": "Ember Kravenox",
+   "o_que_e": "carvão aceso, com fogo no fundo das rachaduras",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "pioneiro": {
+   "nome": "Kravenox Pioneiro",
+   "nome_en": "Pioneer Kravenox",
+   "o_que_e": "jade com a insígnia de ouro de quem testou o jogo antes de todo mundo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "lenda": {
+   "nome": "Kravenox Lendário",
+   "nome_en": "Legendary Kravenox",
+   "o_que_e": "cristal de vinho com veios de ouro, para quem venceu os 76 capítulos",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "pesadelo": {
+   "nome": "Kravenox do Pesadelo",
+   "nome_en": "Nightmare Kravenox",
+   "o_que_e": "chifres, fumaça e fogo nas rachaduras, para quem venceu os 76 capítulos no Pesadelo",
+   "figura": {
+    "largura": 484,
+    "altura": 638,
+    "pe": [
+     242,
+     638
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 205,
+    "pe": [
+     83,
+     195
+    ]
+   }
+  },
+  "abissal": {
+   "nome": "Kravenox Abissal",
+   "nome_en": "Abyssal Kravenox",
+   "o_que_e": "um bicho do fundo do mar, com luz própria, para quem fez 5 milhões de dano numa partida do Abismo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "soberano": {
+   "nome": "Kravenox Soberano",
+   "nome_en": "Sovereign Kravenox",
+   "o_que_e": "armadura e coroa de ouro, para quem ficou em 1º lugar num ranking da semana",
+   "figura": {
+    "largura": 508,
+    "altura": 615,
+    "pe": [
+     254,
+     615
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 199,
+    "pe": [
+     83,
+     190
+    ]
+   }
+  },
+  "musgo": {
+   "nome": "Kravenox de Musgo",
+   "nome_en": "Moss Kravenox",
+   "o_que_e": "pedra antiga coberta de musgo, do evento Semana do Thornox",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "prata": {
+   "nome": "Kravenox de Prata",
+   "nome_en": "Silver Kravenox",
+   "o_que_e": "prata lavrada com a marca das garras, do evento Semana da Caçada",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "estelar": {
+   "nome": "Kravenox Estelar",
+   "nome_en": "Starlit Kravenox",
+   "o_que_e": "a noite com as constelações acesas, do evento Semana do Abismo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "forja": {
+   "nome": "Kravenox da Forja",
+   "nome_en": "Forge Kravenox",
+   "o_que_e": "ferro saindo da forja, com as juntas em brasa, do evento Semana da Forja",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "cisma": {
+   "nome": "Kravenox do Cisma",
+   "nome_en": "Schism Kravenox",
+   "o_que_e": "partido ao meio: metade sombra, metade luz",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "rubro": {
+   "nome": "Kravenox Rubro",
+   "nome_en": "Crimson Kravenox",
+   "o_que_e": "laca vermelha com escamas em fio de ouro",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "obsidiana": {
+   "nome": "Kravenox de Obsidiana",
+   "nome_en": "Obsidian Kravenox",
+   "o_que_e": "vidro de vulcão lascado, com o fio roxo e azul",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 193,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "aurora": {
+   "nome": "Kravenox Aurora",
+   "nome_en": "Aurora Kravenox",
+   "o_que_e": "a noite gelada com a aurora correndo pelo corpo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "eclipse": {
+   "nome": "Kravenox do Eclipse",
+   "nome_en": "Eclipse Kravenox",
+   "o_que_e": "todo escuro, com a luz do sol vazando pela borda",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "magma": {
+   "nome": "Kravenox de Magma",
+   "nome_en": "Magma Kravenox",
+   "o_que_e": "rocha escura boiando em lava",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "essencia": {
+   "nome": "Kravenox de Essência",
+   "nome_en": "Essence Kravenox",
+   "o_que_e": "o corpo inteiro lapidado num cristal de Essência",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 193,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "galaxia": {
+   "nome": "Kravenox Galáxia",
+   "nome_en": "Galaxy Kravenox",
+   "o_que_e": "um céu cheio de estrelas dentro dele",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "pergaminho": {
+   "nome": "Kravenox de Pergaminho",
+   "nome_en": "Parchment Kravenox",
+   "o_que_e": "papel velho, com a primeira página do livro escrita no corpo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "tinta": {
+   "nome": "Kravenox de Tinta",
+   "nome_en": "Ink Kravenox",
+   "o_que_e": "tinta fresca escorrendo pelo corpo",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "runas": {
+   "nome": "Kravenox de Runas",
+   "nome_en": "Runic Kravenox",
+   "o_que_e": "pedra escura gravada com letras antigas acesas",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "vitral": {
+   "nome": "Kravenox de Vitral",
+   "nome_en": "Stained Glass Kravenox",
+   "o_que_e": "vidro colorido preso por chumbo, com uma rosácea no peito",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "natal": {
+   "nome": "Kravenox Natalino",
+   "nome_en": "Christmas Kravenox",
+   "o_que_e": "listras de bengala doce, da Festa de fim de ano",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "marmore": {
+   "nome": "Kravenox de Mármore",
+   "nome_en": "Marble Kravenox",
+   "o_que_e": "uma estátua branca, com ouro onde rachou",
+   "figura": {
+    "largura": 484,
+    "altura": 603,
+    "pe": [
+     242,
+     603
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 192,
+    "pe": [
+     83,
+     183
+    ]
+   }
+  },
+  "reiouro": {
+   "nome": "Kravenox, o Primeiro Rei",
+   "nome_en": "Kravenox, the First King",
+   "o_que_e": "a armadura dourada, a capa e a coroa do Primeiro Rei",
+   "figura": {
+    "largura": 508,
+    "altura": 625,
+    "pe": [
+     254,
+     625
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 202,
+    "pe": [
+     83,
+     192
+    ]
+   }
+  },
+  "reibranco": {
+   "nome": "Kravenox, o Último Rei",
+   "nome_en": "Kravenox, the Last King",
+   "o_que_e": "armadura branca e uma coroa de luz fria",
+   "figura": {
+    "largura": 508,
+    "altura": 671,
+    "pe": [
+     254,
+     671
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 160,
+    "altura": 213,
+    "pe": [
+     83,
+     204
+    ]
+   }
+  },
+  "reiasas": {
+   "nome": "Kravenox, o Rei das Asas",
+   "nome_en": "Kravenox, the King of Wings",
+   "o_que_e": "armadura de corvo e asas negras",
+   "figura": {
+    "largura": 906,
+    "altura": 620,
+    "pe": [
+     453,
+     620
+    ]
+   },
+   "passos": {
+    "quadros": 9,
+    "largura": 214,
+    "altura": 218,
+    "pe": [
+     123,
+     209
+    ]
+   }
+  }
+ },
+ "mascotes": {
+  "chama": {
+   "nome": "Chama Azul",
+   "nome_en": "Blue Flame",
+   "o_que_e": "a chama das janelas da última cidade, numa lanterna de ferro",
+   "largura": 256,
+   "altura": 256
+  },
+  "mundinho": {
+   "nome": "Mundinho do Aster",
+   "nome_en": "Aster's Little World",
+   "o_que_e": "um mundo inteiro, do tamanho de uma maçã",
+   "largura": 256,
+   "altura": 256
+  },
+  "semente": {
+   "nome": "Semente de Azul",
+   "nome_en": "Azul's Seed",
+   "o_que_e": "a semente que a menina Azul escolheu plantar, já brotando",
+   "largura": 256,
+   "altura": 256
+  },
+  "estrela": {
+   "nome": "Estrela da Origem",
+   "nome_en": "Star of the Origin",
+   "o_que_e": "uma das estrelas dos olhos da Origem",
+   "largura": 256,
+   "altura": 256
+  },
+  "livrovazio": {
+   "nome": "Livro Vazio",
+   "nome_en": "Empty Book",
+   "o_que_e": "o livro do Primeiro Leitor, que bate as capas como asas",
+   "largura": 256,
+   "altura": 256
+  },
+  "corvo": {
+   "nome": "Corvo do Rei das Asas",
+   "nome_en": "Raven of the King of Wings",
+   "o_que_e": "um corvo de olhos claros, que nunca pousa",
+   "largura": 256,
+   "altura": 256
+  }
+ },
+ "caminhos": {
+  "ouro": {
+   "nome": "Caminho de Ouro",
+   "nome_en": "Golden Path",
+   "o_que_e": "barras de ouro lavradas, com rubis nos cantos",
+   "largura": 960,
+   "altura": 320
+  },
+  "essencia": {
+   "nome": "Caminho da Essência",
+   "nome_en": "Essence Path",
+   "o_que_e": "pedra negra com a Essência correndo por dentro",
+   "largura": 960,
+   "altura": 320
+  },
+  "estrelas": {
+   "nome": "Caminho das Estrelas",
+   "nome_en": "Starry Path",
+   "o_que_e": "um pedaço de céu polido como vidro",
+   "largura": 960,
+   "altura": 320
+  },
+  "ossos": {
+   "nome": "Caminho de Ossos",
+   "nome_en": "Path of Bones",
+   "o_que_e": "o chão do último mundo",
+   "largura": 960,
+   "altura": 320
+  }
+ },
+ "trajes": {
+  "thornox-ausencia": {
+   "nome": "Thornox da Ausência",
+   "nome_en": "Thornox of Absence",
+   "o_que_e": "olhos brancos e roupa negra: o outro Thornox do livro",
+   "quem": "thornox",
+   "largura": 396,
+   "altura": 522,
+   "pe": [
+    201,
+    508
+   ]
+  },
+  "seraphyne-carmesim": {
+   "nome": "Seraphyne Carmesim",
+   "nome_en": "Crimson Seraphyne",
+   "o_que_e": "armadura e capa da cor do Abismo Carmesim",
+   "quem": "seraphyne",
+   "largura": 411,
+   "altura": 510,
+   "pe": [
+    210,
+    486
+   ]
+  },
+  "erya-outono": {
+   "nome": "Erya do Outono",
+   "nome_en": "Autumn Erya",
+   "o_que_e": "o vestido e as portas em tons de folha seca",
+   "quem": "erya",
+   "largura": 432,
+   "altura": 533,
+   "pe": [
+    226,
+    499
+   ]
+  },
+  "lyra-ouro": {
+   "nome": "Lyra Dourada",
+   "nome_en": "Golden Lyra",
+   "o_que_e": "vestido de ouro velho e cristais de âmbar",
+   "quem": "lyra",
+   "largura": 460,
+   "altura": 486,
+   "pe": [
+    241,
+    464
+   ]
+  },
+  "mae-noite": {
+   "nome": "A Mãe da Noite",
+   "nome_en": "Mother of Night",
+   "o_que_e": "um vestido feito de céu escuro, com as estrelas em volta",
+   "quem": "mae",
+   "largura": 426,
+   "altura": 561,
+   "pe": [
+    225,
+    542
+   ]
+  },
+  "thornox-ossos": {
+   "nome": "Thornox da Coroa de Ossos",
+   "nome_en": "Thornox of the Bone Crown",
+   "o_que_e": "armadura negra e a coroa de ossos",
+   "quem": "thornox",
+   "largura": 396,
+   "altura": 523,
+   "pe": [
+    201,
+    508
+   ]
+  }
+ }
+}
