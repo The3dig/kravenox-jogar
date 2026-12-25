@@ -2,6 +2,7 @@
 #   python coisa.py --glb=/tmp/coisa.glb [--altura=3.9 --tri=10000 --textura=512 --relevo=0]
 # A malha em alta (centenas de milhares de pontos) é copiada para uma de uns 10 mil triângulos, e a
 # cor, o brilho, as sombras dos cantos e o relevo são assados em texturas de 1024. Sem extensões.
+# Cópia da oficina do Quadros do Cisma com três coisas a mais: peso por peça ('cota'), textura por peça ('detalhe') e faces já certas (ver leve.py).
 from oficina import *
 import os
 TEX = int(arg('textura', '1024')); RELEVO = arg('relevo', '1') != '0'      # versão leve: --tri=2500 --textura=512 --relevo=0
@@ -28,6 +29,16 @@ def gemeas(c, n, y0, y1):
     return assa
 
 
+def reparte(b, detalhe, costas):
+    """dá mais textura ao que o jogador olha: cada ilha cresce pelo 'detalhe' da peça e encolhe se está virada para trás"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    me = b.data; nl, nf = len(me.loops), len(me.polygons); uv = np.empty(nl * 2, F); me.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); lv = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', lv); lt = np.empty(nf, np.int32); me.polygons.foreach_get('loop_total', lt); lf = np.repeat(np.arange(nf), lt); no = np.empty(nf * 3, F); me.polygons.foreach_get('normal', no); no = no.reshape(-1, 3); ar = np.empty(nf, F); me.polygons.foreach_get('area', ar); pc = np.empty(nf, np.int32); me.attributes['peca'].data.foreach_get('value', pc)
+    k = np.unique(np.stack([lv, np.round(uv[:, 0] * 1e5).astype(np.int64), np.round(uv[:, 1] * 1e5).astype(np.int64)], 1), axis=0, return_inverse=True)[1].ravel(); m = k.max() + 1; ilha = connected_components(coo_matrix((np.ones(nl), (lf, nf + k)), (nf + m, nf + m)), directed=False)[1][:nf]; ilha = np.unique(ilha, return_inverse=True)[1]; n = ilha.max() + 1; s = lambda x: np.bincount(ilha, x, n)
+    e = s(ar * np.array(detalhe, F)[pc] * np.where(no[:, 1] > .35, costas, 1.0)) / np.maximum(s(ar), 1e-9); il = ilha[lf]; ct = np.stack([np.bincount(il, uv[:, j], n) / np.maximum(np.bincount(il, minlength=n), 1) for j in (0, 1)], 1); uv = ct[il] + (uv - ct[il]) * e[il][:, None]; me.uv_layers.active.data.foreach_set('uv', uv.astype(F).ravel())
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.0022, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT'); print('ilhas', n)
+
+
 def exporta(saida, altura, tri):
     s = bpy.context.scene; bpy.context.view_layer.update(); altas = [o for o in s.objects if o.type == 'MESH']
     for o in [o for o in s.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
@@ -36,11 +47,15 @@ def exporta(saida, altura, tri):
     for o in altas: m = o.evaluated_get(dg).to_mesh(); c = np.empty(len(m.vertices) * 3, F); m.vertices.foreach_get('co', c); P.append(c.reshape(-1, 3) @ np.array(o.matrix_world.to_3x3()).T + np.array(o.matrix_world.translation))
     P = np.concatenate(P); lo, hi = P.min(0), P.max(0); tam = float((hi - lo).max())
     # ---- a cópia leve: cada peça perde triângulos na mesma proporção, sem sumir com as pequenas
-    n = [sum(len(p.vertices) - 2 for p in o.data.polygons) for o in altas]; peso = np.array(n, float) ** .62; cota = peso / peso.sum() * tri; leves = []; ext = []; faixa = 0.0      # peça miúda (olho, unha) nunca cai abaixo de 120 triângulos
+    n = [sum(len(p.vertices) - 2 for p in o.data.polygons) for o in altas]; peso = np.array(n, float) ** .62 * [o.get('cota', 1.0) for o in altas]; certo = all(o.get('certo') for o in altas);      # certo = tudo já nasceu virado para fora (leve.py)
+    cota = peso / peso.sum() * tri; leves = []; ext = []; faixa = 0.0      # peça miúda (olho, unha) nunca cai abaixo de 120 triângulos
     for o, k, q in zip(altas, n, cota):
         c = o.copy(); c.data = o.data.copy(); s.collection.objects.link(c); c.data.transform(c.matrix_world); c.matrix_world = Matrix.Identity(4); c.data.materials.clear()
         for u in list(c.data.uv_layers): c.data.uv_layers.remove(u)
-        bpy.context.view_layer.objects.active = c; m = c.modifiers.new('d', 'DECIMATE'); m.ratio = min(1.0, max(.004, max(q, 120 * min(1, tri / 10000)) / max(k, 1))); bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.ops.object.modifier_apply(modifier='d'); leves.append(c)
+        bpy.context.view_layer.objects.active = c; m = c.modifiers.new('d', 'DECIMATE'); m.ratio = min(1.0, max(.004, max(q, 120 * min(1, tri / 10000) * min(1, o.get('cota', 1.0))) / max(k, 1))); bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); bpy.ops.object.modifier_apply(modifier='d'); leves.append(c)
+        if o.get('escondido'):      # muro encostado no corpo: as faces viradas para o eixo ninguém vê
+            import bmesh
+            bm = bmesh.new(); bm.from_mesh(c.data); bm.normal_update(); fo = [f for f in bm.faces if (lambda q: f.normal.x * q.x + f.normal.y * q.y < -.45 * (q.x ** 2 + q.y ** 2) ** .5)(f.calc_center_median())]; bmesh.ops.delete(bm, geom=fo, context='FACES'); bm.to_mesh(c.data); bm.free()
         a = c.data.attributes.new('peca', 'INT', 'FACE'); a.data.foreach_set('value', np.full(len(c.data.polygons), len(leves) - 1, np.int32)); v = np.empty(len(c.data.vertices) * 3, F); c.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); ext.append(float(np.linalg.norm(v.max(0) - v.min(0))))
         ass = np.ones(len(c.data.polygons), np.int32); fixa = np.zeros(len(ass), np.int32)
         if o.get('iguais'): ass = gemeas(c, o['iguais'], faixa, faixa + o['faixa']); faixa += o['faixa']; fixa[:] = 1
@@ -49,9 +64,10 @@ def exporta(saida, altura, tri):
     if len(leves) > 1: bpy.ops.object.join()
     b = bpy.context.view_layer.objects.active; b.name = b.data.name = 'corpo'
     for at in [a.name for a in b.data.attributes if a.name in ('comp', 'brasa', 'fenda', 'sulco', 'redor', 'lado')]: b.data.attributes.remove(b.data.attributes[at])
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=tam * 1e-4); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=tam * 1e-4); bpy.ops.mesh.quads_convert_to_tris(); (None if certo else bpy.ops.mesh.normals_make_consistent(inside=False)); bpy.ops.object.mode_set(mode='OBJECT')
     fixa = np.empty(len(b.data.polygons), np.int32); b.data.attributes['fixa'].data.foreach_get('value', fixa); b.data.polygons.foreach_set('select', fixa == 0); bpy.context.tool_settings.mesh_select_mode = (False, False, True)
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth()
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(float(arg('angulo', '62'))), island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth()
+    if any('detalhe' in o for o in altas): reparte(b, [o.get('detalhe', 1.0) for o in altas], float(arg('costas', '1')))
     if faixa:      # as peças repetidas ficam numa faixa embaixo; o resto da textura é do corpo
         uv = np.empty(len(b.data.loops) * 2, F); b.data.uv_layers.active.data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); lt = np.empty(len(fixa), np.int32); b.data.polygons.foreach_get('loop_total', lt); lf = np.repeat(fixa, lt) == 1; uv[~lf, 1] = faixa + uv[~lf, 1] * (1 - faixa)
         for k, nome in enumerate(('up', 'vp')): x = np.empty(len(lf), F); b.data.attributes[nome].data.foreach_get('value', x); uv[lf, k] = x[lf]; b.data.attributes.remove(b.data.attributes[nome])
@@ -61,7 +77,7 @@ def exporta(saida, altura, tri):
     grupos = list(grupos.values()); ext = [altas[g[0]].get('raio', min(tam * .03, max(ext[k] for k in g) * .035)) for g in grupos]
     # ---- assa da alta para a leve
     mat = bpy.data.materials.new('corpo'); mat.use_nodes = True; t = mat.node_tree; p = next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED'); b.data.materials.append(mat); r = s.render; r.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.use_denoising = False
-    w = bpy.data.worlds.new('m'); s.world = w; r.bake.use_selected_to_active = True; r.bake.max_ray_distance = 0.0; r.bake.margin = 8 if TEX >= 1024 else 0;      # na textura pequena as ilhas ficam coladas: a margem de uma riscava a outra; a borda é preenchida depois
+    w = bpy.data.worlds.new('m'); s.world = w; r.bake.use_selected_to_active = True; r.bake.max_ray_distance = 0.0; r.bake.margin = (4 if certo else 8) if TEX >= 1024 else 0;      # na textura pequena as ilhas ficam coladas: a margem de uma riscava a outra; a borda é preenchida depois
     r.bake.use_clear = False; im = {}
     # cada peça é assada só com a sua escultura: senão a cor de uma vaza na outra (a sobrancelha no olho)
     pc = np.empty(len(b.data.polygons), np.int32); b.data.attributes['peca'].data.foreach_get('value', pc); ass = np.empty(len(pc), np.int32); b.data.attributes['assa'].data.foreach_get('value', ass); partes = []; b.hide_render = True
@@ -86,7 +102,7 @@ def exporta(saida, altura, tri):
         me = o.data; me.calc_loop_triangles(); nv = len(me.vertices); v = np.empty(nv * 3, F); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3).astype(float); q = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get('vertices', q); q = q.reshape(-1, 3)
         nc, rot = connected_components(coo_matrix((np.ones(len(q) * 2), (np.r_[q[:, 0], q[:, 1]], np.r_[q[:, 1], q[:, 2]])), (nv, nv)), directed=False); ct = np.maximum(np.bincount(rot, minlength=nc), 1); m = np.stack([np.bincount(rot, v[:, k], nc) / ct for k in range(3)], 1); a, b_, c_ = (v[q[:, k]] - m[rot[q[:, 0]]] for k in range(3)); vol = np.bincount(rot[q[:, 0]], (a * np.cross(b_, c_)).sum(1), nc)
         if 'avesso' in me.attributes: me.attributes.remove(me.attributes['avesso'])
-        me.attributes.new('avesso', 'FLOAT', 'POINT').data.foreach_set('value', (vol[rot] < 0).astype(F))
+        me.attributes.new('avesso', 'FLOAT', 'POINT').data.foreach_set('value', ((vol[rot] < 0) & (not o.get('certo'))).astype(F))
     n_brilho = assa('corpo_brilho', 'EMIT', 5)
     for o in altas:                       # troca cada material por "só a cor", vezes a sombra dos cantos
         for m in o.data.materials:
@@ -99,9 +115,10 @@ def exporta(saida, altura, tri):
             else: cb = tuple(pr[0].inputs['Base Color'].default_value) if pr else (.02, .01, .02, 1); ea.default_value = cb
             if not (pr and pr[0].inputs['Base Color'].is_linked):
                 for ao in aos: ao.inputs['Color'].default_value = cb
-            q.links.new(next(x for x in dois.outputs if x.type == 'RGBA'), eb); q.links.new(next(x for x in mx.outputs if x.type == 'RGBA'), e.inputs['Color']); q.links.new(e.outputs[0], sai.inputs['Surface'])
+            q.links.new(next(x for x in dois.outputs if x.type == 'RGBA'), eb); q.links.new(next(x for x in mx.outputs if x.type == 'RGBA'), e.inputs['Color']); e.inputs['Strength'].default_value = m.get('tom', 1.0);      # tom = metal sem reflexo fica claro demais: escurece a cor
+            q.links.new(e.outputs[0], sai.inputs['Surface'])
     n_cor = assa('corpo_cor', 'EMIT', 18)
-    for o in altas:      # as malhas saem do volume com as faces para dentro: o relevo sairia ao contrário (a cor sai antes: o desgaste das quinas depende do lado)
+    for o in ([] if certo else altas):      # as malhas saem do volume com as faces para dentro: o relevo sairia ao contrário (a cor sai antes: o desgaste das quinas depende do lado)
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     n_relevo = assa('corpo_relevo', 'NORMAL', 5, False)
     # ---- brilho muito forte vira cor cheia, sem estourar para branco. A luz linear vai direto para a imagem, sem a curva sRGB, de propósito:
