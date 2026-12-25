@@ -1,40 +1,62 @@
-// Service worker: guarda os arquivos do jogo no aparelho (abre rápido e gasta menos internet).
-const CACHE = 'kravenox-mmo-v535';
-const FILES = [
-  './', './index.html', './2d.html', './manifest.webmanifest', './css/style.css',
-  './js/compat.js', './js/audio.js', './js/maps.js', './js/sprites.js', './js/game.js',
-  './3d/index.html', './3d/style3d.css', './3d/classes.js', './3d/avatar.js', './3d/modelos3d.js', './3d/modelos-ia.js', './3d/models/guerreiro_ia.js', './3d/game3d.js', './3d/kravenox.js', './3d/net.js', './3d/bots.js', './3d/aniversario.js', './3d/partilha.js', './3d/guilda.js', './3d/grupo.js', './3d/verme.js', './3d/nuvem.js', './3d/avisos.js', './3d/maisjogos.js', './3d/controle.js', './3d/tower.js', './3d/valdora.js', './3d/floresta.js', './3d/props.js', './3d/props/dead_tree_trunk_02.js', './3d/props/rock_07.js', './3d/props/rock_09.js', './3d/props/rock_moss_set_01.js', './3d/props/stone_fire_pit.js', './3d/props/tree_stump_01.js', './3d/props/wine_barrel_01.js', './3d/props/wooden_barrels_01.js', './3d/props/wooden_bucket_01.js', './3d/props/wooden_crate_01.js', './3d/props/wooden_lantern_01.js', './3d/icones.js', './3d/vida.js', './3d/casa.js', './3d/comodos.js', './3d/livros-txt.js', './3d/livros.js', './3d/castelo.js', './3d/jogadores.js', './3d/anuncio.js', './3d/solmira.js', './3d/cidades.js', './3d/festas.js', './3d/conversas.js', './3d/minas.js', './3d/cartas.js', './3d/templo.js', './3d/ranking.js', './3d/desempenho.js', './3d/tarefas.js', './3d/faccoes.js', './3d/tutorial.js', './3d/eventos.js', './3d/trajes.js', './3d/arena.js', './3d/guerra.js', './3d/vr.js', './3d/barra.js', './3d/auto.js', './3d/montaria.js', './3d/catacumbas.js', './3d/fendas.js', './3d/quintamarca.js', './3d/central.js', './3d/arena_faccoes.js', './3d/loja.js', './3d/offline.js', './3d/arte-icones.js', './3d/arte/compra.webp', './3d/arte/diam_100.webp', './3d/arte/diam_500.webp', './3d/arte/diam_1200.webp', './3d/arte/passe.webp', './3d/arte/passe_faixa.webp', './3d/arte/offline.webp', './3d/arte/offline_faixa.webp', './3d/arte/faixa_ouro.webp', './3d/arte/faixa_sangue.webp', './3d/arte/faixa_azul.webp', './3d/arte/faixa_verde.webp', './3d/forja.js', './3d/encolher.js', './3d/cosmeticos.js', './3d/pvp.js', './3d/evolucao.js', './3d/renascer.js', './3d/chefes.js', './3d/efeitos.js', './3d/quests.js', './3d/desafios.js', './3d/mascotes.js', './3d/presenca.js', './3d/jornada.js', './3d/praia.js', './3d/vale.js', './3d/cidade.js', './3d/memorias.js', './3d/mvp.js', './3d/ressurreicao.js', './3d/contas.js', './3d/modelkit.js', './3d/sprites.js', './3d/sprites-extra.js', './3d/spritekit.js', './3d/lib/gltf-loader.js', './3d/lib/three.min.js',
-  './3d/models/adventurer.js', './3d/models/bee.js', './3d/models/crab.js', './3d/models/hooded_adventurer.js', './3d/models/mushroom_imp.js', './3d/models/orc_brute.js', './3d/models/raptor.js', './3d/models/skeleton.js', './3d/models/slime_pink.js', './3d/models/worker.js',
-  './musica/title.mp4', './musica/vila.mp4', './musica/floresta.mp4', './musica/vale.mp4', './musica/abismo.mp4', './musica/cidade.mp4', './musica/fortaleza.mp4', './musica/masmorra.mp4', './musica/chefe.mp4',
-  './3d/tex/areia.jpg', './3d/tex/calcada.jpg', './3d/tex/capim.png', './3d/tex/capim_seco.png', './3d/tex/casca.jpg', './3d/tex/folhas.png', './3d/tex/grama.jpg', './3d/tex/madeira.jpg', './3d/tex/musgo.jpg', './3d/tex/palha.jpg', './3d/tex/palmeira.png', './3d/tex/pedra.jpg', './3d/tex/pinheiro.png', './3d/tex/pinheiro_silhueta.png', './3d/tex/reboco.jpg', './3d/tex/rocha.jpg', './3d/tex/rocha_clara.jpg', './3d/tex/telha.jpg', './3d/tex/terra.jpg',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
-];
-// Mídia pesada (músicas, texturas, modelos 3D, ícones) quase nunca muda: fica num cache próprio,
-// que NÃO é apagado a cada versão e é usado direto, sem ir à internet. Poupa a internet móvel.
-const MIDIA = CACHE.replace(/-v\d+$/, '') + '-midia-v1';   // trocou textura/modelo/ícone? suba este número
-const EH_MIDIA = u => /\/(3d\/tex|3d\/models|3d\/props|icons)\//.test(u);
-const EH_MUSICA = u => /\/(musica|video)\//.test(u);      // música: fica com o navegador (o iPhone toca melhor assim e não baixa de novo a cada versão)
-self.addEventListener('install', e => {
-  e.waitUntil(Promise.all([
-    caches.open(CACHE).then(c => Promise.all(FILES.filter(f => !EH_MIDIA(f) && !EH_MUSICA(f)).map(f => c.add(f).catch(() => { })))),   /* um arquivo faltando (ex.: 2d.html) não pode travar a versão nova */
-    caches.open(MIDIA).then(async c => { for (const f of FILES.filter(EH_MIDIA)) if (!(await c.match(f))) await c.add(f).catch(() => { }); }),
-  ]).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== MIDIA).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
+// Guarda o jogo no aparelho (gerado por scripts/site/lista.py; não editar no site: o modelo é Dancer/scripts/site/sw_modelo.js).
+//  - Cada arquivo é guardado com a impressão digital dele (lista.json). Abrir o jogo não vai à internet: sai tudo do aparelho.
+//  - Versão nova: ao abrir, confere este arquivinho; se mudou, mostra "Atualizando", baixa SÓ o que mudou e abre a nova.
+//  - Imagens, modelos e sons vêm quando são usados pela primeira vez e ficam guardados até mudarem.
+//  - Músicas e vídeos ficam com o navegador (o iPhone não toca mídia guardada aqui).
+const VERSAO = 'kravenox-mmo-v536', IMPRESSAO = '88d9e85616', CACHE = 'kvx-arquivos-1';
+const BASE = new URL('./', self.location).href, EH_MUSICA = p => /(^|\/)(musica|video)\//.test(p), chave = (p, h) => BASE + p + '?h=' + h;
+let LISTA = null;
+async function lista() {
+  if (LISTA) return LISTA; const c = await caches.open(CACHE), k = chave('lista.json', IMPRESSAO); let r = await c.match(k);
+  if (!r) { r = await fetch(k, { cache: 'no-store' }); if (!r.ok) throw new Error('lista'); await c.put(k, r.clone()); }
+  return LISTA = await r.json();   /* { c: { código: impressão }, a: { arte: impressão } } */
+}
+async function digital(r) { const b = await crypto.subtle.digest('SHA-1', await r.arrayBuffer()); return [...new Uint8Array(b)].slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join(''); }
+/* o arquivo desta versão: do aparelho ou, se ainda não está lá, da internet */
+async function pega(p, h) {
+  const c = await caches.open(CACHE), k = chave(p, h), tem = await c.match(k); if (tem) return tem;
+  /* na 1ª visita a página baixou antes deste guardador existir: aproveita o que o navegador já tem, se for o certo */
+  try { const v = await fetch(BASE + p, { cache: 'only-if-cached', mode: 'same-origin' }); if (v.ok && v.status === 200 && await digital(v.clone()) === h) { c.put(k, v.clone()).catch(() => { }); return v; } } catch (e) { }
+  const r = await fetch(k); if (r.ok && r.status === 200) c.put(k, r.clone()).catch(() => { }); return r;
+}
+/* na instalação: aproveita o que o navegador ou a versão antiga já baixaram (confere pela impressão digital) antes de ir à internet */
+async function garante(c, p, h) {
+  const k = chave(p, h); if (await c.match(k)) return 0;
+  for (const acha of [() => caches.match(BASE + p, { ignoreSearch: true }), () => fetch(BASE + p, { cache: 'force-cache' })]) { try { const r = await acha(); if (r && r.ok && await digital(r.clone()) === h) { await c.put(k, r); return 0; } } catch (e) { } }
+  const r = await fetch(k, { cache: 'no-store' }); if (!r.ok) throw new Error(p + ' ' + r.status); const n = +(r.headers.get('content-length') || 0); await c.put(k, r); return n;
+}
+async function conta(m) { for (const cl of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) cl.postMessage(m); }
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const L = await lista(), c = await caches.open(CACHE), falta = []; for (const [p, h] of Object.entries(L.c)) if (!(await c.match(chave(p, h)))) falta.push([p, h]);
+  let i = 0, feitos = 0; await conta({ kvx: 'baixa', feitos, total: falta.length }); const vai = async () => { while (i < falta.length) { const [p, h] = falta[i++]; await garante(c, p, h); feitos++; if (feitos % 3 === 0 || feitos === falta.length) await conta({ kvx: 'baixa', feitos, total: falta.length }); } }; await Promise.all(Array.from({ length: 8 }, vai));
+  /* primeira vez com este guardador: traz da versão antiga as imagens que não mudaram, em vez de baixar de novo */
+  for (const n of await caches.keys()) if (/^kravenox-mmo/.test(n)) { const v = await caches.open(n); for (const q of await v.keys()) { try { const p = decodeURIComponent(q.url.slice(BASE.length).split('?')[0]), h = q.url.startsWith(BASE) && L.a[p]; if (!h || await c.match(chave(p, h))) continue; const r = await v.match(q); if (r && r.ok && await digital(r.clone()) === h) await c.put(chave(p, h), r); } catch (x) { } } }
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  await self.clients.claim(); const L = await lista(), c = await caches.open(CACHE);
+  for (const n of await caches.keys()) if (n !== CACHE && /^kravenox-mmo/.test(n)) await caches.delete(n);   /* só os guardados antigos deste jogo (o mesmo endereço tem outros jogos) */
+  for (const q of await c.keys()) { const u = new URL(q.url), p = decodeURIComponent(q.url.slice(BASE.length).split('?')[0]), h = u.searchParams.get('h'); if (p === 'lista.json' ? h !== IMPRESSAO : (L.c[p] || L.a[p]) !== h) await c.delete(q); }   /* joga fora o que mudou ou saiu do jogo */
+})()));
+/* saiu versão nova? (resposta em até 1,5 s; sem internet ou internet ruim, abre a que está no aparelho) */
+async function temNova() {
+  try { const t = await Promise.race([fetch(BASE + 'sw.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : ''), new Promise(f => setTimeout(() => f(''), 1500))]); const m = t.match(/const VERSAO = '([^']+)'/); return !!m && m[1] !== VERSAO; } catch (e) { return false; }
+}
+const ATUALIZA = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Reino Quebrado Online</title><style>
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 38%,#2c1a4c,#0a0614 70%);color:#f3e6c8;font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;text-align:center}
+b{display:block;font-size:26px;letter-spacing:2px;color:#f2c86a;text-shadow:0 2px 12px rgba(242,160,60,.45);margin-bottom:6px}p{margin:6px 0 16px;font-size:15px;color:#d8cce8}
+.t{width:min(300px,70vw);height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:0 auto;border:1px solid rgba(242,200,106,.4)}.t i{display:block;height:100%;width:4%;background:linear-gradient(90deg,#c98a2c,#ffe09a);transition:width .25s}small{display:block;margin-top:10px;color:#9a8cb0;font-size:12px}
+</style></head><body><div><b>REINO QUEBRADO</b><p>Atualizando o jogo</p><div class="t"><i></i></div><small>Baixando só o que mudou</small></div><script>
+var s=navigator.serviceWorker,i=document.querySelector('i'),m=document.querySelector('small'),foi=false;function abre(v){if(foi)return;foi=true;if(v){var u=new URL(location.href);u.searchParams.set('jafoi','1');location.replace(u.href)}else location.reload()}
+s.addEventListener('controllerchange',function(){i.style.width='100%';abre(false)});s.addEventListener('message',function(e){var d=e.data||{};if(d.kvx==='baixa'){i.style.width=(d.total?Math.max(4,Math.round(d.feitos/d.total*100)):100)+'%';if(d.total)m.textContent='Baixando só o que mudou: '+d.feitos+' de '+d.total}});
+s.getRegistration().then(function(r){return r?r.update():abre(true)}).catch(function(){abre(true)});setTimeout(function(){abre(true)},45000);
+</script></body></html>`;
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || EH_MUSICA(e.request.url)) return;
-  if (EH_MIDIA(e.request.url) && !/\.md$/.test(e.request.url)) {                        // mídia: do aparelho primeiro
-    e.respondWith(caches.open(MIDIA).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
-    return;
-  }
-  // código do jogo: rede primeiro (pega atualizações), cache se estiver sem internet
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }).then(r => {
-      const copy = r.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+  const q = e.request; if (q.method !== 'GET' || !q.url.startsWith(BASE)) return; let p = decodeURIComponent(q.url.slice(BASE.length).split(/[?#]/)[0]); if (EH_MUSICA(p) || p === 'sw.js' || p === 'lista.json') return; if (!p || p.endsWith('/')) p += 'index.html';
+  e.respondWith((async () => {
+    if (q.mode === 'navigate' && !/[?&]jafoi=1/.test(q.url) && await temNova()) return new Response(ATUALIZA, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    let h = null; try { const L = await lista(); h = L.c[p] || L.a[p]; } catch (x) { }
+    if (h) { try { return await pega(p, h); } catch (x) { const v = await caches.match(BASE + p, { ignoreSearch: true }); if (v) return v; throw x; } }
+    return fetch(q);
+  })());
 });
