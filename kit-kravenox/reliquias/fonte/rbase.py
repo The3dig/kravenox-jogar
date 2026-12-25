@@ -74,3 +74,17 @@ def arco(R, a0, a1, larg=.10, fundo=.05, y=0.0, sem=1, quebra=.05, m=90, volta=(
     q = np.linspace(-1, 1, 12); A0, A1 = math.radians(a0), math.radians(a1); e0, e1 = quebra * lascas(q * 1.3, sem, 5), quebra * lascas(q * 1.3, sem + 4, 5); t = np.linspace(0, 1, m)[None]; a = (A0 + e0)[:, None] * (1 - t) + (A1 - e1)[:, None] * t; r = R + q[:, None] * larg / 2; return poe(placa(np.stack([np.cos(a) * r, y + 0 * a, np.sin(a) * r], 2), fundo, avesso=1.0), (0, 0, 0), volta)
 def m_fogo_escuro(c='#8a3cff', forca=1.6): m = Material('fogo_escuro'); f = facing(m, .5); return m.liga(m.no('MixShader', {0: m.conta('POWER', f, 1.6), 1: m.no('BsdfPrincipled', {'Base Color': cor('#010002'), 'Roughness': 1.0, 'Specular IOR Level': 0.0}).outputs[0], 2: m.no('Emission', {'Color': cor(c), 'Strength': forca}).outputs[0]}).outputs[0])
 def xis(p, h=.07, r=.014, fora_=.02): p = np.array(p, float); return [tubo_([tuple(p + (-h * l, 0, h)), tuple(p + (0, -fora_ - .006 * l, 0)), tuple(p + (h * l, 0, -h))], [r, r], 7, 6) for l in (-1, 1)]
+
+
+# ---------------------------------------------------------------- desenho na superfície, prisma com arestas
+def m_desenho(imagem, c0, c1, tinta, acende=0.0, luz_='#ffd070', rug=.6, borda=.0, verniz=0.0):
+    """superfície com um desenho por cima (a imagem é branca onde há tinta), pelos atributos u e v"""
+    m = Material('desenho'); u, v = m.atributo('u'), m.atributo('v'); im = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'desenhos', imagem), check_existing=True); im.colorspace_settings.name = 'Non-Color'; g = m.faixa(m.no('TexImage', {'Vector': m.no('CombineXYZ', {'X': u, 'Y': v}).outputs[0]}, image=im, extension='CLIP', interpolation='Cubic').outputs[0], .15, .6); n = m.barulho(4, 8, .68, .8); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(ao(m, .12), .2, .9, .8, 0), x, cor('#0a0604'))
+    if borda: b = m.conta('MINIMUM', m.conta('MINIMUM', u, m.conta('SUBTRACT', 1.0, u)), m.conta('MULTIPLY', m.conta('MINIMUM', v, m.conta('SUBTRACT', 1.0, v)), .25)); x = m.mistura(m.faixa(m.conta('ADD', b, m.conta('MULTIPLY', m.conta('SUBTRACT', m.barulho(12, 7, .7), .5), borda)), borda * .9, 0.0), x, cor('#3a2208'))
+    return m.liga(m.no('BsdfPrincipled', {'Base Color': m.mistura(g, x, cor(tinta)), 'Roughness': rug, 'Coat Weight': verniz, 'Coat Roughness': .1, 'Emission Color': cor(luz_), 'Emission Strength': m.conta('MULTIPLY', g, acende), 'Normal': m.relevo(m.barulho(26, 7, .7), .35, .010)}).outputs[0])
+def prisma(n, r0, r1, z0, z1, z2, torto=(0, 0), gira=0.0, achata=1.0):
+    """prisma de n lados: base, ombro e ponta. Devolve (malha, arestas), para acender só os fios"""
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False) + gira; A = np.stack([np.cos(a) * r0, np.sin(a) * r0 * achata, 0 * a + z0], 1); B = np.stack([np.cos(a) * r1 + torto[0] * .5, np.sin(a) * r1 * achata + torto[1] * .5, 0 * a + z1], 1); t = np.array([[torto[0], torto[1], z2]]); v = np.concatenate([A, B, t, [[0, 0, z0]]]); f = []
+    for i in range(n): k = (i + 1) % n; f += [(i, k, n + k), (i, n + k, n + i), (n + i, n + k, 2 * n), (i, 2 * n + 1, k)]
+    E = [(A[i], A[(i + 1) % n]) for i in range(n)] + [(A[i], B[i]) for i in range(n)] + [(B[i], B[(i + 1) % n]) for i in range(n)] + ([(B[i], t[0]) for i in range(n)] if z2 > z1 + .01 else []); return (v.astype(F), np.array(f), {'comp': np.clip((v[:, 2] - z0) / (z2 - z0 + 1e-6), 0, 1).astype(F)}), E
+def fios(E, r=.008, m=6): return solta([tubo_([tuple(a), tuple((a + b) / 2), tuple(b)], [r, r], m, 2) for a, b in E])
