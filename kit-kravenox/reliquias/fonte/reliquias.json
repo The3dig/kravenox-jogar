@@ -1,0 +1,440 @@
+[
+ {
+  "arquivo": "campo-e-reino",
+  "titulo": "Chefes de campo e mini-chefes do Reino",
+  "pecas": [
+   {
+    "id": "casulo_larvamae",
+    "nome": "Casulo da Larva-Mãe",
+    "dono": "Larva-Mãe",
+    "lenda": "Ainda está morno. O que dorme lá dentro sonha com a mãe."
+   },
+   {
+    "id": "no_petrificado",
+    "nome": "Nó de Raiz Petrificada",
+    "dono": "Raiz Petrificada",
+    "lenda": "A raiz apertou tanto que virou pedra, e nem assim soltou."
+   },
+   {
+    "id": "coracao_cristalizado",
+    "nome": "Coração Cristalizado",
+    "dono": "Guerreiro Cristalizado",
+    "lenda": "O guerreiro parou no meio do golpe. O coração, não."
+   },
+   {
+    "id": "glandula_brasa",
+    "nome": "Glândula Incendiária",
+    "dono": "Larva Incendiária",
+    "lenda": "Guarde longe de papel, de palha e de gente distraída."
+   },
+   {
+    "id": "mascara_sentinela",
+    "nome": "Máscara da Sentinela",
+    "dono": "Sentinela sem Rosto",
+    "lenda": "Por dentro não há marca de rosto nenhum."
+   },
+   {
+    "id": "pinca_rei",
+    "nome": "Pinça do Rei Caranguejo",
+    "dono": "Rei Caranguejo",
+    "lenda": "Mesmo arrancada, ela ainda fecha quando sente perigo."
+   },
+   {
+    "id": "fio_carrasco",
+    "nome": "Fio do Carrasco",
+    "dono": "Carrasco de Valdora",
+    "lenda": "O que sobrou da lâmina que Valdora aprendeu a não olhar."
+   },
+   {
+    "id": "selo_branco",
+    "nome": "Selo do Templo Branco",
+    "dono": "Guardião Branco",
+    "lenda": "Quem o carrega lembra aos grandes que eles também caem."
+   },
+   {
+    "id": "lanterna_guardiao",
+    "nome": "Lanterna do Primeiro Guardião",
+    "dono": "O Primeiro Guardião",
+    "lenda": "A chama não esquenta. Ela só se recusa a apagar."
+   },
+   {
+    "id": "gota_fonte",
+    "nome": "Gota da Fonte",
+    "dono": "A Sombra da Fonte",
+    "lenda": "Uma gota que nunca seca e nunca cai."
+   },
+   {
+    "id": "espelho_rio",
+    "nome": "Espelho do Rio",
+    "dono": "O Guardião Branco do Rio",
+    "lenda": "Mostra a água, não quem olha."
+   },
+   {
+    "id": "presa_alfa",
+    "nome": "Presa do Alfa",
+    "dono": "Qualquer monstro Alfa",
+    "lenda": "O bando reconhece quem anda com ela."
+   }
+  ]
+ },
+ {
+  "arquivo": "torre",
+  "titulo": "Torre do Cisma",
+  "pecas": [
+   {
+    "id": "chave_portao",
+    "nome": "Chave do Portão",
+    "dono": "Guardião do Portão, andar 5",
+    "lenda": "Não abre mais nada. Mas o caminho parece mais curto com ela."
+   },
+   {
+    "id": "cadeado_carcereiro",
+    "nome": "Cadeado do Carcereiro",
+    "dono": "Carcereiro do Cisma, andar 10",
+    "lenda": "Fechado por dentro."
+   },
+   {
+    "id": "brasa_guardada",
+    "nome": "Brasa Guardada",
+    "dono": "Guardião das Brasas, andar 15",
+    "lenda": "Alguém a soprou durante anos para que não morresse sozinha."
+   },
+   {
+    "id": "trombeta_arauto",
+    "nome": "Trombeta do Arauto",
+    "dono": "Arauto do Soberano, andar 20",
+    "lenda": "O último som que ela fez foi uma despedida."
+   },
+   {
+    "id": "lasca_gelo_vazio",
+    "nome": "Lasca do Gelo Vazio",
+    "dono": "Guardião do Gelo Vazio, andar 25",
+    "lenda": "Fria do jeito que só o nada consegue ser."
+   },
+   {
+    "id": "capuz_carrasco",
+    "nome": "Capuz do Carrasco do Cisma",
+    "dono": "Carrasco do Cisma, andar 30",
+    "lenda": "Os furos dos olhos foram costurados. Ele preferia assim."
+   },
+   {
+    "id": "garganta_vigia",
+    "nome": "Garganta do Vigia",
+    "dono": "Vigia Sem Voz, andar 35",
+    "lenda": "Tudo o que ele nunca disse ainda cabe aqui."
+   },
+   {
+    "id": "eco_partido",
+    "nome": "Eco Partido",
+    "dono": "Senhor dos Ecos Partidos, andar 40",
+    "lenda": "Repete o que ouve, sempre um pouco mais baixo."
+   },
+   {
+    "id": "urna_cinza_fria",
+    "nome": "Urna da Cinza Fria",
+    "dono": "Guardião da Cinza Fria, andar 45",
+    "lenda": "Quem já virou cinza uma vez não tem pressa de virar de novo."
+   },
+   {
+    "id": "coracao_sentinela",
+    "nome": "Coração de Sentinela",
+    "dono": "Coração de Sentinela, andar 50",
+    "lenda": "Engrenagens que bateram só para saber como era."
+   },
+   {
+    "id": "fuso_tecela",
+    "nome": "Fuso da Tecelã",
+    "dono": "Tecelã de Sombras, andar 55",
+    "lenda": "O fio é feito da sombra de quem passou por ela."
+   },
+   {
+    "id": "coroa_ossos_calados",
+    "nome": "Coroa dos Ossos Calados",
+    "dono": "Rei dos Ossos Calados, andar 60",
+    "lenda": "Reinou sobre quem não podia discordar."
+   },
+   {
+    "id": "olho_nao_pisca",
+    "nome": "Olho que Não Pisca",
+    "dono": "Olho que Não Pisca, andar 65",
+    "lenda": "Ele viu tudo e não contou para ninguém."
+   },
+   {
+    "id": "sino_silencio",
+    "nome": "Sino do Arauto do Silêncio",
+    "dono": "Arauto do Silêncio, andar 70",
+    "lenda": "Quando toca, todo o resto para."
+   },
+   {
+    "id": "diapasao_som",
+    "nome": "Diapasão do Último Som",
+    "dono": "Guardião do Último Som, andar 75",
+    "lenda": "A nota que ele guarda quebra vidro, osso e promessa."
+   },
+   {
+    "id": "linha_boca",
+    "nome": "Linha da Boca Costurada",
+    "dono": "Boca Costurada, andar 80",
+    "lenda": "Três pontos. O quarto ela arrancou para gritar."
+   },
+   {
+    "id": "vela_sombra",
+    "nome": "Vela da Sombra Antes da Luz",
+    "dono": "Sombra Antes da Luz, andar 85",
+    "lenda": "Acesa, ela escurece o quarto."
+   },
+   {
+    "id": "dedo_silencio",
+    "nome": "Dedo do Primeiro Silêncio",
+    "dono": "Mão do Primeiro Silêncio, andar 90",
+    "lenda": "Sempre apontado para cima, pedindo que ninguém fale."
+   }
+  ]
+ },
+ {
+  "arquivo": "abismo-e-ossario",
+  "titulo": "Abismo do Cisma e Catacumbas do Ossário",
+  "pecas": [
+   {
+    "id": "broca_escavador",
+    "nome": "Broca do Escavador",
+    "dono": "Escavador de Pedra, 5º andar",
+    "lenda": "Gasta de tanto procurar a saída para baixo."
+   },
+   {
+    "id": "ovo_rubro",
+    "nome": "Ovo Rubro",
+    "dono": "Mãe das Larvas Rubras, 10º andar",
+    "lenda": "Alguma coisa aprende lá dentro."
+   },
+   {
+    "id": "bolsa_acido",
+    "nome": "Bolsa de Ácido",
+    "dono": "Devorador Ácido, 15º andar",
+    "lenda": "Já comeu três frascos. Este aqui também não vai durar."
+   },
+   {
+    "id": "presa_serpente",
+    "nome": "Presa da Serpente Funda",
+    "dono": "Serpente das Profundezas, 20º andar",
+    "lenda": "Oca por dentro. O veneno acabou, a fome não."
+   },
+   {
+    "id": "dente_boca_vazio",
+    "nome": "Dente da Boca do Vazio",
+    "dono": "Boca do Vazio, 25º andar",
+    "lenda": "Tudo o que ela engoliu ainda está em algum lugar."
+   },
+   {
+    "id": "sonho_coisa",
+    "nome": "Sonho da Coisa que Dormia",
+    "dono": "A Coisa que Dormia, 30º andar",
+    "lenda": "Encoste no ouvido. Dá para ouvir alguém respirando."
+   },
+   {
+    "id": "osso_esquecido",
+    "nome": "Osso do Esquecido",
+    "dono": "Guardião do Ossuário, 1º andar",
+    "lenda": "Ninguém lembrou de enterrar. Alguém lembrou de guardar."
+   },
+   {
+    "id": "lagrima_lamento",
+    "nome": "Lágrima da Lamentação",
+    "dono": "Guardião do Ossuário, 2º andar",
+    "lenda": "As paredes choram baixinho. Esta caiu na sua mão."
+   },
+   {
+    "id": "selo_sarcofago",
+    "nome": "Selo de Sarcófago",
+    "dono": "Guardião do Ossuário, 3º andar",
+    "lenda": "O rei lá dentro mandou dizer que não quer visita."
+   },
+   {
+    "id": "machado_cepo",
+    "nome": "Machado do Cepo",
+    "dono": "Guardião do Ossuário, 4º andar",
+    "lenda": "O cabo guarda a marca de uma mão só."
+   },
+   {
+    "id": "frasco_alagado",
+    "nome": "Frasco do Ossário Alagado",
+    "dono": "Guardião do Ossuário, 5º andar",
+    "lenda": "Água de baixo da terra. Os mortos não se afogam nela."
+   },
+   {
+    "id": "rosa_cristal",
+    "nome": "Rosa de Cristal",
+    "dono": "Guardião do Ossuário, 6º andar",
+    "lenda": "Cresceu entre duas costelas, procurando luz."
+   },
+   {
+    "id": "raiz_esquecimento",
+    "nome": "Raiz do Esquecimento",
+    "dono": "Guardião do Ossuário, 7º andar",
+    "lenda": "Amarre no pulso e tente lembrar por quê."
+   },
+   {
+    "id": "flor_gelo",
+    "nome": "Flor de Gelo",
+    "dono": "Guardião do Ossuário, 8º andar",
+    "lenda": "Desabrochou uma vez, em cima de um túmulo, e nunca mais murchou."
+   },
+   {
+    "id": "elo_condenado",
+    "nome": "Elo dos Condenados",
+    "dono": "Guardião do Ossuário, 9º andar",
+    "lenda": "Da corrente que prende o Reino. Ainda está em brasa."
+   },
+   {
+    "id": "coroa_sem_nome",
+    "nome": "Coroa do Rei sem Nome",
+    "dono": "Rei das Catacumbas, 10º andar",
+    "lenda": "O nome estava gravado por dentro. Ele mesmo raspou."
+   }
+  ]
+ },
+ {
+  "arquivo": "livro-fendas",
+  "titulo": "Capítulos do Livro II e Fendas do Vazio",
+  "pecas": [
+   {
+    "id": "pena_sexta_asa",
+    "nome": "Pena da Sexta Asa",
+    "dono": "Sombra de Seis Asas, Capítulo I",
+    "lenda": "As outras cinco voltaram para a escuridão."
+   },
+   {
+    "id": "pagina_em_branco",
+    "nome": "Página em Branco",
+    "dono": "Guardião do Livro Vazio, Capítulo II",
+    "lenda": "Espera uma história boa o bastante."
+   },
+   {
+    "id": "tinteiro_escriba",
+    "nome": "Tinteiro do Escriba",
+    "dono": "O Escriba de Tinta, Capítulo III",
+    "lenda": "A tinta sobe sozinha pela pena quando ninguém olha."
+   },
+   {
+    "id": "lasca_ultimo_mundo",
+    "nome": "Lasca do Último Mundo",
+    "dono": "Estátua do Rei do Último Mundo, Capítulo IV",
+    "lenda": "Um pedaço do ombro de quem carregou um mundo inteiro."
+   },
+   {
+    "id": "ultima_linha",
+    "nome": "A Última Linha",
+    "dono": "O Que Não Foi Escrito, Capítulo V",
+    "lenda": "Dá para ler, mas cada um lê uma coisa."
+   },
+   {
+    "id": "dado_caos",
+    "nome": "Dado de Caos",
+    "dono": "Caos, em qualquer Capítulo",
+    "lenda": "Tem seis lados, e nenhum deles é o que caiu."
+   },
+   {
+    "id": "badalo_rachado",
+    "nome": "Badalo Rachado",
+    "dono": "O Sétimo Sino, Fenda I",
+    "lenda": "O sétimo toque ninguém ouve: sente."
+   },
+   {
+    "id": "cinza_gigante",
+    "nome": "Cinza do Gigante",
+    "dono": "Gigante das Cinzas, Fenda II",
+    "lenda": "Um punhado basta para lembrar do incêndio inteiro."
+   },
+   {
+    "id": "semente_trono",
+    "nome": "Semente do Trono Vazio",
+    "dono": "Rei do Vazio, Fenda III",
+    "lenda": "Plante no escuro. Não regue. Não sente."
+   }
+  ]
+ },
+ {
+  "arquivo": "encontros-e-eventos",
+  "titulo": "Grandes encontros, masmorras e eventos",
+  "pecas": [
+   {
+    "id": "fragmento_silencio",
+    "nome": "Fragmento do Primeiro Silêncio",
+    "dono": "O Primeiro Silêncio, todo sábado",
+    "lenda": "Antes da primeira palavra já existia isto."
+   },
+   {
+    "id": "fossil_verme",
+    "nome": "Coração Fóssil do Verme",
+    "dono": "Verme Colossal, de 15 em 15 dias",
+    "lenda": "Pesa como uma montanha pequena e bate uma vez por dia."
+   },
+   {
+    "id": "olho_noite",
+    "nome": "Olho da Noite Vermelha",
+    "dono": "O Primeiro Devorador",
+    "lenda": "\"Eu não sou o Primeiro. Sou apenas o primeiro a chegar.\""
+   },
+   {
+    "id": "estandarte_campeao",
+    "nome": "Estandarte do Campeão",
+    "dono": "Campeão Sombrio, no castelo da guilda",
+    "lenda": "Só pesa para quem o carrega sozinho."
+   },
+   {
+    "id": "medalhao_meiodia",
+    "nome": "Medalhão do Meio-Dia",
+    "dono": "Thornox, na Arena das Facções",
+    "lenda": "O sol dele não desce."
+   },
+   {
+    "id": "medalhao_meianoite",
+    "nome": "Medalhão da Meia-Noite",
+    "dono": "Kravenox, na Arena das Facções",
+    "lenda": "Quanto mais escuro, melhor ele enxerga."
+   },
+   {
+    "id": "estilhaco_fortaleza",
+    "nome": "Estilhaço da Fortaleza",
+    "dono": "Coração da Fortaleza, na Guerra de Guildas",
+    "lenda": "A muralha caiu. Este pedaço não ficou sabendo."
+   },
+   {
+    "id": "prisma_eco",
+    "nome": "Prisma do Eco",
+    "dono": "Guardião do Eco, Templo do Eco Selado",
+    "lenda": "Uma luz entra, quatro saem, e todas dizem a mesma coisa."
+   },
+   {
+    "id": "vela_cripta",
+    "nome": "Vela da Cripta",
+    "dono": "Guardião das Cartas, Cripta das Cartas",
+    "lenda": "As cartas viradas para baixo se viram para olhar."
+   },
+   {
+    "id": "picareta_capataz",
+    "nome": "Picareta do Capataz",
+    "dono": "Capataz da Mina, Mina da Forja",
+    "lenda": "Ele batia o ponto com ela. Na parede e nos outros."
+   },
+   {
+    "id": "estrela_cadente",
+    "nome": "Estrela Cadente",
+    "dono": "Estrela rara da Chuva de Estrelas",
+    "lenda": "Ainda está decidindo se caiu ou se desceu."
+   },
+   {
+    "id": "bandeira_invasor",
+    "nome": "Bandeira do Invasor",
+    "dono": "Quem defende uma cidade na Invasão",
+    "lenda": "Rasgada no portão. Eles entraram; ela, não."
+   },
+   {
+    "id": "bussola_orlo",
+    "nome": "Bússola do Orlo",
+    "dono": "Mercador Orlo, no Mercador Raro",
+    "lenda": "Aponta sempre para o próximo negócio."
+   }
+  ]
+ }
+]
