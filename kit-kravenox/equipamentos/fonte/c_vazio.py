@@ -3,7 +3,7 @@ from bases import *
 
 ROXO, HALO = '#9a4cff', '#9a78e0'
 def _aco(f=.030): return m_ferro('#0e0e14', '#2c2c38', '#a8a4bc', fio='#5a4a7a', f_fio=f, rug=(.22, .44))
-def _cinza(larg=.055, esc=1.7, forca=.95, **k): return m_brasa('#0c0a0c', '#2e282c', ('#4a0848', '#ff6208'), larg, esc, forca, **k)
+def _cinza(larg=.055, esc=1.7, forca=.95, **k): return m_brasa('#0a080a', '#2a2428', ('#4a0848', '#ff6208'), larg, esc, forca, quina='#6a6468', espec=.28, **k)
 def _luz(k=1.05): vitrine((0, 0, 0), 1.1, k, c_borda='#c4bce8', c_borda2=HALO)
 
 
@@ -41,7 +41,7 @@ def grevas_sentinela_vazio():
 def anel_setimo_sino():
     """seis riscos no aro, um para cada sino que já tocou; o sétimo é este"""
     aco = _aco(.018); A, w = aro_do_anel(None, .60, .22, .13, .065); L = [A] + [tubo_([(math.cos(a) * .645, s * w(a) * .97, math.sin(a) * .645) for a in np.linspace(0, 2 * np.pi, 80)], [.024, .024], 8, 1) for s in (-1, 1)]; g = [math.radians(200 + 28 * k) for k in range(6)]; objeto('risco', solta([tubo_([(math.cos(a) * .668, y * w(a) * .74, math.sin(a) * .668) for y in (-1, 0, 1)], [.003, .012, .003], 6, 6) for a in g]), m_luz(ROXO, 2.8)); s = poe(sino(.30, .52, .034), (0, 0, .72)); L += [s, poe(aro((0, 0, 0), .318, .030, 'z', 90, 10), (0, 0, .735)), poe(aro((0, 0, 0), .268, .013, 'z', 90, 8), (0, 0, .82)), poe(aro((0, 0, 0), .205, .012, 'z', 90, 8), (0, 0, 1.04)), poe(aro((0, 0, 0), .062, .024, 'y'), (0, 0, 1.30)), poe(bolota_(.085), (0, 0, .70))] + [ponta((math.cos(a) * .16, math.sin(a) * .16, .58), (math.cos(a) * .36, math.sin(a) * .36, .80), .050, .026, (math.cos(a) * .08, math.sin(a) * .08, -.04), (math.cos(a), math.sin(a), 0), 16, 12) for a in np.linspace(.3, 2 * np.pi + .3, 6, endpoint=False)]; objeto('aco', solta(L, 9), aco)
-    R_ = lambda z: float(np.interp((z - .72) / .52, [0, .06, .18, .45, .75, .90], [.30, .279, .240, .198, .180, .150])) + .004; T_ = lambda P, w: tubo_([(math.sin(a) * R_(z), -math.cos(a) * R_(z), z) for a, z in P], w, 6, 6); objeto('fenda', solta([T_([(.16, .735), (.02, .80), (.20, .86), (.06, .94), (.18, 1.01), (.08, 1.09), (.12, 1.15)], [.003, .010, .012, .011, .009, .006, .002]), T_([(.02, .80), (-.20, .84), (-.34, .91)], [.008, .006, .002]), T_([(.18, 1.01), (.40, 1.05), (.52, 1.12)], [.007, .005, .002])]), m_luz('#ff5a14', 1.5)); luz('POINT', (0, -.6, .9), (0, 0, 0), .45, '#c06aff', .1); _luz(); foto(arg('saida'), lado=-28, cima=16)
+    SV = np.asarray(s[0]); R_ = lambda z: float(np.sqrt((SV[np.abs(SV[:, 2] - z) < .025][:, :2] ** 2).sum(1)).max()) + .001; T_ = lambda P, w: tubo_([(math.sin(a) * R_(z), -math.cos(a) * R_(z), z) for a, z in P], w, 6, 6); objeto('fenda', solta([T_([(.16, .735), (.02, .80), (.20, .86), (.06, .94), (.18, 1.01), (.08, 1.09), (.12, 1.15)], [.003, .010, .012, .011, .009, .006, .002]), T_([(.02, .80), (-.20, .84), (-.34, .91)], [.008, .006, .002]), T_([(.18, 1.01), (.40, 1.05), (.52, 1.12)], [.007, .005, .002])]), m_luz('#ff5a14', 1.5)); luz('POINT', (0, -.6, .9), (0, 0, 0), .45, '#c06aff', .1); _luz(); foto(arg('saida'), lado=-28, cima=16)
 
 
 def badalo_silencio():

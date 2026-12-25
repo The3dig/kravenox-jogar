@@ -9,7 +9,10 @@ couro, osso velho) e as criaturas do kit. A lista completa das peças está em `
 | `128/` | a mesma, já reduzida e com a nitidez certa para a mochila |
 | `fonte/` | o programa que esculpe (Blender por Python) |
 
-O nome do arquivo é o `id` da peça no jogo.
+O nome do arquivo é o `id` da peça no jogo. **As 69 peças do pedido estão prontas** (25/12/2026). `folha-*.jpg` mostra cada conjunto: antes, agora e no
+tamanho da mochila.
+
+Nos nove colares, o `128` chega mais perto do pingente que o `512`: com a corrente inteira, ele sumia na mochila.
 
 ## O que não fazer (foi o que deixou os primeiros com cara de brinquedo)
 

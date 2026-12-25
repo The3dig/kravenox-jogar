@@ -5,7 +5,7 @@ from bases import *
 HALO, GELO = '#b8bec8', '#e8eef8'
 def _fosco(f=.030): return m_ferro('#26272a', '#5a5c60', '#a8abb0', fio='#1a1a1d', f_fio=f, rug=(.46, .74))
 def _pano(): return m_tecido('#060608', '#1b1b20', '#50505a')
-def _luz(k=.92): vitrine((0, 0, 0), 1.1, k, c_chave='#f0f2f6', c_borda='#d4dae6', c_borda2=HALO)
+def _luz(k=1.25): vitrine((0, 0, 0), 1.1, k, c_chave='#f0f2f6', c_borda='#d4dae6', c_borda2=HALO)
 
 
 def lamina_muda():
