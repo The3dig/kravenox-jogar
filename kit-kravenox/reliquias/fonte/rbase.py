@@ -6,6 +6,8 @@ from bases import *
 
 
 # ---------------------------------------------------------------- materiais
+_ouro = m_ouro
+def m_ouro(c0='#5a3a12', c1='#b8863a', quina='#ffe2a0', zinabre=.5, c_zin='#2f6a58', rug=(.20, .42)): return _ouro(c0, c1, quina, zinabre=zinabre, c_zin=c_zin, rug=rug)
 def facing(m, b=.35): return m.no('LayerWeight', {'Blend': b}).outputs['Facing']
 def m_vidro(c='#b4c6ce', base=.10, forte=.95, sujo=.30, rug=.05):
     """vidro velho: some no meio, aparece na beirada e nas manchas"""
@@ -13,9 +15,9 @@ def m_vidro(c='#b4c6ce', base=.10, forte=.95, sujo=.30, rug=.05):
 def m_gelo(c0='#071522', c1='#3f86b4', c2='#dff4ff', forca=.25, esc=1.0):
     """gelo fundo: escuro no miolo, branco nas quinas, com bolhas e trincas presas"""
     m = Material('gelo'); f = facing(m, .30); n = m.barulho(3 * esc, 8, .68, 1.6); q = m.quina(); v = m.no('TexVoronoi', {'Vector': m.no('VectorMath', {0: pos(m), 1: m.no('VectorMath', {0: m.no('TexNoise', {'Scale': 3.0 * esc, 'Detail': 5}).outputs[1], 1: (.3 / esc,) * 3}, operation='MULTIPLY').outputs[0]}, operation='ADD').outputs[0], 'Scale': 3.2 * esc}, feature='DISTANCE_TO_EDGE').outputs['Distance']; tr = m.faixa(v, .035, .0); x = m.mistura(m.faixa(n, .36, .70), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', tr, .75), x, cor(c2)); x = m.mistura(m.conta('MULTIPLY', m.conta('POWER', f, 1.5), .85), x, cor(c2)); x = m.mistura(m.conta('MULTIPLY', m.faixa(q, .51, .60), .8), x, cor(c2)); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.faixa(n, .3, .8, .04, .22), 'Coat Weight': .8, 'Coat Roughness': .04, 'Emission Color': x, 'Emission Strength': forca, 'Normal': m.relevo(m.barulho(9 * esc, 6, .6), .25, .02)}).outputs[0])
-def m_marmore(c0='#a49e94', c1='#e2dcd0', veio='#5a544c', musgo=0.0, esc=1.0, quina='#fffaf0'):
+def m_marmore(c0='#a49e94', c1='#e2dcd0', veio='#5a544c', musgo=0.0, esc=1.0, quina='#fffaf0', veios=.75):
     """pedra branca de templo: veio cinza, quina gasta e sujeira no fundo"""
-    m = Material('marmore'); n = m.barulho(2.0 * esc, 9, .68, 1.0); w = m.conta('ABSOLUTE', m.conta('SUBTRACT', m.barulho(1.5 * esc, 7, .62, 2.6), .5)); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(w, .030, .0, 0, .75), x, cor(veio)); x = m.mistura(m.conta('MULTIPLY', m.faixa(m.quina(), .505, .57), .7), x, cor(quina)); x = m.mistura(m.faixa(ao(m), .2, .92, .92, 0), x, cor('#17130e'))
+    m = Material('marmore'); n = m.barulho(2.0 * esc, 9, .68, 1.0); w = m.conta('ABSOLUTE', m.conta('SUBTRACT', m.barulho(1.5 * esc, 7, .62, 2.6), .5)); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.faixa(w, .030, .0, 0, veios), x, cor(veio)); x = m.mistura(m.conta('MULTIPLY', m.faixa(m.quina(), .505, .57), .7), x, cor(quina)); x = m.mistura(m.faixa(ao(m), .2, .92, .92, 0), x, cor('#17130e'))
     if musgo: x = m.mistura(m.conta('MULTIPLY', m.faixa(m.barulho(4 * esc, 7, .7, .6), .52, .64), musgo), x, cor('#2c3418'))
     return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': m.faixa(m.barulho(22 * esc, 7, .7), .3, .7, .35, .72), 'Normal': m.relevo(m.barulho(34 * esc, 8, .76), .40, .012)}).outputs[0])
 def m_madeira(c0='#120a05', c1='#4a2c16', claro='#a0703e', esc=1.0, eixo=2, rug=(.50, .80)):
@@ -72,6 +74,17 @@ def m_olho(i0='#1c1404', i1='#d8a020', branco='#c8b898', veia='#7a1008', iris=.1
 def arco(R, a0, a1, larg=.10, fundo=.05, y=0.0, sem=1, quebra=.05, m=90, volta=(0, 0, 0)):
     """um pedaço de aro chato, de frente para a câmera, com as pontas quebradas (graus)"""
     q = np.linspace(-1, 1, 12); A0, A1 = math.radians(a0), math.radians(a1); e0, e1 = quebra * lascas(q * 1.3, sem, 5), quebra * lascas(q * 1.3, sem + 4, 5); t = np.linspace(0, 1, m)[None]; a = (A0 + e0)[:, None] * (1 - t) + (A1 - e1)[:, None] * t; r = R + q[:, None] * larg / 2; return poe(placa(np.stack([np.cos(a) * r, y + 0 * a, np.sin(a) * r], 2), fundo, avesso=1.0), (0, 0, 0), volta)
+def m_raio(c0, c1, forca=1.0, corpo=.80, fim=.0):
+    """luz que se vê através: cheia no meio, sumindo na beirada e na ponta"""
+    m = Material('raio'); t = m.atributo('comp'); f = facing(m, .5); op = m.conta('MULTIPLY', m.conta('MULTIPLY', m.conta('POWER', m.conta('SUBTRACT', 1.0, f), 1.5), corpo), m.faixa(t, .25, 1.0, 1.0, fim)); return m.liga(m.no('MixShader', {0: op, 1: m.no('BsdfTransparent').outputs[0], 2: m.no('Emission', {'Color': m.mistura(m.faixa(t, .0, .6), cor(c0), cor(c1)), 'Strength': forca}).outputs[0]}).outputs[0])
+def m_pintado(c0, c1, claro, tinta, rug=.9, trama=70):
+    """tecido com desenho pintado (atributo 'tinta', de 0 a 1), gasto como o resto do pano"""
+    m = Material('pintado'); p = m.no('SeparateXYZ', {'Vector': pos(m)}).outputs; t = m.conta('MULTIPLY', m.conta('SINE', m.conta('MULTIPLY', p[2], trama * 2)), m.conta('SINE', m.conta('MULTIPLY', m.conta('ADD', p[0], m.conta('MULTIPLY', p[1], .7)), trama * 2))); n = m.barulho(5, 8, .66, .5); x = m.mistura(m.faixa(n, .3, .7), cor(c0), cor(c1)); x = m.mistura(m.conta('MULTIPLY', m.faixa(m.atributo('tinta'), .35, .65), m.faixa(m.barulho(9, 8, .75), .30, .44, .35, 1.0)), x, cor(tinta)); x = m.mistura(m.faixa(m.quina(), .505, .56, 0, .6), x, cor(claro)); x = m.mistura(m.faixa(ao(m), .2, .9, .92, 0), x, cor('#020203')); return m.liga(m.no('BsdfPrincipled', {'Base Color': x, 'Roughness': rug, 'Sheen Weight': .25, 'Normal': m.relevo(m.conta('ADD', m.conta('MULTIPLY', t, .25), m.barulho(30, 6, .7)), .4, .010)}).outputs[0])
+def ate_linha(x, z, P):
+    """distância de cada ponto (x, z) a uma linha de pontos (x, z, grossura)"""
+    d = np.full(np.shape(x), 9.0)
+    for (a, b, g0), (c, e, g1) in zip(P[:-1], P[1:]): k = np.clip(((x - a) * (c - a) + (z - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2), 0, 1); d = np.minimum(d, np.hypot(x - a - k * (c - a), z - b - k * (e - b)) - (g0 + (g1 - g0) * k))
+    return d
 def m_fogo_escuro(c='#8a3cff', forca=1.6): m = Material('fogo_escuro'); f = facing(m, .5); return m.liga(m.no('MixShader', {0: m.conta('POWER', f, 1.6), 1: m.no('BsdfPrincipled', {'Base Color': cor('#010002'), 'Roughness': 1.0, 'Specular IOR Level': 0.0}).outputs[0], 2: m.no('Emission', {'Color': cor(c), 'Strength': forca}).outputs[0]}).outputs[0])
 def xis(p, h=.07, r=.014, fora_=.02): p = np.array(p, float); return [tubo_([tuple(p + (-h * l, 0, h)), tuple(p + (0, -fora_ - .006 * l, 0)), tuple(p + (h * l, 0, -h))], [r, r], 7, 6) for l in (-1, 1)]
 
