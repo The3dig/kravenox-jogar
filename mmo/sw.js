@@ -3,7 +3,7 @@
 //  - Versão nova: ao abrir, confere este arquivinho; se mudou, mostra "Atualizando", baixa SÓ o que mudou e abre a nova.
 //  - Imagens, modelos e sons vêm quando são usados pela primeira vez e ficam guardados até mudarem.
 //  - Músicas e vídeos ficam com o navegador (o iPhone não toca mídia guardada aqui).
-const VERSAO = 'kravenox-mmo-v539', IMPRESSAO = 'a698fae58d', CACHE = 'kvx-arquivos-1';
+const VERSAO = 'kravenox-mmo-v540', IMPRESSAO = '8f8219ad14', CACHE = 'kvx-arquivos-1';
 const BASE = new URL('./', self.location).href, EH_MUSICA = p => /(^|\/)(musica|video)\//.test(p), chave = (p, h) => BASE + p + '?h=' + h;
 let LISTA = null;
 async function lista() {
