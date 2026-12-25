@@ -16,5 +16,7 @@ As dez evoluções seguem as missões do MMO: níveis 20 e 40, renascimento, 4ª
 200, 230, 260 e 300.
 
 - `fonte/`: os programas que fazem tudo. `esqueleto_kravenox.py` é a cópia do esqueleto do Kravenox.
+- **O clipe `andando` balança demais, "igual João bobo" (Rone, 25/12).** O MMO calcula um andar e uma corrida melhores por cima do
+  mesmo esqueleto, em `mmo/3d/andar.js` (na `main` deste repositório). Prefira esse caminho ao clipe que vem no `.glb`.
 - `antes/`: a primeira versão do Thornox, copiada da estátua (rosto claro e sorriso). O Rone não gostou:
   "tem muito cara de bobão". Fica guardada, não é para usar. As letras em `fonte/letras` têm licença livre (`OFL.txt`).

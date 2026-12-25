@@ -78,6 +78,11 @@ obsidiana `#150f18`.
 | `andando` | 1,0 s (um passo de cada perna) | 30 | sim |
 | `atacando` | 0,9 s; a garra acerta perto de 0,45 s | 27 | não |
 
+> **O `andando` balança demais (25/12/2026).** O quadril e o tronco tombam para o mesmo lado e as pernas quase não abrem. O Rone,
+> vendo o trailer do MMO: "eles tão andando igual João bobo". O MMO já resolveu sem mexer nos modelos: `mmo/3d/andar.js` (no ar, na
+> `main` deste repositório) calcula `andando` e `correndo` novos por cima deste mesmo esqueleto, para os seis heróis. Quem for usar
+> o kit em outro lugar deve fazer o mesmo, em vez do clipe que vem no `.glb`.
+
 `andando-2d.png` tem **4 quadros** de 352 x 336, olhando para a direita, com os pés em y = 320. Não há
 folha 2D de parado nem de atacando.
 
