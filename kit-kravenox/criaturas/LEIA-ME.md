@@ -1,5 +1,8 @@
 # Chefes e monstros do Kravenox em 3D
 
+> **26/12/2026:** entraram o Guardião do Limiar e os bichos do céu (dragão, gárgula, águia e grifo). Medidas, regiões e pesos em
+> [`GUARDIAO-E-CEU.md`](GUARDIAO-E-CEU.md).
+
 > **Versão leve** dos nove monstros comuns, do Caos e do Primeiro Irmão em `leves/` (de 1,6 mil a 3,9 mil triângulos).
 >
 > **Todos foram refeitos em 24/12/2026.** Nos primeiros arquivos, braços, mãos, cabeças e lâminas saíam quase pretos por um

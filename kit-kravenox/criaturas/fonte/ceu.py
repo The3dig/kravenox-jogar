@@ -135,7 +135,7 @@ def gargula():
     for l in (-1, 1): objeto('braco_', solta([lado_(b, l) for b in BR]), pe); objeto('membrana_', lado_(couro(VE), l), m_estatua('#1c1b20', '#56545c', '#a8a6b0', musgo=.45))
 
 
-PENAS = dict(longas=(30, 1), cobertas=(30, 1), juba=(30, 1), braco_=(.35, .5), bico=(.5, 1.6), olho_=(.4, 1.2), pupila=(.3, .6), patas=(.8, .8), unhas=(.6, .5), orelhas=(.4, .8), tufo=(.5, .5), cauda_=(.4, .5))
+PENAS = dict(longas=(30, 1), cobertas=(30, 1), juba=(30, 1), braco_=(.35, .5), bico=(.5, 1.6), olho_=(.4, 1.2), pupila=(.3, .6), patas=(.8, .8), unhas=(2.5, .5), orelhas=(3, .8), tufo=(.5, .5), cauda_=(.4, .5))
 PESO = {'dragao': dict(corpo_=(1.7, 1.6), cauda_=(.8, .7), ossos_=(3.0, .6), leme=(1.0, .4), braco_=(1.2, .6), garra_=(1.0, .4), membrana_=(.9, .8)), 'aguia': dict(PENAS, corpo_=(1.0, 1.8)), 'grifo': dict(PENAS, corpo_=(1.2, 1.7)), 'gargula': dict(corpo_=(1.8, 1.6), pontas=(3.0, .7), braco_=(1.2, .6), membrana_=(.9, .8))}
 {'dragao': dragao, 'aguia': aguia, 'grifo': grifo, 'gargula': gargula}[QUEM](); importancia(**PESO.get(QUEM, {}))
 if not LEVE: vitrine((0, .4, .1), 3.0, .50, c_borda='#c8d8ff', c_borda2='#ff9a70', mundo='#3a4258', f_mundo=.7)
