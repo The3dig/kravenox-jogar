@@ -14,13 +14,17 @@ CONJUNTOS = {'3f9d72': SEPULCRAL, '3f7fc0': CORRENTES,
     '9aa2b0': 'lamina_muda elmo_sem_boca couraca_primeira_noite maos_calam passos_sem_eco anel_intervalo sino_sem_badalo'.split(),
     'c0281c': 'presa_noite elmo_eclipse carapaca_devorada garras_fome grevas_ceu_partido anel_lua_rubra memoria_engolida'.split(),
     '7a4cd8': 'lamina_rei_vazio elmo_gigante_cinzas couraca_brasas manoplas_cinzas_vivas grevas_sentinela_vazio anel_setimo_sino badalo_silencio frag_fenda'.split(),
+    '4a78c8': 'anel_valdora28 colar_valdora28'.split(), '3f8a58': 'arma_floresta40 anel_floresta40 colar_floresta40'.split(), '8494a0': 'anel_vale55 colar_vale55'.split(),
+    '2fa898': 'arma_cidade70 anel_cidade70 colar_cidade70'.split(), '4a9ae0': 'arma_memorias86 anel_memorias86 colar_memorias86'.split(),
+    'c83420': 'arma_abismo180 elmo_abismo180 couraca_abismo180 luvas_abismo180 botas_abismo180 anel_abismo180 colar_abismo180'.split(),
+    'c4cce8': 'arma_rei300 elmo_rei300 couraca_rei300 luvas_rei300 botas_rei300 anel_rei300 colar_rei300'.split(),
     'd09a3c': 'elmo_guardiao anel_meiodia'.split(), '6a78e0': ['anel_meianoite'], 'd0581c': ['brasa_ancestral']}
 HALO = {k: c for c, L in CONJUNTOS.items() for k in L}      # a cor do halo de cada peça
 def le(f): a = np.asarray(Image.open(f)).astype(np.float32); return a / (65535 if a.max() > 255 else 255)
 def menor(a, n): p = np.dstack([a[..., :3] * a[..., 3:], a[..., 3]]); r = np.dstack([np.asarray(Image.fromarray(p[..., k]).resize((n, n), Image.LANCZOS)) for k in range(4)]); q = np.clip(r[..., 3:], 0, 1); return np.dstack([np.where(q > .003, r[..., :3] / np.maximum(q, 1e-4), 0), q[..., 0]])
 def nitido(a, raio, f): al = a[..., 3]; w = ndimage.gaussian_filter(al, raio) + 1e-4; b = np.dstack([ndimage.gaussian_filter(a[..., k] * al, raio) / w for k in range(3)]); return np.dstack([np.clip(a[..., :3] + (a[..., :3] - b) * f, 0, 1), al])
 # nos colares, o ícone de 128 chega mais perto do pingente: na mochila ele aparece com 26 a 44 pontos, e a corrente comprida o deixava miúdo
-PERTO = {'relicario_sepulcral': .27, 'chave_entre': .24, 'colar_livro_vazio': .27, 'relogio_estante': .14, 'espelho_portador': .25, 'pingente_porta': .24, 'sino_sem_badalo': .30, 'memoria_engolida': .22, 'badalo_silencio': .24}
+PERTO = {'colar_valdora28': .22, 'colar_floresta40': .26, 'colar_vale55': .0, 'colar_cidade70': .24, 'colar_memorias86': .24, 'colar_abismo180': .24, 'colar_rei300': .28, 'relicario_sepulcral': .27, 'chave_entre': .24, 'colar_livro_vazio': .27, 'relogio_estante': .14, 'espelho_portador': .25, 'pingente_porta': .24, 'sino_sem_badalo': .30, 'memoria_engolida': .22, 'badalo_silencio': .24}
 def icone(f, cor_halo, forca=.26, corta=0.0):
     a = le(f); ys, xs = np.nonzero(a[..., 3] > .04)
     if corta: y0 = ys.min() + np.ptp(ys) * corta; a[..., 3] *= np.clip((np.arange(a.shape[0]) - y0) / (np.ptp(ys) * .10), 0, 1)[:, None].astype(np.float32); ys, xs = np.nonzero(a[..., 3] > .04)

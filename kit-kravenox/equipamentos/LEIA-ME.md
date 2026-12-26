@@ -9,7 +9,8 @@ couro, osso velho) e as criaturas do kit. A lista completa das peças está em `
 | `128/` | a mesma, já reduzida e com a nitidez certa para a mochila |
 | `fonte/` | o programa que esculpe (Blender por Python) |
 
-O nome do arquivo é o `id` da peça no jogo. **As 69 peças do pedido estão prontas** (25/12/2026). `folha-*.jpg` mostra cada conjunto: antes, agora e no
+O nome do arquivo é o `id` da peça no jogo. **As 69 peças do primeiro pedido estão prontas** (25/12/2026), e as **27 que faltavam até o nível 300** também (26/12/2026,
+no fim deste guia). `folha-*.jpg` mostra cada conjunto: antes, agora e no
 tamanho da mochila.
 
 Nos nove colares, o `128` chega mais perto do pingente que o `512`: com a corrente inteira, ele sumia na mochila.
@@ -36,3 +37,22 @@ python3 acabamento.py /tmp/e ..
 ```
 
 `$PY` é um Python 3.13 com `bpy numpy scipy scikit-image pillow`.
+
+## As 27 que faltavam até o nível 300 (26/12/2026)
+
+Pedido da conversa do MMO: a escada de 90 a 280 estava certa, mas havia níveis sem peça. Mesmo padrão e mesmas regras das 69.
+
+| Conjunto | Nível | Peças | Arquivo |
+|---|---|---|---|
+| Valdora | 28 | `anel_valdora28` `colar_valdora28` | `fonte/c_regioes.py` |
+| Floresta Morta | 40 | `arma_floresta40` `anel_floresta40` `colar_floresta40` | `fonte/c_regioes.py` |
+| Vale dos Mortos | 55 | `anel_vale55` `colar_vale55` | `fonte/c_regioes.py` |
+| Cidade Submersa | 70 | `arma_cidade70` `anel_cidade70` `colar_cidade70` | `fonte/c_regioes.py` |
+| Rio das Memórias | 86 | `arma_memorias86` `anel_memorias86` `colar_memorias86` | `fonte/c_regioes.py` |
+| Abismo Carmesim | 180 | `arma_` `elmo_` `couraca_` `luvas_` `botas_` `anel_` `colar_abismo180` | `fonte/c_abismo.py` |
+| Rei do Vazio | 300 | `arma_` `elmo_` `couraca_` `luvas_` `botas_` `anel_` `colar_rei300` | `fonte/c_rei.py` |
+
+- **Abismo Carmesim:** vidro negro com brasa só dentro das rachaduras, e tudo em lasca de quina reta. A Noite Vermelha também é preta e vermelha, mas é bicho
+  (casca, chifre, dente): foi assim que os dois conjuntos ficaram diferentes. As botas trazem uma escada de verdade, do bico do pé ao joelho.
+- **Rei do Vazio:** a peça é um buraco com forma de peça. Só a beirada tem luz, e o que falta flutua. Combina com a `lamina_rei_vazio`.
+- Folhas para olhar: `folha-regioes.jpg`, `folha-abismo.jpg`, `folha-rei.jpg` (cada peça em 512 e no tamanho da mochila).
