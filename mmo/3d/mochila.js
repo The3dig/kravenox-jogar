@@ -98,10 +98,11 @@ const Mochila = (() => {
     if (I.kind === 'equip') {
       const pode = C.podeUsar(id), t = troca(id), ver = !t.cur ? '<span class="mo-v up">Espaço vazio: vista!</span>' : t.n > .01 ? '<span class="mo-v up">▲ Melhor que a sua</span>' : t.n < -.01 ? '<span class="mo-v down">▼ Pior que a sua</span>' : '<span class="mo-v">Igual à sua</span>';
       cab = `${nomeR(id, I)}<small>${C.RARITY[I.rar || 0].n} · ${I.slot === 'anel' ? 'Anel' : C.SLOTS[I.slot]} · ${C.acordado(id) ? 'Nv ' + C.nivelItem(id) : `<b class="down">Nv ${C.nivelItem(id)}</b>`}</small>${pode ? ver : `<span class="mo-v down">${I.cls && I.cls !== P.cls ? `Só ${typeof className === 'function' ? className(I.cls, P.gender) : ''} usa` : `Do nível ${C.nivelItem(id)} em diante`}</span>`}`;
-      const ks = [...new Set([...Object.keys(t.a), ...Object.keys(t.t).filter(k => Math.abs(t.t[k]) > .004)])];
-      corpo = `<ul>${ks.map(k => linha(k, t.a[k] || 0, t.t[k] || 0)).join('')}</ul>${t.cur ? `<p class="mo-nt">A seta compara com <b>${C.nameOf(t.cur)}</b>${t.conj ? ', já com o bônus de conjunto' : ''}.</p>` : ''}${C.cresceTxt(I) ? `<p class="mo-nt">${C.cresceTxt(I).replace(/^<br>/, '')}</p>` : ''}${doConj(I)}`;
-      A.push(bt('equip', id, 'Vestir', pode ? '' : 'nao'));
-      if (!I.preso && !I.desafio) { T.push(az('desmontar', id, 'ic_forja', 'Quebrar', `${num(C.poDe(id))} de pó`)); if (n > 1) T.push(az('desmontartodos', id, 'ic_forja', 'Quebrar todas', `${num(C.poBase(id) * n)} de pó`)); }
+      const alheia = !!I.cls && I.cls !== P.cls, ret = typeof Linhagem !== 'undefined' && Linhagem ? Linhagem.retalhos(id) : 0, po1 = q => `${num(q)} de pó${ret ? ` e ${ret * (q === C.poDe(id) ? 1 : n)} retalho${ret * (q === C.poDe(id) ? 1 : n) > 1 ? 's' : ''}` : ''}`;
+      const ks = alheia ? Object.keys(t.a) : [...new Set([...Object.keys(t.a), ...Object.keys(t.t).filter(k => Math.abs(t.t[k]) > .004)])];
+      corpo = `${I.frase && I.linha ? `<p class="mo-q">“${I.frase}”</p>` : ''}<ul>${ks.map(k => alheia ? linha(k, t.a[k] || 0) : linha(k, t.a[k] || 0, t.t[k] || 0)).join('')}</ul>${alheia && ret ? '<p class="mo-nt">Peça de outro herói: venda para outro jogador ou quebre. Com os <b>Retalhos</b>, o <b>Ferreiro Doran</b> faz uma peça sua.</p>' : ''}${t.cur && !alheia ? `<p class="mo-nt">A seta compara com <b>${C.nameOf(t.cur)}</b>${t.conj ? ', já com o bônus de conjunto' : ''}.</p>` : ''}${C.cresceTxt(I) ? `<p class="mo-nt">${C.cresceTxt(I).replace(/^<br>/, '')}</p>` : ''}${doConj(I)}`;
+      if (alheia && ret) A.push(bt('desmontar', id, `Quebrar<small>dá ${po1(C.poDe(id))}</small>`)); else A.push(bt('equip', id, 'Vestir', pode ? '' : 'nao'));
+      if (!I.preso && !I.desafio) { if (!(alheia && ret)) T.push(az('desmontar', id, 'ic_forja', 'Quebrar', po1(C.poDe(id)))); if (n > 1) T.push(az('desmontartodos', id, 'ic_forja', 'Quebrar todas', po1(C.poBase(id) * n))); }
     } else if (I.kind === 'carta') {
       arte = carta(I, id); const NV = { 1: 'Simples', 2: 'Forte', 3: 'Invocada', 4: 'Suprema' }, onde = Object.keys(C.SLOTS).filter(sl => P.equip[sl] && doSlot(I, sl));
       cab = `${nomeR(id, I)}<small>${I.mestre ? `<b class="mestre">Carta de Mestre</b>` : I.fusao ? 'Fundida pela Zaíra' : NV[I.tier || 1]} · encaixa em ${(I.cslot === 'anel' ? 'Anel' : C.SLOTS[I.cslot] || I.cslot).toLowerCase()}</small><span class="mo-v num">${C.cTxt(I)}</span>`;
@@ -116,6 +117,7 @@ const Mochila = (() => {
       if (I.use || I.heal || I.spH) { const on = C.naBarra('i:' + id); T.push(az('hot', id, 'ic_alfinete', on ? 'Tirar do atalho' : 'Pôr no atalho')); }
     }
     if (I.sell > 0 && I.use !== 'pot') { T.push(az('sell1', id, 'ic_moedas', n > 1 ? 'Vender 1' : 'Vender', num(I.sell))); if (n > 1) T.push(az('sellall', id, 'ic_moedas', 'Vender todas', num(I.sell * n))); }
+    if (typeof Leilao !== 'undefined' && Leilao.pode(id)) T.push(az('leilao', id, 'ic_balanca', 'Leilão', num(Leilao.preco(id))));
     if (I.kind !== 'ninho' && I.kind !== 'montaria') T.push(az('ondecai', id, 'ic_lanterna', 'Quem solta'));
     if (I.kind !== 'montaria') T.push(az('trash', id, 'ic_proibido', 'Destruir', '', 'mal'));
     return ficha(arte, cab, corpo, A.join('') + `<div class="mo-azs">${T.join('')}</div>`);
@@ -140,7 +142,7 @@ const Mochila = (() => {
     const g = w.querySelector('.mo-gr'), d = w.querySelector('.mo-dr'), y = g ? g.scrollTop : 0, dy = d && w.dataset.sel === String(C.sel) ? d.scrollTop : 0, ch = C.tab + '|' + cabe, mesma = w.dataset.ch === ch; w.classList.add('mo'); w.dataset.ch = ch; w.dataset.sel = String(C.sel);
     const lado = !C.sel ? resumo() : C.sel.startsWith('eq:') ? vestida(C.sel.slice(3)) : C.sel.startsWith('set:') ? conjunto(C.sel.slice(4)) : P.inv[C.sel] > 0 ? guardada(C.sel) : resumo();
     w.innerHTML = `<div class="mo-b"><header><h2>Mochila</h2><span class="mo-cr">${ic('ic_moedas')}<b>${num(P.zeny)}</b></span><span class="mo-k"></span>
-      <button data-a="ondecai">${ic('ic_lanterna')}<span>Onde cai?</span></button><button data-a="trade">${ic('btn_trocar')}<span>Trocar</span></button><button data-a="stall">${ic('btn_banca')}<span>${C.banca ? 'Fechar banca' : 'Abrir banca'}</span></button><button class="mo-x" data-a="close" aria-label="Fechar">✕</button></header>
+      <button data-a="leilao">${ic('ic_balanca')}<span>Leilão</span></button><button data-a="ondecai">${ic('ic_lanterna')}<span>Onde cai?</span></button><button data-a="trade">${ic('btn_trocar')}<span>Trocar</span></button><button data-a="stall">${ic('btn_banca')}<span>${C.banca ? 'Fechar banca' : 'Abrir banca'}</span></button><button class="mo-x" data-a="close" aria-label="Fechar">✕</button></header>
       <div class="mo-m">${heroi()}${grade()}${lado}</div></div>`;
     const g2 = w.querySelector('.mo-gr'), d2 = w.querySelector('.mo-dr'); if (g2 && mesma) g2.scrollTop = y; if (d2) d2.scrollTop = dy;
   }
