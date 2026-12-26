@@ -1,6 +1,6 @@
 # Os bichos do céu do Reino Quebrado Online (25/12/2026): só enfeite, passam voando no alto, brigam entre si e rugem. Criados para o jogo.
 # Asas abertas na horizontal e longe do corpo (o jogo bate as asas por região), pernas recolhidas, cauda reta para trás.
-#   $PY ceu.py dragao|grifo|aguia|gargula --saida=/tmp/x.png [--lado=-30 --cima=20 --w=900 --h=600 --am=10]     a foto
+#   $PY ceu.py dragao|grifo|aguia|gargula|corvo --saida=/tmp/x.png [--lado=-30 --cima=20 --w=900 --h=600 --am=10]     a foto
 #   $PY ceu.py dragao --glb=/tmp/dragao.glb --altura=2.2 --tri=6000 --textura=512 --relevo=0                    o modelo leve
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -135,8 +135,19 @@ def gargula():
     for l in (-1, 1): objeto('braco_', solta([lado_(b, l) for b in BR]), pe); objeto('membrana_', lado_(couro(VE), l), m_estatua('#1c1b20', '#56545c', '#a8a6b0', musgo=.45))
 
 
+def corvo():
+    """o corvo do Rei das Asas: penas de noite desfiadas na garganta, bico grosso entreaberto, olhos claros. Asas erguidas (a mascote do Quadros do Cisma)"""
+    V = Volume((-.40, -1.10, -.40), (.40, .92, .46), fino); V.tubo([(0, -.54, .10), (0, -.20, .02), (0, .26, .02), (0, .74, .04)], [.150, .222, .170, .065], .06); V.bola((0, -.26, -.06), (.175, .32, .175), .10); V.tubo([(0, -.50, .12), (0, -.72, .21)], [.150, .120], .06); V.bola((0, -.81, .235), (.112, .152, .104), .05); V.bola((0, -.925, .215), (.066, .070, .058), .05)
+    for l in (-1, 1): V.tubo([(.026 * l, -.955, .272), (.074 * l, -.885, .298), (.100 * l, -.79, .296), (.092 * l, -.70, .276)], [.011, .024, .022, .010], .02, 10); V.bola((.084 * l, -.885, .252), (.030, .034, .024), .012, True); V.bola((.17 * l, -.18, .10), (.11, .20, .09), .07); V.bola((.10 * l, .30, -.12), (.07, .17, .09), .05)
+    V.D += .009 * V.ruido(.09, 4, 3); objeto('corpo_', V.malha({'tom': np.zeros(V.n, F)}), penugem('#020206', '#12102a', '#5a4cb0', '#020206', '#12102a', '#5a4cb0', esc=20.0)); desf = m_pena_longa('#030308', '#16132e', '#0a0818', '#4a4090', .15)
+    S, E, W, H = (.15, -.16, .14), (.54, .02, .24), (.88, -.18, .25), (1.14, -.08, .22); L, C, A = asa_de_penas(S, E, W, H, .62, comp=(1.16, 1.38, 1.46, 1.44, 1.36, 1.26, 1.16, 1.06, 1.0, .95), larg=.122); a = math.radians(-46); R = np.array(((math.cos(a), 0, math.sin(a)), (0, 1, 0), (-math.sin(a), 0, math.cos(a))), F); ergue = lambda m: (((np.asarray(m[0], F) - np.array(S, F)) @ R.T + np.array(S, F)), m[1], m[2]); lados = lambda Q: Q + [espelha(q) for q in Q]
+    T = [pena_ave((.016 * g, .60, .05), (math.sin(math.radians(g * 6.5)) * (.86 - .05 * abs(g)), .60 + math.cos(math.radians(g * 6.5)) * (.86 - .06 * abs(g)), .02 - .012 * abs(g)), .105, 0, .10) for g in (3, -3, 2, -2, 1, -1, 0)]; G_ = [pena_ave((math.sin(q) * .10, -.62 - .05 * k, .10 + .05 * k - abs(math.sin(q)) * .02), (math.sin(q) * .20, -.40 - .04 * k, -.10 + .05 * k + (1 - math.cos(q)) * .10), .042, 0, .2) for k in range(3) for q in np.linspace(-1.5, 1.5, 9)]; objeto('longas', penas(lados([ergue(q) for q in L]) + T), desf); objeto('cobertas', penas(lados([ergue(q) for q in C]) + G_), m_pena_longa('#05050c', '#1e1a40', '#2e2860', '#6a5cc0', .10)); br = ergue(A.malha({'tom': np.zeros(A.n, F)})); [objeto('braco_', lado_(br, l), penugem('#020206', '#12102a', '#5a4cb0', '#020206', '#12102a', '#5a4cb0')) for l in (-1, 1)]
+    bi = m_ferro('#0c0b10', '#2a2734', '#9a92b8', rug=(.28, .46), metal=.3); objeto('bico', solta([tubo_([(0, -.935, .238), (0, -1.075, .236), (0, -1.215, .186), (0, -1.262, .112)], [.060, .052, .034, .004], 14, 9), tubo_([(0, -.930, .188), (0, -1.060, .152), (0, -1.165, .118)], [.040, .029, .005], 11, 7)]), bi); [bola_de_luz((.080 * l, -.892, .253), (.021, .026, .019), m_luz('#efe8ff', 4.5), (0, 0, 0)) for l in (-1, 1)]
+    P, U = zip(*[pe_de_ave(l, (.10, .38, -.17), (.095, .60, -.19), .024, .12, .08) for l in (-1, 1)]); objeto('patas', solta(sum(P, [])), bi); objeto('unhas', solta(sum(U, [])), bi)
+
+
 PENAS = dict(longas=(30, 1), cobertas=(30, 1), juba=(30, 1), braco_=(.35, .5), bico=(.5, 1.6), olho_=(.4, 1.2), pupila=(.3, .6), patas=(.8, .8), unhas=(2.5, .5), orelhas=(3, .8), tufo=(.5, .5), cauda_=(.4, .5))
-PESO = {'dragao': dict(corpo_=(1.7, 1.6), cauda_=(.8, .7), ossos_=(3.0, .6), leme=(1.0, .4), braco_=(1.2, .6), garra_=(1.0, .4), membrana_=(.9, .8)), 'aguia': dict(PENAS, corpo_=(1.0, 1.8)), 'grifo': dict(PENAS, corpo_=(1.2, 1.7)), 'gargula': dict(corpo_=(1.8, 1.6), pontas=(3.0, .7), braco_=(1.2, .6), membrana_=(.9, .8))}
-{'dragao': dragao, 'aguia': aguia, 'grifo': grifo, 'gargula': gargula}[QUEM](); importancia(**PESO.get(QUEM, {}))
-if not LEVE: vitrine((0, .4, .1), 3.0, .50, c_borda='#c8d8ff', c_borda2='#ff9a70', mundo='#3a4258', f_mundo=.7)
-fotografa(arg('saida', '/tmp/ceu.png'), int(arg('w', '900')), int(arg('h', '620')), (0, .6, .15), float(arg('vista', '4.6')), int(arg('am', '10')), float(arg('lado', '-32')), float(arg('cima', '26')), .35, 'AgX')
+PESO = {'dragao': dict(corpo_=(1.7, 1.6), cauda_=(.8, .7), ossos_=(3.0, .6), leme=(1.0, .4), braco_=(1.2, .6), garra_=(1.0, .4), membrana_=(.9, .8)), 'aguia': dict(PENAS, corpo_=(1.0, 1.8)), 'grifo': dict(PENAS, corpo_=(1.2, 1.7)), 'corvo': dict(PENAS, corpo_=(1.0, 1.8)), 'gargula': dict(corpo_=(1.8, 1.6), pontas=(3.0, .7), braco_=(1.2, .6), membrana_=(.9, .8))}
+{'dragao': dragao, 'aguia': aguia, 'grifo': grifo, 'gargula': gargula, 'corvo': corvo}[QUEM](); importancia(**PESO.get(QUEM, {}))
+if not LEVE: vitrine((0, .4, .1), 3.0, .50, c_borda='#c8d8ff', c_borda2='#ff9a70', mundo='#3a4258', f_mundo=.7) if QUEM != 'corvo' else vitrine((0, 0, .3), 3.0, float(arg('luz', '1.0')), c_borda='#c4d0ff', c_borda2='#a88aff', mundo='#4a5070', f_mundo=.9)
+fotografa(arg('saida', '/tmp/ceu.png'), int(arg('w', '900')), int(arg('h', '620')), tuple(float(q) for q in arg('alvo', '0,.6,.15').split(',')), float(arg('vista', '4.6')), int(arg('am', '10')), float(arg('lado', '-32')), float(arg('cima', '26')), .35, 'AgX')
