@@ -1,63 +1,17 @@
-// Kravenox Plataforma: guarda o jogo no aparelho para abrir sem internet e sem gastar dados.
-// Segue o guia "Jogos do Kravenox sem internet":
-// - Página: abre pela cópia guardada; a internet tem no máximo 2,5 s para entregar a versão nova.
-// - Arquivos fixos (three.js, músicas, ícones, fontes): baixados uma vez só e guardados numa caixa
-//   que NÃO é apagada quando sai versão nova. Versão nova baixa só a página (~100 KB).
-const VERSAO = new URL(location.href).searchParams.get('v') || 'v1';
-const PAGINA = 'kravenox-plataforma-' + VERSAO;          // muda a cada versão
-const ARQUIVOS = 'kravenox-plataforma-arquivos-1';        // fica entre versões
-const PAGINA_URLS = ['./', 'index.html'];
-const ARQUIVOS_URLS = ['three.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  ...['title', 'abismo', 'vila', 'floresta', 'masmorra', 'vale', 'chefe', 'vitoria', 'gameover'].map(n => '../rpg/music/' + n + '.m4a')];
-const FONTES = 'https://fonts.googleapis.com/css2?family=Lilita+One&family=Baloo+2:wght@500;700;800&display=swap';
-
-self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const pag = await caches.open(PAGINA);
-    await Promise.all(PAGINA_URLS.map(u => fetch(u, { cache: 'no-store' }).then(r => r.ok && pag.put(u, r)).catch(() => {})));
-    const arq = await caches.open(ARQUIVOS);
-    // cada arquivo separado: se um falhar, os outros continuam; o que já está guardado não baixa de novo
-    await Promise.all(ARQUIVOS_URLS.map(async u => { if (await arq.match(u)) return; try { await arq.add(u); } catch (err) {} }));
-    try { if (!(await arq.match(FONTES))) await arq.put(FONTES, await fetch(new Request(FONTES, { mode: 'no-cors' }))); } catch (err) {}
-  })());
-  self.skipWaiting();
-});
-
-// Ao ativar uma versão nova: apaga só as páginas antigas (os arquivos grandes ficam) e recarrega o app aberto.
-self.addEventListener('activate', e => { e.waitUntil((async () => {
-  const velhas = (await caches.keys()).filter(k => k.startsWith('kravenox-plataforma-') && k !== PAGINA && k !== ARQUIVOS);
-  const tinhaVersao = velhas.some(k => !k.startsWith('kravenox-plataforma-arquivos-'));
-  await Promise.all(velhas.map(k => caches.delete(k)));
-  await self.clients.claim();
-  if (tinhaVersao) for (const c of await self.clients.matchAll({ type: 'window' })) { try { c.navigate(c.url.split('?')[0] + '?u=' + Date.now()); } catch (err) {} }
-})()); });
-
-const comPrazo = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
-
+// Kravenox Plataforma no aparelho: abre na hora pela cópia guardada, com ou sem internet. Quando sai versão nova, ela é baixada inteira por trás e só então troca.
+// CODIGO troca todo de uma vez; em ARTE cada arquivo leva a marca do que tem dentro: o que não mudou nunca é baixado de novo.
+const V = '21baa920', CODIGO = ['base.js', 'desenho.js', 'index.html', 'jogo.js', 'manifest.webmanifest', 'mundo.js', 'textos.js', 'ui.js'], ARTE = {'arte/alegreya.ttf': '2dd03b40', 'arte/cinzel.ttf': '060d1bc0', 'arte/eco.json': '3b6a0321', 'arte/eco.webp': '31df010c', 'arte/kx0.json': 'e2e56c28', 'arte/kx0.webp': '1938014c', 'arte/kx1.json': 'e2e56c28', 'arte/kx1.webp': '1938014c', 'arte/larva.json': 'ce3d5d0e', 'arte/larva.webp': '8f5ad6df', 'arte/larvamae.json': 'a2d0221c', 'arte/larvamae.webp': 'ee6ecdc9', 'arte/longa.json': 'e02edefe', 'arte/longa.webp': '01fd550c', 'arte/obj.json': 'dbd19e5c', 'arte/obj.webp': '14d6ed4b', 'arte/soberano.webp': '2a4d0980', 'arte/titulo.webp': '799d382d', 'arte/ui/botao_cinza.webp': '9a236203', 'arte/ui/botao_escuro.webp': '46f23a01', 'arte/ui/botao_ouro.webp': '776ffb6b', 'arte/ui/botao_redondo.webp': 'e663a139', 'arte/ui/botao_vermelho.webp': '0f6f2024', 'arte/ui/cartao.webp': '8aea3c71', 'arte/ui/cartao_ouro.webp': '3d339683', 'arte/ui/comecar.webp': 'd5951467', 'arte/ui/divisa.webp': '984d573d', 'arte/ui/fita.webp': '212c443c', 'arte/ui/garras.webp': 'b66e6655', 'arte/ui/ic_casca.webp': '09fd47f8', 'arte/ui/ic_centelha.webp': 'bf0567fc', 'arte/ui/ic_garra.webp': 'b66e6655', 'arte/ui/ic_lamina.webp': '4e1de892', 'arte/ui/ic_maldicao.webp': 'c8a2eea6', 'arte/ui/ic_mudo.webp': '45c51f7e', 'arte/ui/ic_passo.webp': 'ce1b1123', 'arte/ui/ic_som.webp': '9c4247d0', 'arte/ui/ic_vigor.webp': 'c7542c90', 'arte/ui/logo.webp': 'efb12b2a', 'arte/ui/medalha.webp': '2933d271', 'arte/ui/memoria.webp': 'cd99b6d2', 'arte/ui/moeda.webp': '53cf86a4', 'arte/ui/painel.webp': '75eeb2cd', 'arte/ui/pulo.webp': '173e7466', 'arte/ui/rosto.webp': 'caa2b7dc', 'arte/ui/vendedora.webp': '7a33e8a8', 'fases/1.json': 'd8c84342', 'fases/1.txt': '44784a9a', 'fases/1/0_0.webp': 'dd7a295e', 'fases/1/0_15.webp': '0fdc5eee', 'fases/1/112_0.webp': 'c64dbc9f', 'fases/1/112_15.webp': '708c6fb2', 'fases/1/128_0.webp': '466282df', 'fases/1/128_15.webp': '2d5e0441', 'fases/1/144_0.webp': '6e1b249c', 'fases/1/144_15.webp': 'c757dc7d', 'fases/1/160_0.webp': '3032256e', 'fases/1/160_15.webp': '9628dc10', 'fases/1/16_0.webp': 'eb56420c', 'fases/1/16_15.webp': '51d43341', 'fases/1/176_0.webp': '1ba7e5a2', 'fases/1/176_15.webp': '75b078f3', 'fases/1/32_0.webp': '52dc29a7', 'fases/1/32_15.webp': '5a8ad360', 'fases/1/48_0.webp': 'f0fe63b7', 'fases/1/48_15.webp': 'bebaddd0', 'fases/1/64_0.webp': '740e972f', 'fases/1/64_15.webp': '9fd86c2f', 'fases/1/80_0.webp': '853cfcbc', 'fases/1/80_15.webp': '603ff098', 'fases/1/96_0.webp': 'ceab564e', 'fases/1/96_15.webp': '57317272', 'fases/1/frente.webp': 'e424d7d0', 'fases/1/fundo-a.webp': 'c1114615', 'fases/1/fundo-b.webp': '797bae3d', 'icon-180.png': '29675957', 'icon-192.png': '127aa521', 'icon-512.png': '90134262', 'som/acerto1.mp3': '6565bd10', 'som/acerto2.mp3': '166d5099', 'som/acerto3.mp3': 'd3d010bd', 'som/batida.mp3': 'e77d8c74', 'som/chefe.mp3': '4680bf66', 'som/colocar.mp3': '32d5b963', 'som/corte1.mp3': 'c19cf6b4', 'som/corte2.mp3': '7d1c1a9b', 'som/corte3.mp3': '73850737', 'som/cura.mp3': '558609c3', 'som/dano.mp3': '3bbaf4f5', 'som/escudo.mp3': 'd2b9a4ca', 'som/esmagamento.mp3': '973dd625', 'som/estouro.mp3': '77c93f71', 'som/gema.mp3': '8010ce51', 'som/mus-abismo.mp3': '587f184c', 'som/mus-chefe.mp3': '246d0bdb', 'som/mus-gameover.mp3': '9a2d47db', 'som/mus-title.mp3': 'a0ce2235', 'som/nivel.mp3': '836f60c3', 'som/onda.mp3': '85f9977f', 'som/raio1.mp3': 'e311f3b8', 'som/raio2.mp3': '2ecf0c18'}, PAG = 'kx-plat-pagina-' + V, FIXO = 'kx-plat-arte', RAIZ = new URL('./', location.href);
+const nome = u => decodeURIComponent(u.pathname.startsWith(RAIZ.pathname) ? u.pathname.slice(RAIZ.pathname.length) : ''), chave = n => new URL(n + '?h=' + ARTE[n], RAIZ).href;
+self.addEventListener('install', e => { e.waitUntil((async () => { const c = await caches.open(PAG); await Promise.all(CODIGO.map(async n => { const r = await fetch(new URL(n + '?v=' + V, RAIZ), { cache: 'no-store' }); if (!r.ok) throw new Error(n); await c.put(new URL(n, RAIZ).href, r); })); await self.skipWaiting(); })()); });
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if ((k.startsWith('kx-plat-') && k !== PAG && k !== FIXO) || k.startsWith('kravenox-plataforma-')) await caches.delete(k);
+  const c = await caches.open(FIXO), bons = new Set(Object.keys(ARTE).map(chave)); for (const q of await c.keys()) if (!bons.has(q.url)) await c.delete(q); await self.clients.claim();
+})()));
+async function arte(n) { const c = await caches.open(FIXO), k = chave(n), v = await c.match(k); if (v) return v; const r = await fetch(k); if (r.ok && r.status === 200) await c.put(k, r.clone()); return r; }
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/plataforma/') || url.pathname.endsWith('/plataforma/index.html');
-  if (isPage) {
-    // da internet quando ela responde rápido; lenta (franquia acabada) ou cortada, a cópia guardada em 2,5 s
-    const rede = fetch(req, { cache: 'no-store' }).then(async r => { if (r.ok) { const c = await caches.open(PAGINA); await c.put('index.html', r.clone()); } return r; });
-    e.waitUntil(rede.then(() => {}, () => {}));   // chamado na hora do evento, fora do async
-    e.respondWith((async () => {
-      const guardada = (await caches.match('index.html', { cacheName: PAGINA })) || (await caches.match('index.html')) || (await caches.match('./'));
-      if (!guardada) { try { return await rede; } catch (err) { return Response.error(); } }
-      try { const r = await comPrazo(rede, 2500); return (r && r.ok) ? r : guardada; } catch (err) { return guardada; }
-    })());
-    return;
-  }
-  if (url.pathname.endsWith('version.json')) return;   // a página já põe prazo nele
-  const mine = url.origin === location.origin && (url.pathname.includes('/plataforma/') || url.pathname.includes('/rpg/music/'));
-  const fonte = url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com');
-  if (!mine && !fonte) return;
-  e.respondWith((async () => {
-    const hit = await caches.match(req, { ignoreSearch: mine });
-    if (hit) return hit;
-    const rede = fetch(req).then(async r => { if (r.ok || r.type === 'opaque') { const c = await caches.open(ARQUIVOS); await c.put(req, r.clone()); } return r; });
-    if (fonte) { const r = await comPrazo(rede.catch(() => null), 2500); return r || Response.error(); }  // fonte lenta não trava a tela
-    try { return await rede; } catch (err) { return Response.error(); }
-  })());
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(RAIZ.pathname)) return; const n = nome(u);
+  if (n === '__versao') { e.respondWith(new Response(V)); return; } if (n === 'version.json' || n.startsWith('antiga/')) return;
+  if (n === '' || CODIGO.includes(n)) e.respondWith((async () => { const c = await caches.open(PAG); return (await c.match(new URL(n || 'index.html', RAIZ).href)) || fetch(e.request); })()); else if (ARTE[n]) e.respondWith(arte(n));
 });
+// a página pede para guardar o que falta, uma coisa por vez, para a fase abrir sem internet
+self.addEventListener('message', e => { const l = e.data && e.data.guarda; if (l) e.waitUntil((async () => { for (const n in ARTE) if (l.some(p => n.startsWith(p))) { try { await arte(n); } catch (x) { return; } } })()); });
