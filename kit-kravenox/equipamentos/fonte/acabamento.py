@@ -17,6 +17,7 @@ CONJUNTOS = {'3f9d72': SEPULCRAL, '3f7fc0': CORRENTES,
     '4a78c8': 'anel_valdora28 colar_valdora28'.split(), '3f8a58': 'arma_floresta40 anel_floresta40 colar_floresta40'.split(), '8494a0': 'anel_vale55 colar_vale55'.split(),
     '2fa898': 'arma_cidade70 anel_cidade70 colar_cidade70'.split(), '4a9ae0': 'arma_memorias86 anel_memorias86 colar_memorias86'.split(),
     'c83420': 'arma_abismo180 elmo_abismo180 couraca_abismo180 luvas_abismo180 botas_abismo180 anel_abismo180 colar_abismo180'.split(),
+    'd8301c': ['krav20_capacete'], 'ffc05a': ['thor20_capacete'], '6aa4e6': ['lyra20_capacete'], '7c56e8': ['sera20_capacete'], '7cc060': ['erya20_capacete'], 'c08ca8': ['mae20_capacete'],      # os seis heróis, faixa 1
     'c4cce8': 'arma_rei300 elmo_rei300 couraca_rei300 luvas_rei300 botas_rei300 anel_rei300 colar_rei300'.split(),
     'd09a3c': 'elmo_guardiao anel_meiodia'.split(), '6a78e0': ['anel_meianoite'], 'd0581c': ['brasa_ancestral']}
 HALO = {k: c for c, L in CONJUNTOS.items() for k in L}      # a cor do halo de cada peça

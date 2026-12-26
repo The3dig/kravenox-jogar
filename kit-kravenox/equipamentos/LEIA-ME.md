@@ -56,3 +56,19 @@ Pedido da conversa do MMO: a escada de 90 a 280 estava certa, mas havia níveis 
   (casca, chifre, dente): foi assim que os dois conjuntos ficaram diferentes. As botas trazem uma escada de verdade, do bico do pé ao joelho.
 - **Rei do Vazio:** a peça é um buraco com forma de peça. Só a beirada tem luz, e o que falta flutua. Combina com a `lamina_rei_vazio`.
 - Folhas para olhar: `folha-regioes.jpg`, `folha-abismo.jpg`, `folha-rei.jpg` (cada peça em 512 e no tamanho da mochila).
+
+## Equipamento de cada herói (a partir do nível 20)
+
+O Rone (26/12/2026): "Equipamento não pode ser genérico senão perde a graça". Do nível 20 em diante cada herói tem o seu, e a regra é dar para saber de quem é
+**só pela sombra** do ícone. Amostra pronta: um capacete por herói (`folha-herois-amostra.jpg`), em `fonte/c_h20.py`. Os ids são `<herói>20_<peça>`.
+
+| Herói | Linguagem (para todas as peças dele) | Amostra |
+|---|---|---|
+| Kravenox | casca negra em lascas, espinhos tortos e sem simetria, vermelho só na rachadura | `krav20_capacete` Crista de Breu |
+| Thornox | pedra talhada a goiva, ouro gasto em raios de sol, simétrico e pesado | `thor20_capacete` Elmo do Amanhecer |
+| Lyra (criança) | lã, fita e laço; de metal, só um fio de prata; nomes bordados em sinais inventados | `lyra20_capacete` Laço da Memória |
+| Seraphyne | penas negras para trás, meia-lua fina, vidro violeta e geada | `sera20_capacete` Tiara de Pena Negra |
+| Erya (criança) | galho e folha de verdade, crescendo para os lados; nada polido | `erya20_capacete` Coroa de Folhas |
+| A Mãe | pano de casa por baixo, ferro remendado por cima, costura e rebite à vista, corrente e chave | `mae20_capacete` Lenço de Ferro |
+
+O lote grande (as sete peças de cada um, e as faixas 40, 60 e 85) só depois que o Rone aprovar a amostra.
