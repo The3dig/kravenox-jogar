@@ -1,6 +1,6 @@
 'use strict';
 // Kravenox Plataforma · as palavras: formas, fases e loja. O texto das fases é do livro (Reino Quebrado, Livro I).
-const FEITAS = 8;      // quantas fases vão para o ar (monta_fase.py acerta)
+const FEITAS = 10;      // quantas fases vão para o ar (monta_fase.py acerta)
 const VERSAO = '2026-12-26 · ' + FEITAS + ' de 16 fases';
 // as dez formas do kit (folha do Rone); cada uma traz um poder
 const FORMAS = ['Despertar Frágil', 'Essência Retornando', 'Espinhos Aflorados', 'Sede de Poder', 'Corrupção Crescente', 'Vontade do Abismo', 'Forma Corrompida', 'Asas do Cisma', 'Poder Terrível', 'Soberano do Reino Quebrado'];
