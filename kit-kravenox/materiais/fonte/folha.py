@@ -1,0 +1,12 @@
+# A folha dos nove materiais, com nome, lugar e lenda.   python3 folha.py PASTA_DAS_FONTES      (lê ../512 e ../128, escreve ../folha.jpg)
+import os, sys, textwrap
+from PIL import Image, ImageDraw, ImageFont
+K = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); FT = sys.argv[1]; W, H, C = 350, 470, 5
+L = [('osso_oco', 'Osso Oco', 'Catacumbas', 'Leve como se nunca tivesse tido peso.'), ('pluma_acorrentada', 'Pluma Acorrentada', 'Prisão entre Mundos', 'A corrente é mais velha que a pluma.'), ('pena_espinho', 'Pena de Espinho', 'Cidade dos Espinhos', 'Fura quem arranca. É justo.'), ('pena_tinta', 'Pena Molhada de Tinta', 'Biblioteca do Fim', 'Se encostar no papel, escreve sozinha o seu nome. E risca.'), ('cinza_ninho', 'Cinza de Ninho', 'Fendas do Vazio', 'Ainda tem cheiro de palha e de ovo.'), ('pena_breu', 'Pena de Breu', 'Abismo', 'Some na sua mão quando você não olha.'), ('pena_estelar', 'Pena Estelar', 'Estrada entre as Estrelas', 'Fria. Brilha só para quem está perdido.'), ('lembranca_ninho', 'Lembrança de Ninho', 'Rio das Memórias', 'Quem segura lembra de um lugar quente onde nunca esteve.'), ('pena_sem_nome', 'Pena sem Nome', 'Mundo sem Nome', 'Nenhuma cor. Nenhuma sombra. Pesa como uma promessa.')]
+tit, nom, tx = (ImageFont.truetype(os.path.join(FT, f), t) for f, t in (('cinzel.ttf', 40), ('cinzel.ttf', 23), ('alegreya-sans-bold.ttf', 20))); s = Image.new('RGB', (C * W + 40, 90 + 2 * H + 16), (24, 20, 33)); d = ImageDraw.Draw(s); d.text((34, 24), 'O que restou das irmãs', font=tit, fill=(240, 214, 158))
+for i, (n, nome, onde, lenda) in enumerate(L):
+    x, y = 20 + i % C * W + (W // 2 if i >= C else 0), 90 + i // C * H; d.rounded_rectangle((x + 6, y + 4, x + W - 6, y + H - 8), 14, fill=(33, 28, 45), outline=(78, 64, 104)); a = Image.open(f'{K}/512/{n}.webp').convert('RGBA').resize((300, 300), 1); s.paste(a, (x + 25, y + 14), a); b = Image.open(f'{K}/128/{n}.webp').convert('RGBA').resize((44, 44), 1); s.paste(b, (x + W - 62, y + 14), b); yy = y + 322
+    for l in textwrap.wrap(nome, 22): d.text((x + W / 2, yy), l, font=nom, fill=(246, 232, 204), anchor='ma'); yy += 28
+    d.text((x + W / 2, yy + 2), onde, font=tx, fill=(168, 150, 206), anchor='ma'); yy += 32
+    for l in textwrap.wrap(lenda, 36): d.text((x + W / 2, yy), l, font=tx, fill=(212, 204, 224), anchor='ma'); yy += 22
+s.save(f'{K}/folha.jpg', quality=89, optimize=True); print(s.size)
