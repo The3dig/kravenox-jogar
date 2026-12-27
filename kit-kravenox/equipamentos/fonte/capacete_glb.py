@@ -101,7 +101,7 @@ def _sem_pescoco(n, v): w = v.copy(); w[:, 2] -= 9.0 * ((v[:, 2] < -.45) & (n ==
 sys.path.insert(0, os.path.join(AQ, '..', '..', 'reliquias', 'fonte'))
 ACO, OURO, FERRO = _m('m_ferro', '#23262c', '#5a6068', '#e6ebf2', rug=(.20, .40)), _m('m_ouro', '#6e420e', '#cc8a26', '#ffd070', zinabre=.05), _m('m_ferro', '#120c0c', '#3a2a28', '#b8a098', rug=(.25, .5))
 G_ = dict(ELMO_, dois_lados=True, z0=.24, fora=('breu', 'sphere', 'fenda', 'furo'), heroi='todos', janela=dict(ang=61, topo=-.05, fundo=-.66), vox=.030, fecha=.030, folga=.035, sai=.80, metal=.16, claro=.74, sat=1.3, brilho=1.0, rima=ACO)      # os que servem em qualquer herói
-BOCA_ = dict(G_, tinta={'faixas': 3.2}, casca=('elmo',), avesso=('faixas',), ajeita=_sem_pescoco, cota={'casca': 1100, 'faixas': 460, 'linha': 200, 'rima': 460}, r_rima=.034, metal=.10, claro=1.0, rima=_m('m_couro', '#0c0c10', '#2a2a30', '#6a6a74'))
+BOCA_ = dict(G_, tinta={'faixas': 3.2, 'linha': 4.0}, casca=('elmo',), avesso=('faixas',), ajeita=_sem_pescoco, cota={'casca': 1100, 'faixas': 460, 'linha': 200, 'rima': 460}, r_rima=.034, metal=.10, claro=1.0, rima=_m('m_couro', '#0c0c10', '#2a2a30', '#6a6a74'))
 CFG = {
     'coroa_sepulcral': dict(z0=.74, esc=(1.46, 1.17, 1.28), fora=('caveira', 'cranio', 'sphere', 'osso', 'dentes', 'mandibula'), heroi='todos', molda=_anel(.05, .97), avesso=('coroa',), cota={'coroa': 1900, 'pedra': 30, 'engaste': 180}, metal=.35, claro=1.0, sat=1.3, brilho=1.0, folga=.03),
     'elmo_entre': dict(G_, casca=('chapas',), toco={'grade': .17}, cota={'casca': 1100, 'grade': 420, 'rima': 420}),
@@ -110,9 +110,9 @@ CFG = {
     'elmo_semrosto': dict(G_, janela=dict(ang=61, topo=.035, fundo=-.66), fora=('breu', 'sphere', 'espelho'), casca=('chapas',), avesso=('aros',), cota={'casca': 1000, 'aros': 820, 'pano': 60, 'rima': 380}, metal=.30, sat=1.15, claro=.66),
     'elmo_escolha': dict(G_, janela=dict(ang=61, topo=.015, fundo=-.66), casca=('chapas',), avesso=('asa',), cota={'casca': 1000, 'asa': 330, 'chifre': 90, 'ouro': 420, 'rima': 360}, rima=OURO, metal=.15, claro=.92),
     # a máscara fica na boca e os olhos ficam livres: as duas cabeças do jogo têm a boca em alturas diferentes, por isso são dois arquivos
-    'elmo_sem_boca': dict(BOCA_, reto=-1.05, heroi='gente', molda=_boca(.62), janela=dict(ang=61, topo=-.05, fundo=-.66, mascara=-1.16, frente=-1.62)),
+    'elmo_sem_boca': dict(BOCA_, claro=1.25, reto=-1.05, heroi='gente', molda=_boca(.62), janela=dict(ang=61, topo=-.05, fundo=-.66, mascara=-1.16, frente=-1.62)),
     'elmo_sem_boca_fera': dict(BOCA_, reto=-.95, peca='elmo_sem_boca', heroi='fera', molda=_boca(.42), janela=dict(ang=61, topo=-.05, fundo=-.66, mascara=-1.00, frente=-1.46)),
-    'elmo_eclipse': dict(G_, casca=('casca',), rigido=('lua', 'coroa', 'chamas'), fora=('breu', 'sphere', 'mandibulas', 'dentes'), cota={'casca': 1050, 'chifres': 420, 'lua': 120, 'coroa': 160, 'chamas': 220, 'rima': 330}, rima=_m('m_ferro', '#1a0406', '#5a141a', '#e08a80', rug=(.2, .4)), metal=.2),
+    'elmo_eclipse': dict(G_, casca=('casca',), rigido=('lua', 'coroa', 'chamas'), redondo='lua', fora=('breu', 'sphere', 'mandibulas', 'dentes'), cota={'casca': 1050, 'chifres': 420, 'lua': 120, 'coroa': 160, 'chamas': 220, 'rima': 330}, rima=_m('m_ferro', '#1a0406', '#5a141a', '#e08a80', rug=(.2, .4)), metal=.2),
     'elmo_gigante_cinzas': dict(G_, casca=('ferro',), cota={'casca': 1100, 'chifres': 260, 'aco': 460, 'rima': 330}, metal=.15),
     'elmo_guardiao': dict(G_, casca=('aco',), avesso=('ouro',), cota={'casca': 1000, 'ouro': 900, 'rima': 340}, rima=OURO, metal=.30, claro=.70),
     'elmo_abismo180': dict(G_, casca=('casco',), cota={'casca': 950, 'lascas': 620, 'ferro': 220, 'beira': 0, 'rima': 330}, rima=FERRO, metal=.15, claro=1.1),
@@ -136,7 +136,7 @@ def esculpe(peca, C):
     peca = C.get('peca', peca); mod = sys.modules[PECAS[peca].__module__]; [setattr(mod, n, lambda *a, **k: None) for n in ('vitrine', 'foto', 'luz') if hasattr(mod, n)]; mod.EM_3D = True; limpa(); G = miolo_do_elmo(C) if C.get('miolo') else None; PECAS[peca](); L = []
     for o in list(bpy.data.objects):
         if o.type != 'MESH' or any(o.name.lower().startswith(f) for f in C['fora']) or (o.data.materials and o.data.materials[0].name.split('.')[0] in C.get('fora_mat', ())): bpy.data.objects.remove(o); continue
-        v = malha(o); v = (v - (0, 0, C['z0'])) * C['esc']; f = C.get('ajeita'); v = f(o.name.split('.')[0], v) if f else v
+        v = malha(o); eixo = C.get('redondo'); eixo = malha(bpy.data.objects[eixo]).mean(0) if eixo and eixo in bpy.data.objects and o.name.split('.')[0] in C.get('rigido', ()) else None; v = (v - (0, 0, C['z0'])) * C['esc'] if eixo is None else (eixo - (0, 0, C['z0'])) * C['esc'] + (v - eixo) * 1.22; f = C.get('ajeita'); v = f(o.name.split('.')[0], v) if f else v
         if o.name.split('.')[0] in C.get('avesso', ()): bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.0004); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); v = (malha(o) - (0, 0, C['z0'])) * C['esc']      # facetas viradas para dentro assavam pretas
         if G is not None: v = v + (veste(np.array([[0, 0, 1.05]]), C, G) - (0, 0, 1.05)) if o.name.split('.')[0] in C.get('rigido', ()) else veste(v, C, G)
         v = C['molda'](v, C) if C.get('molda') else v; o.matrix_world = mathutils.Matrix.Identity(4); o.data.vertices.foreach_set('co', v.astype(F).ravel()); o.data.update(); L.append(o); n_ = o.name.split('.')[0]

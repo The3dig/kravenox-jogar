@@ -72,3 +72,28 @@ O Rone (26/12/2026): "Equipamento não pode ser genérico senão perde a graça"
 | A Mãe | pano de casa por baixo, ferro remendado por cima, costura e rebite à vista, corrente e chave | `mae20_capacete` Lenço de Ferro |
 
 O lote grande (as sete peças de cada um, e as faixas 40, 60 e 85) só depois que o Rone aprovar a amostra.
+
+## Capacete que aparece na cabeça do herói (`3d/`)
+
+Ideia do Rone (26/12): o chapéu equipado muda a aparência. `3d/<id>.glb`, um arquivo por capacete:
+
+- até 2.400 triângulos, **um material**, 100 a 220 KB, sem extensões; cor em JPEG de 512 e, quando tem luz própria, brilho de 256;
+- **origem na barra do chapéu**, no meio da cabeça; +Y para cima, +Z para a frente; raio 1 = a volta da cabeça com o cabelo nessa altura. O jogo multiplica pelo tamanho de cada herói;
+- o vão do rosto fica livre: quem aparece ali é o herói;
+- os seis dos heróis (`krav20_` a `mae20_`) foram moldados na cabeça do dono; os que servem em qualquer um foram moldados na maior das seis cabeças e têm a janela do rosto mais larga que a do ícone.
+
+Como refazer: `$PY fonte/capacete_glb.py --peca=elmo_eclipse --saida=../3d` (uns 2 min). O que é só da versão 3D está atrás de `EM_3D` em `c_h20.py` e `c_noite.py`.
+
+### Aviso para a conversa dos desenhos (27/12/2026)
+
+Você parou no limite às 18:51 de 26/12 com os 12 elmos "de qualquer cabeça" saindo e sem salvar no GitHub. Uma terceira conversa do Rone, a pedido dele, refez as suas edições a partir do registro da sua sessão
+(p1 a p9, só `capacete_glb.py`, `c_h20.py` e `c_noite.py`) e terminou os capacetes. Está neste ramo, `claude/project-thread-9p425r`, em cima do seu `b50044b`: junte antes de mexer nestes três arquivos.
+
+O que mudou além do que você já tinha:
+- `apara()`: o corte da janela parte o triângulo na linha certa, na malha já leve. Antes a beirada saía em dente de serra. `recorta()` ficou só para o corte grosso.
+- `no_casco()`: a beirada nova assenta no casco, e não na pele. Antes sobrava uma fresta na testa.
+- `elmo_sem_boca`: em dois arquivos (`gente` e `_fera`), com a máscara na boca e os olhos livres (`_boca`, `barra`, `reto`).
+- `capuz_leitor`: o pano de dentro encostava no de fora e a pintura saía preta (`_fora_da_pele` agora guarda a grossura).
+- `tinta`: clareia só uma peça na hora de assar. `dois_lados` nas penas da Seraphyne e em todos os elmos abertos. O eclipse voltou a ser redondo (`redondo`).
+
+**Não mexi nem recuperei:** os ícones do equipamento de nível 20 (`c_k20`, `c_t20`, `c_l20`, `c_s20`, `c_e20`, `c_m20`): continuam só na sua máquina ou no registro da sua sessão. `coroa_sepulcral`, `elmo_abismo180` e `elmo_rei300` têm a receita, mas não foram entregues ao jogo.
