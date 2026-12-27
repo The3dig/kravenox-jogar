@@ -1004,7 +1004,7 @@ function pontoLivre(x, z) {
   return { x, z };
 }
 function blocked(x, z, r = 0.45) {
-  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (!f || (f.casa ? casaFora(f, x, z, r) : Math.hypot(x - f.x, z - f.z) > f.r - 0.5 - r) || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
+  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (f && f.bloq && f.bloq(x - f.x, z - f.z, r)) return true;   /* bloq: o que fecha a passagem num lugar (a fortaleza do Abismo Carmesim) */ if (!f || (f.casa ? casaFora(f, x, z, r) : Math.hypot(x - f.x, z - f.z) > f.r - 0.5 - r) || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
   if (z < -300 && x >= 1400) { if (!MEM_OUT || MEM_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 1000) { if (!CID_OUT || CID_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 650) { if (!VALE_OUT || VALE_OUT(x, z, r)) return true; }
@@ -2167,6 +2167,7 @@ const LOOT_KINDS = ['mat', 'carta', 'colheita', 'equip'];
 function onDeath() {
   if (typeof Arena !== 'undefined' && inTower(P.z) && zoneOf(P.x, P.z) === 'arena') { Arena.morreu(); return; }
   if (inTower(P.z) && zoneOf(P.x, P.z) === 'forte') { log('🏰 Você caiu na guerra. Sem perder nada: volta para Solmira.', 'sys'); return; }   // ⚔️ na arena não se perde nada
+  if (P.z > 300 && MASMORRAS[zoneOf(P.x, P.z)] && MASMORRAS[zoneOf(P.x, P.z)].morreu) { MASMORRAS[zoneOf(P.x, P.z)].morreu(); return; }   /* 🔴 lugar onde cair não custa nada (carmesim.js) */
   P.mortes = (P.mortes || 0) + 1;
   const lost = Math.min(P.xp, Math.floor(xpNeed(P.lv) * 0.05));
   P.xp -= lost; P.deathXp = lost;
@@ -2550,7 +2551,7 @@ const btnSairDG = (() => { const b = document.createElement('button'); b.id = 'b
 function ondeDG() {
   if (!inTower(P.z) || P.dead) return null; const z = zoneOf(P.x, P.z);
   if (z === 'casa' || /^casa/.test(z) || z === 'castelo') return null;
-  if (typeof MASMORRAS !== 'undefined' && MASMORRAS[z] && MASMORRAS[z].saida) return { nome: 'a masmorra', aviso: 'A corrida desta vez não conta.', sair: () => { const s = MASMORRAS[z].saida; P.x = s.x; P.z = s.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; Audio8.sfx('warp'); } };
+  if (typeof MASMORRAS !== 'undefined' && MASMORRAS[z] && MASMORRAS[z].saida) return { nome: MASMORRAS[z].nome || 'a masmorra', aviso: MASMORRAS[z].aviso || 'A corrida desta vez não conta.', sair: () => { const s = MASMORRAS[z].saida; P.x = s.x; P.z = s.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; Audio8.sfx('warp'); } };
   if (typeof Tower !== 'undefined' && Tower.floor >= 100) return { nome: 'o Abismo', aviso: 'Você volta para a Cratera do Cisma.', sair: () => Tower.enter(99) };
   if (typeof Tower !== 'undefined' && Tower.floor >= 0) return { nome: 'a Torre do Cisma', aviso: 'Você sai pela porta da Torre.', sair: () => Tower.enter(-1) };
   return null;
@@ -2651,7 +2652,7 @@ function updatePlayer(dt) {
     P.deadT -= dt;
     if (P.deadT <= 0) {
       P.dead = false; P.hp = Math.round(stats.maxHp() * 0.5); P.sp = Math.round(stats.maxSp() * 0.5);
-      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   /* nas terras do fundo, volta para a cidade de lá */
+      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : typeof Carmesim !== 'undefined' && Carmesim && Carmesim.dentro() ? Carmesim.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   /* nas terras do fundo, volta para a cidade de lá */
       if (P.voltaCastelo) { P.voltaCastelo = false; P.hp = stats.maxHp(); P.sp = stats.maxSp(); }   /* 22/12: esta linha estava dentro do comentário: quem morria no Duelo uma vez voltava sempre para o castelo */
       P.x = h.x; P.z = h.z; P.y = groundY(P.x, P.z);
     }
