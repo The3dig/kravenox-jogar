@@ -994,6 +994,7 @@ const Vida = (() => {
     if (a === 'relicario') { closeInv(); return Reliquias.abrir(); }
     if (a === 'trade') { closeInv(); return tradePick(); }
     if (a === 'leilao') { closeInv(); return Leilao.abre(v ? { vende: v } : {}); }
+    if (a === 'semchapeu') Chapeus.alterna();
     if (a === 'chapeus') { closeInv(); return Chapeus.abre(v ? { id: v } : {}); }
     if (a === 'mascotes') { closeInv(); return Mascotes.abre(v ? { aba: 'album', t: v.replace(/^isca_/, '') } : {}); }
     if (a === 'ondecai') { closeInv(); return Manual.abre(v ? { item: v } : { busca: true }); }
