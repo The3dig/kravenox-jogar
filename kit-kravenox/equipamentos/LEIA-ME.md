@@ -73,6 +73,17 @@ O Rone (26/12/2026): "Equipamento não pode ser genérico senão perde a graça"
 
 O lote grande (as sete peças de cada um, e as faixas 40, 60 e 85) só depois que o Rone aprovar a amostra.
 
+## 27/12: os elmos do jogo agora são INTEIROS (vale mais que o texto de baixo)
+
+O Rone, vendo no jogo: "o chapéu que está na foto não fica tão parecido na cabeça deles tipo elmo do prisioneiro tinha que fechar a cabeça dele todo elmo do céu rubro também aí a pessoa pode escolher ficar sem".
+A regra "rosto sempre livre" **não vale mais** para o elmo que é fechado no ícone. Coroa, turbante e capuz de couro, abertos no ícone, continuam abertos.
+
+- `fonte/inteiro_glb.py`: a escultura do ícone inteira, na medida dela (altura -1 a 1, frente +Z), sem cortar nada para caber na cabeça. Quem acerta o tamanho é o jogo (`ENCAIXE`, `3d/chapeus.js`), e a cabeça de dentro some no shader.
+  As opções de cada peça estão em `IN`: `cota` (faces por parte), `avesso` (parte com a normal virada), `tinta` e `metal` por parte, `claro`, `sat`, `tom`, `fundo` (breu atrás da fresta), `pescoco`. Objeto chamado `gravura` só entra na pintura.
+- `fonte/c_antigos.py`: as 20 esculturas dos chapéus antigos do jogo, feitas pelo ícone de cada um (antes eram peças simples do `chapeus_formas.js`).
+- Como refazer: `KIT=.../kit-kravenox/herois/fonte $PY fonte/inteiro_glb.py --peca=elmo_entre --saida=../3d` (1 a 2 min). `fonte/lote_inteiros.sh` faz vários.
+- `lyra20`, `sera20` e `erya20` são abertos no ícone e continuam os do `capacete_glb.py`. Os cinco de herói do nível 20 seguem desligados no jogo.
+
 ## Capacete que aparece na cabeça do herói (`3d/`)
 
 Ideia do Rone (26/12): o chapéu equipado muda a aparência. `3d/<id>.glb`, um arquivo por capacete:
