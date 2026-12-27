@@ -20,7 +20,60 @@ def veste(v, C, G):
     t, p, r, d = polar(v); o = r - na_grade(G, t, p); o = np.minimum(o, .16) * C.get('sai', .85) + np.maximum(o - .16, 0) * C.get('longe', 1.0)      # a placa cola na pele; o espinho guarda o tamanho dele
     return np.array((0, 0, CENTRO)) + d * (na_grade(CAB[C['heroi']], t, p) * (1 + C.get('folga', .03)) + o)[:, None]
 ELMO_ = dict(z0=.10, esc=(1.50, 1.24, 1.06), fora=('breu', 'sphere'), miolo=True)
+def _anel(z, raio):      # chapéu aberto (faixa, tiara, coroa): empurra tudo para fora do cabelo, na altura de cada ponto
+    def f(v, C):
+        x, y, h = v.T; a = np.arctan2(x, -y); r = np.hypot(x, y); g = CAB[C['heroi']]; alt = np.clip(h, -1.6, z + .05); R = np.full(len(v), .5)
+        for _ in range(14): ph = np.arctan2(alt - CENTRO, R); R = na_grade(g, a, ph) * np.cos(ph)      # raio da cabeça nessa altura
+        R = np.where(h > z, np.maximum(R, 0), R); n = R * (1 + C.get('folga', .03)) + (r - raio); n = np.where(r < raio * .55, r * R / raio, n); return np.stack([np.sin(a) * n, -np.cos(a) * n, h], 1)
+    return f
+def pele(C, a, z, o=0.0):
+    """ponto na pele (ou no cabelo) no ângulo a (0 = frente) e na altura z, o = quanto para fora"""
+    a, z = np.broadcast_arrays(np.asarray(a, float), np.asarray(z, float)); g = CAB[C['heroi']]; R = np.full(a.shape, .5)
+    for _ in range(16): ph = np.arctan2(z - CENTRO, R); R = na_grade(g, a.ravel(), ph.ravel()).reshape(a.shape) * np.cos(ph)
+    n = R * (1 + C.get('folga', .03)) + o; return np.stack([np.sin(a) * n, -np.cos(a) * n, z], -1)
+def na_janela(p, C, stub=0.0):
+    """o que sai do elmo fechado para o rosto aparecer: a janela da frente e tudo o que passa do pescoço"""
+    J = C['janela']; a = np.abs(np.degrees(np.arctan2(p[:, 0], -p[:, 1]))); topo = np.interp(a / J['ang'], [0, .22, .45, .66, .84, .93, .98, 1.0], J['topo'] + np.array([.075, .062, .020, -.002, -.030, -.10, -.22, -.60])) - .022 - stub; w = (a < J['ang'] - 1.2) & (p[:, 2] < topo); m = J.get('mascara'); w = w & ~((p[:, 2] < m) if m else np.zeros(len(p), bool)); return w | (p[:, 2] < J['fundo'])
+def recorta(o, C, stub=0.0):
+    me = o.data; n = len(me.polygons); c = np.empty(n * 3, F); me.polygons.foreach_get('center', c); w = na_janela(c.reshape(-1, 3), C, stub)
+    if not w.any(): return
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(w)[0]], context='FACES'); bm.to_mesh(me); bm.free(); me.update()
+def rima(C):
+    """a beirada nova: um tubo em volta da janela e outro na barra de trás"""
+    from forja import solta; from bases import tubo_malha_; from oficina import objeto as ob, curva; J = C['janela']; A = math.radians(J['ang']); tp, fu = J['topo'], J['fundo']; r = C.get('r_rima', .050); q = [(-A, fu), (-A * 1.0, fu * .55), (-A * .98, tp - .22), (-A * .84, tp - .03), (-A * .45, tp + .02), (0, tp + .075)]; P = curva([(a, z, 0) for a, z in q + [(-a, z) for a, z in q[-2::-1]]], 10); b = np.linspace(A, 2 * math.pi - A, 60); m = J.get('mascara'); L = [tubo_malha_(pele(C, P[:, 0], P[:, 1], .075 * C.get('sai', .85) + .02), [r * .9, r, r, r, r * .9], 10), tubo_malha_(pele(C, b, np.full(60, fu), .06), [r * .9, r * .9], 9)]
+    if m: L += [tubo_malha_(pele(C, np.linspace(-A, A, 40), m + .05 * np.cos(np.linspace(-A, A, 40) * 1.4), .09), [r * .7, r * .7], 9), tubo_malha_(pele(C, np.linspace(-A, A, 40), np.full(40, fu), .06), [r * .9, r * .9], 9)]
+    ob('rima', solta(L), C['rima']())
+def _fora_da_pele(v, C, o): a = np.arctan2(v[:, 0], -v[:, 1]); r = np.hypot(v[:, 0], v[:, 1]); m = np.linalg.norm(pele(C, a, np.clip(v[:, 2], -1.4, 1.2), o)[:, :2], axis=1); n = np.where(v[:, 2] < .55, np.maximum(r, m), r); w = v.copy(); w[:, 0], w[:, 1] = np.sin(a) * n, -np.cos(a) * n; return w
+def _laco_atras(n, v):      # o laço da Lyra vai para trás da cabeça, prendendo o cabelo
+    if n in ('fita', 'desfiado', 'no', 'bordado', 'gota'): q = np.ones(len(v), bool)
+    elif n == 'fio': q = (v[:, 2] > .12) & (v[:, 1] < -.95)
+    else: return v
+    w = v.copy(); w[q] = (v[q] * (-1, -1, 1)) + (.30, .10, .10); return w
+def _m(nome, *a, **k):      # material só na hora (a cena é limpa antes)
+    def f(): import rbase; return getattr(rbase, nome)(*a, **k)
+    return f
+def _boca_para_baixo(n, v): f = np.clip((-.30 - v[:, 2]) / .12, 0, 1) * (np.abs(np.arctan2(v[:, 0], -v[:, 1])) < 1.25); w = v.copy(); w[:, 2] -= .20 * f; return w      # a boca costurada desce até a boca do herói
+sys.path.insert(0, os.path.join(AQ, '..', '..', 'reliquias', 'fonte'))
+ACO, OURO, FERRO = _m('m_ferro', '#23262c', '#5a6068', '#e6ebf2', rug=(.20, .40)), _m('m_ouro', '#6e420e', '#cc8a26', '#ffd070', zinabre=.05), _m('m_ferro', '#120c0c', '#3a2a28', '#b8a098', rug=(.25, .5))
+G_ = dict(ELMO_, z0=.24, fora=('breu', 'sphere', 'fenda', 'furo'), heroi='todos', janela=dict(ang=61, topo=-.05, fundo=-.66), vox=.030, fecha=.030, folga=.035, sai=.80, metal=.16, claro=.74, sat=1.3, brilho=1.0, rima=ACO)      # os que servem em qualquer herói
 CFG = {
+    'coroa_sepulcral': dict(z0=.74, esc=(1.46, 1.17, 1.28), fora=('caveira', 'cranio', 'sphere', 'osso', 'dentes', 'mandibula'), heroi='todos', molda=_anel(.05, .97), avesso=('coroa',), cota={'coroa': 1900, 'pedra': 30, 'engaste': 180}, metal=.35, claro=1.0, sat=1.3, brilho=1.0, folga=.03),
+    'elmo_entre': dict(G_, casca=('chapas',), toco={'grade': .17}, cota={'casca': 1100, 'grade': 420, 'rima': 420}),
+    'coroa_templo': dict(G_, casca=('chapas',), cota={'casca': 800, 'bronze': 260, 'espinhos': 1150, 'rima': 330}, rima=_m('m_ouro', '#3a2010', '#8a5a2a', '#e0b070', zinabre=.2)),
+    'capuz_leitor': dict(z0=.46, esc=(2.05, 1.66, 1.42), fora=('sphere', 'fecho', 'marcador'), heroi='todos', janela=dict(ang=58, topo=.02, fundo=-.92), molda=lambda v, C: _fora_da_pele(v, C, .05), casca=('capuz',), vox=.036, cota={'casca': 1300, 'beirada': 260, 'costura': 0, 'rima': 380}, metal=.0, claro=1.15, brilho=1.0, folga=.04, rima=_m('m_couro', '#120904', '#3a2012', '#8a6040')),
+    'elmo_semrosto': dict(G_, fora=('breu', 'sphere', 'espelho'), casca=('chapas',), cota={'casca': 1000, 'aros': 820, 'pano': 60, 'rima': 380}, metal=.30, sat=1.0, claro=.85),
+    'elmo_escolha': dict(G_, casca=('chapas',), avesso=('asa',), cota={'casca': 1000, 'asa': 330, 'chifre': 90, 'ouro': 420, 'rima': 360}, rima=OURO, metal=.15, claro=.92),
+    'elmo_sem_boca': dict(G_, casca=('elmo',), ajeita=_boca_para_baixo, janela=dict(ang=61, topo=-.05, fundo=-1.04, mascara=-.68), cota={'casca': 1100, 'faixas': 620, 'linha': 200, 'rima': 380}, r_rima=.032, metal=.10, claro=1.15, rima=_m('m_couro', '#0c0c10', '#2a2a30', '#6a6a74')),
+    'elmo_eclipse': dict(G_, casca=('casca',), rigido=('lua', 'coroa', 'chamas'), fora=('breu', 'sphere', 'mandibulas', 'dentes'), cota={'casca': 1050, 'chifres': 420, 'lua': 120, 'coroa': 160, 'chamas': 220, 'rima': 330}, rima=_m('m_ferro', '#1a0406', '#5a141a', '#e08a80', rug=(.2, .4)), metal=.2),
+    'elmo_gigante_cinzas': dict(G_, casca=('ferro',), cota={'casca': 1100, 'chifres': 260, 'aco': 460, 'rima': 330}, metal=.15),
+    'elmo_guardiao': dict(G_, casca=('aco',), avesso=('ouro',), cota={'casca': 1000, 'ouro': 900, 'rima': 340}, rima=OURO, metal=.30, claro=.85),
+    'elmo_abismo180': dict(G_, casca=('casco',), cota={'casca': 950, 'lascas': 620, 'ferro': 220, 'beira': 0, 'rima': 330}, rima=FERRO, metal=.15, claro=1.1),
+    'elmo_rei300': dict(z0=.12, esc=(1.46, 1.34, 1.24), fora=('sphere', 'sombra', 'breu', 'farrapos'), heroi='todos', molda=_anel(.05, .97), cota={'pontas': 900, 'soltas': 380, 'faixa': 420, 'fios': 420, 'joia': 60, 'anel_da_joia': 60}, metal=.1, claro=1.0, brilho=1.0, folga=.03),
+    'thor20_capacete': dict(ELMO_, z0=.20, heroi='thornox', avesso=('raios',), casca=('pedra',), vox=.026, fecha=.030, cota={'pedra': 1250, 'casca': 1250, 'raios': 330, 'sol': 160, 'ambar': 26, 'riscos': 40, 'ouro': 420}, metal=.35, claro=.86, sat=1.55, brilho=1.0, sai=.75, folga=.03),
+    'lyra20_capacete': dict(z0=-.12, esc=(1.36, 1.36, 1.30), fora=('breu', 'sphere'), heroi='lyra', molda=_anel(.05, 1.0), ajeita=_laco_atras, baixo=('la', 'borlas'), cota={'fita': 1150, 'desfiado': 130, 'no': 170, 'bordado': 0, 'gota': 20, 'fio': 0}, ext=.085, metal=.05, claro=.85, brilho=1.0, folga=.02),
+    'sera20_capacete': dict(dois_lados=True, z0=.0, esc=(1.42, 1.34, 1.30), fora=('breu', 'sphere'), heroi='seraphyne', molda=_anel(.05, .93), cota={'penas': 1500, 'calamo': 180, 'diadema': 420, 'lua': 120, 'fio_da_lua': 0, 'gotas': 96, 'geada': 0}, metal=.35, claro=1.3, brilho=1.0, folga=.03),
+    'erya20_capacete': dict(z0=.0, esc=(1.42, 1.36, 1.30), fora=('breu', 'sphere'), heroi='erya', molda=_anel(.05, .90), baixo=('folhas0', 'folhas1', 'folhas2'), folha=(3, 3), dois_lados=True, cota={'galhos': 560, 'musgo': 50, 'flor': 40}, metal=.0, claro=1.05, brilho=1.0, folga=.02, quina=180, ang=80),
+    'mae20_capacete': dict(ELMO_, z0=.22, heroi='mae', casca=('pano', 'ferro'), vox=.026, fecha=.030, cota={'casca': 1150, 'pontas': 440, 'no': 130, 'rebites': 0, 'costura': 0, 'corrente': 230, 'chave': 50}, metal=.25, claro=1.05, brilho=1.0, sai=.80, folga=.035, quina=70),
     'krav20_capacete': dict(ELMO_, z0=.25, heroi='kravenox', casca=('casca',), vox=.024, fecha=.040, cota={'casca': 1150, 'espinhos': 1050}, metal=.0, claro=.47, brilho=1.0, sai=.66, longe=1.05, folga=.02),
 }
 def malha(o):
@@ -35,7 +88,19 @@ def esculpe(peca, C):
     mod = sys.modules[PECAS[peca].__module__]; [setattr(mod, n, lambda *a, **k: None) for n in ('vitrine', 'foto', 'luz') if hasattr(mod, n)]; mod.EM_3D = True; limpa(); G = miolo_do_elmo(C) if C.get('miolo') else None; PECAS[peca](); L = []
     for o in list(bpy.data.objects):
         if o.type != 'MESH' or any(o.name.lower().startswith(f) for f in C['fora']) or (o.data.materials and o.data.materials[0].name.split('.')[0] in C.get('fora_mat', ())): bpy.data.objects.remove(o); continue
-        v = malha(o); v = (v - (0, 0, C['z0'])) * C['esc']; f = C.get('ajeita'); v = f(o.name.split('.')[0], v) if f else v; v = veste(v, C, G) if G is not None else v; o.matrix_world = mathutils.Matrix.Identity(4); o.data.vertices.foreach_set('co', v.astype(F).ravel()); o.data.update(); L.append(o)
+        v = malha(o); v = (v - (0, 0, C['z0'])) * C['esc']; f = C.get('ajeita'); v = f(o.name.split('.')[0], v) if f else v
+        if o.name.split('.')[0] in C.get('avesso', ()): bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.0004); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); v = (malha(o) - (0, 0, C['z0'])) * C['esc']      # facetas viradas para dentro assavam pretas
+        if G is not None: v = v + (veste(np.array([[0, 0, 1.05]]), C, G) - (0, 0, 1.05)) if o.name.split('.')[0] in C.get('rigido', ()) else veste(v, C, G)
+        v = C['molda'](v, C) if C.get('molda') else v; o.matrix_world = mathutils.Matrix.Identity(4); o.data.vertices.foreach_set('co', v.astype(F).ravel()); o.data.update(); L.append(o)
+    if C.get('janela') and G is not None:      # tampa o furo do alto da cúpula
+        from oficina import objeto as ob; from bases import bolota_; q = next(o for o in L if o.name.split('.')[0] in C['casca']); m = np.asarray(bolota_(1.0, 26, 16)[0]); f = bolota_(1.0, 26, 16); z = CENTRO + CAB[C['heroi']][-1].mean() * (1 + C.get('folga', .03)); ob('tampa', (m * (.13, .13, .055) + (0, 0, z + .030), f[1], {}), q.data.materials[0]); L.append(bpy.data.objects['tampa']); INTEIRO.append(copia(bpy.data.objects['tampa'], 'x_tampa'))
+    if C.get('janela'):
+        for o in list(L):
+            n = o.name.split('.')[0]
+            if n in C.get('casca', ()): INTEIRO.append(copia(o, 'x_' + n))      # o casco inteiro, para virar casca antes do corte
+            recorta(o, C, C.get('toco', {}).get(n, 0.0))
+            if not len(o.data.polygons): bpy.data.objects.remove(o); L.remove(o)
+        rima(C); L.append(bpy.data.objects['rima'])
     return L
 def so_o_que_se_ve(o, C, n=90, passo=1):
     """apaga as faces que ninguém vê: raios de todos os lados, com a cabeça do herói no lugar"""
@@ -60,23 +125,36 @@ def so_o_que_se_ve(o, C, n=90, passo=1):
                     for h in e.link_faces: novo[h.index] = True
         viz = novo
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not viz[f.index]], context='FACES'); bm.to_mesh(me); bm.free(); me.update(); print(o.name, 'faces', len(c), '->', len(me.polygons), flush=True)
+BAIXO, INTEIRO = [], []
+def _recria(n, v, f, C):
+    """a peça em malha pobre, refeita depois da limpeza. Com C['folha'] = (linhas, colunas), cada folha já sai com o seu quadrado de textura inteiro"""
+    me = bpy.data.meshes.new('b_' + n); me.from_pydata(v.tolist(), [], [list(q) for q in f]); fo = C.get('folha')
+    if fo: li = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li); k = li % (fo[0] * fo[1]); w = li // (fo[0] * fo[1]); u = np.stack([(k % fo[1]) / (fo[1] - 1) * .05 + w % 14 * .07, (k // fo[1]) / (fo[0] - 1) * .10 + w // 14 * .12], 1); me.uv_layers.new(name='UVMap').data.foreach_set('uv', u.astype(F).ravel()); a = me.attributes.new('pronta', 'INT', 'FACE'); a.data.foreach_set('value', np.ones(len(me.polygons), np.int32))
+    o = bpy.data.objects.new('b_' + n, me); bpy.context.scene.collection.objects.link(o); BAIXO.append(o)
+def _so_sem_uv(o):
+    bpy.ops.object.mode_set(mode='OBJECT'); a = o.data.attributes.get('pronta')
+    if a: v = np.zeros(len(o.data.polygons), np.int32); a.data.foreach_get('value', v); [o.data.vertices.foreach_set('select', np.zeros(len(o.data.vertices), bool)), o.data.edges.foreach_set('select', np.zeros(len(o.data.edges), bool)), o.data.polygons.foreach_set('select', v == 0)]
+    bpy.ops.object.mode_set(mode='EDIT')
 def leve(L, C):
     G = {}
-    for o in L: n = o.name.split('.')[0]; G.setdefault('casca' if n in C.get('casca', ()) else n, []).append(o)
+    for o in L: n = o.name.split('.')[0]; G.setdefault('casca' if n in C.get('casca', ()) or n == 'tampa' else n, []).append(o)
     R = []
     for n, l in G.items():
-        f = C.get('cartas', {}).get(n)
-        if f: c = f(); 
+        if n in C.get('baixo', ()): c = junta_([copia(o, 'l') for o in BAIXO if o.name.split('.')[0].replace('b_', '', 1) == n], 'leve_' + n); c.data.materials.clear()
         else:
-            c = junta_([copia(o, 'l') for o in l], 'leve_' + n); c.data.materials.clear()
+            c = junta_([copia(o, 'l') for o in (INTEIRO if n == 'casca' and INTEIRO else l)], 'leve_' + n); c.data.materials.clear()
             if n == 'casca':
                 c.data.remesh_voxel_size = C['vox']; bpy.context.view_layer.objects.active = c; aplica(c, 'REMESH', mode='VOXEL', voxel_size=C['vox']); f_ = C.get('fecha', 0)
                 if f_: aplica(c, 'DISPLACE', strength=f_, mid_level=0); aplica(c, 'REMESH', mode='VOXEL', voxel_size=C['vox']); aplica(c, 'DISPLACE', strength=-f_ * .9, mid_level=0); aplica(c, 'REMESH', mode='VOXEL', voxel_size=C['vox'])      # incha e murcha: some a fresta entre as placas
-                aplica(c, 'TRIANGULATE'); aplica(c, 'DECIMATE', ratio=min(1.0, 11000 / max(1, len(c.data.polygons)))); so_o_que_se_ve(c, C)
+                aplica(c, 'TRIANGULATE'); aplica(c, 'DECIMATE', ratio=min(1.0, 11000 / max(1, len(c.data.polygons)))); recorta(c, C) if C.get('janela') else None; so_o_que_se_ve(c, C)
             elif n in C.get('esconde', ()): so_o_que_se_ve(c, C, 60)
-            aplica(c, 'TRIANGULATE'); q = C['cota'].get(n, 100); aplica(c, 'DECIMATE', ratio=min(1.0, q / max(1, len(c.data.polygons))), use_symmetry=False)
+            if o_ := c.data.uv_layers: [c.data.uv_layers.remove(q) for q in list(o_)]
+            aplica(c, 'WELD', merge_threshold=.0006); aplica(c, 'TRIANGULATE'); q = C['cota'].get(n, 100)
+            if q == 0: bpy.data.objects.remove(c); continue      # fica só na textura
+            aplica(c, 'DECIMATE', ratio=min(1.0, q / max(1, len(c.data.polygons))), use_symmetry=False)
+            if n != 'casca': bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         R.append(c)
-    o = junta_(R, 'capacete'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=.0008); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.normals_make_consistent(inside=False) if C.get('vira') else None; bpy.ops.uv.smart_project(angle_limit=math.radians(C.get('ang', 62)), island_margin=.004); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=.0035, rotate=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(C.get('quina', 48))); return o
+    o = junta_(R, 'capacete'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=.0008); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.normals_make_consistent(inside=False) if C.get('vira') else None; _so_sem_uv(o); bpy.ops.uv.smart_project(angle_limit=math.radians(C.get('ang', 62)), island_margin=.004); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=.0035, rotate=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(C.get('quina', 48))); return o
 def assa(altas, b, nome, tipo, T, am, ext):
     s = bpy.context.scene; me = b.data; mat = me.materials[0] if me.materials else bpy.data.materials.new('assa'); mat.use_nodes = True
     if not me.materials: me.materials.append(mat)
@@ -109,11 +187,17 @@ def reduz(a, k): h, w = a.shape[0] // k, a.shape[1] // k; return a[:h * k, :w * 
 def imagem(nome, a, cor_=True):
     im = bpy.data.images.new(nome, a.shape[1], a.shape[0], alpha=False); x = np.ones((*a.shape[:2], 4), F); x[..., :3] = np.clip(a, 0, 1); im.colorspace_settings.name = 'sRGB' if cor_ else 'Non-Color'; im.pixels.foreach_set(x.ravel()); im.update(); im.pack(); return im
 def faz(peca, sai):
-    C = CFG[peca]; s = bpy.context.scene; altas = esculpe(peca, C); print([o.name for o in altas]); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.use_denoising = False; T = int(arg('tex', '512')); b = leve(altas, C); b.data.materials.clear(); ext = C.get('ext', .035); print('triângulos', len(b.data.polygons), round(time.time() - T0), 's', flush=True)
+    C = CFG[peca]; BAIXO.clear(); INTEIRO.clear()
+    if C.get('baixo'):      # a mesma escultura, com as folhas e a trança em malha pobre: guarda os pontos e recria depois da limpeza
+        sys.modules[PECAS[peca].__module__].LEVE = True; G_ = [(o.name.split('.')[0], malha(o), np.array([list(p.vertices) for p in o.data.polygons], object)) for o in esculpe(peca, C) if o.name.split('.')[0] in C['baixo']]; sys.modules[PECAS[peca].__module__].LEVE = False
+    altas = esculpe(peca, C)
+    if C.get('baixo'):
+        [_recria(n, v, f, C) for n, v, f in G_]
+    print([o.name for o in altas]); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.use_denoising = False; T = int(arg('tex', '512')); b = leve(altas, C); [bpy.data.objects.remove(o) for o in BAIXO + INTEIRO]; b.data.materials.clear(); ext = C.get('ext', .035); print('triângulos', len(b.data.polygons), round(time.time() - T0), 's', flush=True)
     volta = troca(altas, so_cor); cor_ = assa(altas, b, 'cor', 'EMIT', T * 2, 8, ext); volta(); volta = troca(altas, so_luz); luz_ = assa(altas, b, 'brilho', 'EMIT', T, 8, ext); volta(); sem_luz(altas); estudio(); com = assa(altas, b, 'luz', 'COMBINED', T * 2, int(arg('am', '12')), ext)
     # a cor de base com o volume da luz de estúdio pintado por cima (o jogo ainda ilumina depois, por isso só metade)
-    k = C['metal']; cor_, com = reduz(cor_, 2), reduz(com, 2); y = com.mean(2, keepdims=True); base = cor_.mean(2, keepdims=True); som = np.clip(y / np.maximum(base, .012), 0, 3.0); som = som / np.median(som); x = cor_ * np.clip(.35 + .65 * som, .10, 1.9); x = x * (1 - k) + com * k * 1.1; x = x * C.get('claro', 1.25); luz_ = reduz(luz_, 2) * C['brilho']; e = luz_ / np.maximum(1, luz_.max(2, keepdims=True)); x = x * (1 - .85 * np.clip(e.max(2, keepdims=True), 0, 1).repeat(2, 0).repeat(2, 1)); np.savez(f'/tmp/c3-{peca}.npz', cor=cor_, com=com, luz=luz_)
-    m = bpy.data.materials.new('capacete'); m.use_nodes = True; t = m.node_tree; p = principal(t); p.inputs['Roughness'].default_value = C.get('rug', .62); p.inputs['Metallic'].default_value = 0.0; p.inputs['Emission Strength'].default_value = 1.0; m.use_backface_culling = not C.get('dois_lados', False); tem = e.max() > .02
+    k = C['metal']; cor_, com = reduz(cor_, 2), reduz(com, 2); y = com.mean(2, keepdims=True); base = cor_.mean(2, keepdims=True); som = np.clip(y / np.maximum(base, .012), 0, 3.0); som = som / max(1e-4, np.median(som[som > .02]) if (som > .02).any() else 1); x = cor_ * np.clip(.35 + .65 * som, .10, 1.9); x = x * (1 - k) + com * k * 1.1; x = x * C.get('claro', 1.25); cz = x.mean(2, keepdims=True); x = np.clip(cz + (x - cz) * C.get('sat', 1.0), 0, None); luz_ = reduz(luz_, 2) * C['brilho']; e = luz_ / np.maximum(1, luz_.max(2, keepdims=True)); x = x * (1 - .85 * np.clip(e.max(2, keepdims=True), 0, 1).repeat(2, 0).repeat(2, 1)); np.savez(f'/tmp/c3-{peca}.npz', cor=cor_, com=com, luz=luz_)
+    m = bpy.data.materials.new('capacete'); m.use_nodes = True; t = m.node_tree; p = principal(t); p.inputs['Roughness'].default_value = C.get('rug', .62); p.inputs['Metallic'].default_value = 0.0; p.inputs['Emission Strength'].default_value = 1.0; m.use_backface_culling = not C.get('dois_lados', False); tem = e.max() > .02; p.inputs['Emission Strength'].default_value = 1.0 if tem else 0.0
     for im, q in ((imagem('cor', srgb(np.clip(x, 0, 1))), 'Base Color'),) + (((imagem('brilho', srgb(np.clip(e, 0, 1))), 'Emission Color'),) if tem else ()): n = t.nodes.new('ShaderNodeTexImage'); n.image = im; t.links.new(n.outputs[0], p.inputs[q])
     b.data.materials.clear(); b.data.materials.append(m); b.name = b.data.name = peca; os.makedirs(sai, exist_ok=True); fl = f'{sai}/{peca}.glb'; bpy.ops.object.select_all(action='DESELECT'); b.select_set(True); bpy.context.view_layer.objects.active = b
     bpy.ops.export_scene.gltf(filepath=fl, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_image_format='JPEG', export_image_quality=int(arg('jpg', '76')), export_tangents=False); v = malha(b); print('PRONTO', peca, os.path.getsize(fl) // 1024, 'KB', len(b.data.polygons), 'triângulos, de', v.min(0).round(2), 'a', v.max(0).round(2), flush=True)
