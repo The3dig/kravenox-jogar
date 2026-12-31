@@ -71,7 +71,8 @@ O Rone (26/12/2026): "Equipamento não pode ser genérico senão perde a graça"
 | Erya (criança) | galho e folha de verdade, crescendo para os lados; nada polido | `erya20_capacete` Coroa de Folhas |
 | A Mãe | pano de casa por baixo, ferro remendado por cima, costura e rebite à vista, corrente e chave | `mae20_capacete` Lenço de Ferro |
 
-O lote grande (as sete peças de cada um, e as faixas 40, 60 e 85) só depois que o Rone aprovar a amostra.
+**As 42 da faixa 20 estão prontas e no jogo (31/12/2026, versão 468 do MMO).** Um arquivo por herói: `fonte/c_k20.py`, `c_t20.py`, `c_l20.py`, `c_s20.py`, `c_e20.py` e `c_m20.py` (os capacetes continuam no `c_h20.py`). Folhas: `folha-nivel20.jpg` (as 42) e `folha-<herói>20.jpg`,
+feitas pelo `fonte/folha_h20.py`. Foram fotografadas com `--px=720 --am=30`. Faltam as faixas 40, 60 e 85, quando o Rone pedir; os nomes estão no `3d/linhagem.js` do MMO.
 
 ## 27/12: os elmos do jogo agora são INTEIROS (vale mais que o texto de baixo)
 
@@ -107,4 +108,4 @@ O que mudou além do que você já tinha:
 - `capuz_leitor`: o pano de dentro encostava no de fora e a pintura saía preta (`_fora_da_pele` agora guarda a grossura).
 - `tinta`: clareia só uma peça na hora de assar. `dois_lados` nas penas da Seraphyne e em todos os elmos abertos. O eclipse voltou a ser redondo (`redondo`).
 
-**Não mexi nem recuperei:** os ícones do equipamento de nível 20 (`c_k20`, `c_t20`, `c_l20`, `c_s20`, `c_e20`, `c_m20`): continuam só na sua máquina ou no registro da sua sessão. `coroa_sepulcral`, `elmo_abismo180` e `elmo_rei300` têm a receita, mas não foram entregues ao jogo.
+**31/12: os ícones do equipamento de nível 20** (`c_k20`, `c_t20`, `c_l20`, `c_s20`, `c_e20`, `c_m20`) foram recuperados do registro da sua sessão, com todas as suas correções até 18:41 de 26/12, e estão neste ramo (`claude/equipamento-nivel-20-ymecvb`). Não refazer. `coroa_sepulcral`, `elmo_abismo180` e `elmo_rei300` têm a receita, mas não foram entregues ao jogo.
