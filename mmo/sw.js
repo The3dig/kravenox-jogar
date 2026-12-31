@@ -5,7 +5,7 @@
 //  - Nenhum arquivo é guardado sem conferir a impressão digital (28/12). Se o site ainda entrega um arquivo velho logo depois de publicar, tenta de novo;
 //    se não vier o certo, a versão nova não entra e o aparelho continua inteiro na antiga, até a próxima procura. Nunca mistura as duas.
 //  - Músicas e vídeos ficam com o navegador (o iPhone não toca mídia guardada aqui).
-const VERSAO = 'kravenox-mmo-v604', IMPRESSAO = '07ab31bae0', CACHE = 'kvx-arquivos-1';
+const VERSAO = 'kravenox-mmo-v605', IMPRESSAO = '5c13ba7c05', CACHE = 'kvx-arquivos-1';
 const BASE = new URL('./', self.location).href, EH_MUSICA = p => /(^|\/)(musica|video)\//.test(p), chave = (p, h) => BASE + p + '?h=' + h;
 let LISTA = null;
 async function lista(instalando) {
