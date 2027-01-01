@@ -4,13 +4,18 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'reliquias', 'fonte'))
 from rbase import *
 PI, HALO = np.pi, '#cfd6ee'
+EM_3D = False      # na cabeça do herói (inteiro_glb.py) a luz da beirada é pintada na quina: a do ícone depende do ângulo de quem olha, e isso não se assa
+def _quina(M, m):
+    """marca as duas quinas de uma ponta (feita com m lados) para o fio de luz"""
+    if not EM_3D: return M
+    v, f, at = M; g = np.linspace(0, 2 * PI, m, endpoint=False); return v, f, {**at, 'borda': np.concatenate([np.tile((1 - np.abs(np.cos(g))) * .42, (len(v) - 2) // m), [0, 0]]).astype(F)}
 def _corta(M, z, acima=True):
     """a malha sem o que passa da altura z"""
     v, f, at = M; v, f = np.asarray(v), np.asarray(f); ok = (v[:, 2] <= z) if acima else (v[:, 2] >= z); return v, f[ok[f].all(1)], at
-def _caco(p, d, h, l, y=.026): d = np.array(d, F) / np.linalg.norm(d); return ponta(tuple(np.array(p, F) - d * h * .5), tuple(np.array(p, F) + d * h * .5), l, y, (0, 0, 0), (0, -1, 0), 12, 10, 1.0, .6)
+def _caco(p, d, h, l, y=.026): d = np.array(d, F) / np.linalg.norm(d); return _quina(ponta(tuple(np.array(p, F) - d * h * .5), tuple(np.array(p, F) + d * h * .5), l, y, (0, 0, 0), (0, -1, 0), 12, 10, 1.0, .6), 10)
 def _ausencia(forca=1.5, exp=3.0, fio=0.0):
     """não devolve luz nenhuma; só a beirada, onde o mundo recomeça, fica branca"""
-    m = Material('ausencia'); f = facing(m, .32); n = m.barulho(7, 7, .7, .6); k = m.conta('MULTIPLY', m.conta('POWER', f, exp * .80), m.faixa(n, .22, .72, .35, 1.25)); d = m.atributo('borda'); e = m.conta('ADD', k, m.conta('MULTIPLY', m.faixa(d, .020, .006), fio)) if fio else k
+    fio = fio or (2.6 if EM_3D else 0.0); m = Material('ausencia'); f = facing(m, .32); n = m.barulho(7, 7, .7, .6); k = m.conta('MULTIPLY', m.conta('POWER', f, exp * .80), m.faixa(n, .22, .72, .35, 1.25)); d = m.atributo('borda'); e = m.conta('ADD', k, m.conta('MULTIPLY', m.faixa(d, .020, .006), fio)) if fio else k
     return m.liga(m.no('BsdfPrincipled', {'Base Color': cor('#010102'), 'Roughness': 1.0, 'Specular IOR Level': 0.0, 'Emission Color': m.mistura(f, cor('#8f9ad0'), cor('#ffffff')), 'Emission Strength': m.conta('MULTIPLY', e, forca * 1.45)}).outputs[0])
 def _preto(): return _ausencia(1.0, 1.9)
 def _branca(k=2.6): return m_luz('#f2f5ff', k)
@@ -20,8 +25,8 @@ def _coroa(R, alto, n=11, sem=3, larg=.115, falta=(), incl=.10, y=.86):
     rs = np.random.RandomState(sem); L, S = [], []
     for k in range(n):
         a = 2 * PI * k / n - PI / 2; o = np.array((math.cos(a), math.sin(a) * y, 0)); h = alto * rs.uniform(.74, 1.0) * (1.22 if k == 0 else 1.0); b = o * R; e = o * (R + incl * h) + np.array((0, 0, h)); fr = tuple(np.array((math.cos(a), math.sin(a), 0)))
-        if k in falta: q = .46; m_ = b + (e - b) * q; L.append(ponta(tuple(b), tuple(m_ + rs.uniform(-.03, .03, 3)), larg, .050, tuple(o * .03), fr, 16, 16, .55, .55)); g = o * .05 + np.array((rs.uniform(-.05, .05), 0, .10)); S.append(ponta(tuple(m_ + g), tuple(e + g * 1.3), larg * .62, .040, tuple(o * .02), fr, 16, 14, 1.2, .8))
-        else: L.append(ponta(tuple(b), tuple(e), larg, .055, tuple(o * .05), fr, 26, 18, 1.25, .85))
+        if k in falta: q = .46; m_ = b + (e - b) * q; L.append(_quina(ponta(tuple(b), tuple(m_ + rs.uniform(-.03, .03, 3)), larg, .050, tuple(o * .03), fr, 16, 16, .55, .55), 16)); g = o * .05 + np.array((rs.uniform(-.05, .05), 0, .10)); S.append(_quina(ponta(tuple(m_ + g), tuple(e + g * 1.3), larg * .62, .040, tuple(o * .02), fr, 16, 14, 1.2, .8), 14))
+        else: L.append(_quina(ponta(tuple(b), tuple(e), larg, .055, tuple(o * .05), fr, 26, 18, 1.25, .85), 18))
     return L, S
 
 
@@ -34,7 +39,7 @@ def arma_rei300():
 def elmo_rei300():
     """Coroa do Rei do Vazio: a coroa ficou; a cabeça, não"""
     au = _ausencia(1.6, 2.7); C, S = _coroa(.66, 1.06, 11, 7, .165, (3, 8), .16, 1.10); up = lambda M, z: [poe(m, (0, 0, z)) for m in M]; objeto('pontas', solta(up(C, .26)), au); objeto('soltas', solta(up(S, .26) + [_caco((.66, -.2, 1.62), (.3, 0, 1), .26, .10), _caco((-.74, -.1, 1.52), (-.3, 0, 1), .22, .09), _caco((-.30, -.4, 1.78), (-.1, 0, 1), .24, .09), _caco((.32, -.3, 1.86), (.15, 0, 1), .18, .07)]), au); objeto('faixa', placa(np.array([[(math.cos(a) * r, math.sin(a) * r * 1.10, z + .05 * math.cos(a + PI / 2)) for a in np.linspace(0, 2 * PI, 120, endpoint=False)] for r, z in ((.672, .34), (.700, .24), (.690, .12), (.665, .04))]), .045, True), _preto()); objeto('fios', solta([tubo_malha_([(math.cos(a) * r, math.sin(a) * r * 1.10, z + .05 * math.cos(a + PI / 2)) for a in np.linspace(0, 2 * PI, 130)], [.0085, .0085], 7) for r, z in ((.690, .345), (.712, .195), (.690, .045))]), _branca(2.6)); objeto('joia', poe(bolota_(.105, 50, 34), (0, -.775, .215)), m_breu()); objeto('anel_da_joia', poe(aro((0, 0, 0), .112, .010, 'y', 70, 8), (0, -.790, .215)), _branca(4.0))
-    testa = lambda a: .10; q = lambda z: float(np.interp(z, [-1, -.70, -.40, -.20, .0, .12], [.30, .30, .40, .52, .60, .50])); objeto('sombra', solta([lado_do_elmo(l, q, testa, lambda a: -.72 - .24 * math.exp(-((abs(a) - .55) / .35) ** 2), quina=.10) for l in (-1, 1)], 0), _ausencia(1.2, 3.4)); objeto('breu', forro_elmo(-.08), m_breu()); V_ = [ponta(tuple(no_elmo(l * a, -.70, .0, .1)), tuple(no_elmo(l * a, -.70, .04, .1) + np.array((l * .06, 0, -h))), .16, .030, (0, 0, 0), (l * math.sin(a), -math.cos(a), 0), 18, 14, 1.1, .8) for l in (-1, 1) for a, h in ((.62, .46), (1.05, .62), (1.50, .50), (1.95, .66))]; objeto('farrapos', solta(V_), _ausencia(1.3, 3.0)); m = _branca(7.0); [bola_de_luz((l * .215, -.735, -.16), (.115, .02, .022), m, (0, 16 * l, 0)) for l in (-1, 1)]; luz('POINT', (0, -.5, -.15), (0, 0, 0), .35, '#ffffff', .1); _luz(.7); foto(arg('saida'), lado=-22, cima=8)
+    testa = lambda a: .10; q = lambda z: float(np.interp(z, [-1, -.70, -.40, -.20, .0, .12], [.30, .30, .40, .52, .60, .50])); objeto('sombra', solta([lado_do_elmo(l, q, testa, lambda a: -.72 - .24 * math.exp(-((abs(a) - .55) / .35) ** 2), quina=.10) for l in (-1, 1)], 0), _ausencia(1.2, 3.4)); objeto('breu', forro_elmo(-.08), m_breu()); V_ = [_quina(ponta(tuple(no_elmo(l * a, -.70, .0, .1)), tuple(no_elmo(l * a, -.70, .04, .1) + np.array((l * .06, 0, -h))), .16, .030, (0, 0, 0), (l * math.sin(a), -math.cos(a), 0), 18, 14, 1.1, .8), 14) for l in (-1, 1) for a, h in ((.62, .46), (1.05, .62), (1.50, .50), (1.95, .66))]; objeto('farrapos', solta(V_), _ausencia(1.3, 3.0)); m = _branca(7.0); [bola_de_luz((l * .215, -.735, -.16), (.115, .02, .022), m, (0, 16 * l, 0)) for l in (-1, 1)]; luz('POINT', (0, -.5, -.15), (0, 0, 0), .35, '#ffffff', .1); _luz(.7); foto(arg('saida'), lado=-22, cima=8)
 
 
 def couraca_rei300():

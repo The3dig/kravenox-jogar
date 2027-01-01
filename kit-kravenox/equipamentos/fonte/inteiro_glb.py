@@ -8,6 +8,7 @@ METAL = dict(ferro=1, ouro=1, lamina=1, espelho=1, quitina=.45, porcelana=.30, p
 IN = {k: {} for k in PECAS}
 IN.update({
     'elmo_entre': dict(cota={'chapas': 1500, 'grade': 2100, 'breu': 120}),
+    'elmo_abismo180': dict(cota={'casco': 1500, 'lascas': 1250, 'ferro': 380, 'beira': 320, 'breu': 120}), 'elmo_rei300': dict(avesso=('pontas', 'soltas', 'farrapos'), cota={'pontas': 1150, 'soltas': 420, 'faixa': 420, 'fios': 520, 'joia': 90, 'anel_da_joia': 90, 'sombra': 620, 'farrapos': 420, 'breu': 120}),
     'elmo_eclipse': dict(cota={'casca': 1500, 'chifres': 620, 'mandibulas': 420, 'dentes': 100, 'lua': 160, 'coroa': 200, 'chamas': 300, 'breu': 120}, gama=.72, claro=.62, sat=1.0),
     'elmo_sentinela': dict(cota={'chapas': 2900, 'fresta': 380}), 'elmo_valdora': dict(total=4300, cota={'penacho': 1050, 'gola': 220}, avesso=('penacho',)), 'elmo_memorias': dict(cota={'pedra': 24}), 'elmo_cidade': dict(total=4300, cota={'coral': 760, 'algas': 620, 'cracas': 360}),
     'elmo_campeao': dict(total=3900, cota={'rubis': 200, 'chifres': 620}), 'elmo_primordial': dict(sat=.62, claro=1.35, total=4300, cota={'dentes': 760, 'carne': 420, 'placas': 560}, avesso=('placas', 'dentes', 'osso', 'carne')), 'elmo_raiz': dict(total=4600, cota={'fundo': 900, 'seiva': 40, 'fresta': 160}, avesso=('raizes',)), 'elmo_rivas': dict(total=4100, cota={'azul': 170, 'rubi': 230, 'veu': 460}),
