@@ -55,6 +55,38 @@ Pedido da conversa do MMO: a escada de 90 a 280 estava certa, mas havia níveis 
 - **Abismo Carmesim:** vidro negro com brasa só dentro das rachaduras, e tudo em lasca de quina reta. A Noite Vermelha também é preta e vermelha, mas é bicho
   (casca, chifre, dente): foi assim que os dois conjuntos ficaram diferentes. As botas trazem uma escada de verdade, do bico do pé ao joelho.
 - **Rei do Vazio:** a peça é um buraco com forma de peça. Só a beirada tem luz, e o que falta flutua. Combina com a `lamina_rei_vazio`.
+- Nome e frase de cada uma:
+
+| Id | Nome | Frase |
+|---|---|---|
+| `anel_valdora28` | Anel do Portão | a entrada de Valdora, com a grade descida e as marcas do cerco |
+| `colar_valdora28` | Medalhão da Guarda | a torre de vigia em relevo, no azul de Valdora |
+| `arma_floresta40` | Galho que Não Morreu | madeira morta torcida até virar lâmina, e um só broto na ponta |
+| `anel_floresta40` | Anel de Casca Negra | a raiz deu a volta no dedo e fechou |
+| `colar_floresta40` | Pingente de Cristal Escuro | a árvore morreu segurando ele |
+| `anel_vale55` | Anel do Coveiro | uma lápide de osso, com a pazinha gravada |
+| `colar_vale55` | Colar de Ossos da Ponte | as tábuas da ponte do Vale nunca foram de madeira |
+| `arma_cidade70` | Lâmina das Torres Suspensas | na guarda, a cidade de cabeça para baixo |
+| `anel_cidade70` | Anel da Corrente Funda | três correntes deram a volta e se fecharam num redemoinho; o fundo ainda puxa |
+| `colar_cidade70` | Pérola da Cidade Submersa | a concha ainda abre quando a maré sobe |
+| `arma_memorias86` | Lança da Margem | fincada na beira do rio, ela lembra de quem passou |
+| `anel_memorias86` | Anel dos Três Espinhos | um para cada irmão que o rio ainda lembra |
+| `colar_memorias86` | Lágrima do Rio | a luz de uma lembrança que não terminou de cair |
+| `arma_abismo180` | Presa do Abismo | uma lasca só, arrancada da parede; ela ainda está quente |
+| `elmo_abismo180` | Elmo do Cristal Negro | o cristal cresceu na cabeça de quem não saiu a tempo |
+| `couraca_abismo180` | Couraça Carmesim | o peito rachou por dentro e ninguém conseguiu apagar |
+| `luvas_abismo180` | Garras do Cristal Rachado | cada dedo termina numa lasca do poço |
+| `botas_abismo180` | Passos da Escadaria | a cada degrau o Abismo fica mais fundo; estas já desceram todos |
+| `anel_abismo180` | Anel da Brasa Antiga | um carvão do fundo, que já estava aceso quando a primeira cidade foi feita |
+| `colar_abismo180` | Coração do Cristal Negro | ele bate uma vez por século |
+| `arma_rei300` | Cetro do Rei do Vazio | no alto, o buraco que ele deixou no lugar do sol |
+| `elmo_rei300` | Coroa do Rei do Vazio | a coroa ficou; a cabeça, não |
+| `couraca_rei300` | Manto do Rei do Vazio | ninguém o veste; ele só guarda o formato de quem vestiu |
+| `luvas_rei300` | Mãos do Rei do Vazio | o que elas tocaram ainda está faltando |
+| `botas_rei300` | Passos do Rei do Vazio | o chão se lembra delas e recua |
+| `anel_rei300` | Anel do Rei do Vazio | em volta do dedo fica o que o dedo não pode mais tocar |
+| `colar_rei300` | Olhos do Rei do Vazio | dois olhos brancos, sem pupila; não piscam |
+
 - Folhas para olhar: `folha-regioes.jpg`, `folha-abismo.jpg`, `folha-rei.jpg` (cada peça em 512 e no tamanho da mochila).
 
 ## Equipamento de cada herói (a partir do nível 20)
