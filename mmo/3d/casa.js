@@ -10,7 +10,7 @@ const ALT_CASA = 6.2;
 function tetoCasa(g, H, cor) {
   const W = H * 2 + 1, forro = new THREE.Mesh(new THREE.PlaneGeometry(W, W), PM('madeira.jpg', [5, 5], new THREE.Color(cor || 0x9a6a44).multiplyScalar(1.15)));
   forro.rotation.x = Math.PI / 2; forro.position.y = ALT_CASA; g.add(forro);
-  const lu = Moveis3D.peca('lustreFerro'); lu.position.y = ALT_CASA - 1.6; g.add(lu); return lu;
+  const lu = Moveis3D.peca('lustreFerro'); lu.position.y = ALT_CASA - 1.6; g.add(lu); lu.userData.forro = forro; return lu;
 }
 const Casa = (() => {
   const C = CASA, H = 7.6;                                 // meia-largura da sala
@@ -35,8 +35,9 @@ const Casa = (() => {
   const peca = (tipo, x, y, z, ry = 0, par = g) => { const m = Moveis3D.peca(tipo); m.position.set(x, y, z); m.rotation.y = ry; par.add(m); return m; };
   // cômodo inteiro numa peça só: piso de tábuas, lambri, enxaimel, vigas, janelas com cortina e a porta (moveis3d.js)
   const JAN = [[0, -5.75], [1, -4.2], [3, 2.65], [2, -4.4], [2, 4.4]];                         // [parede, posição]: longe dos lugares onde os móveis ficam
-  g.add(Casas3D.peca('salaCasa', o => { Moveis3D.sala(o, H, { portas: [[2, 0, 1.55], [1, -0.5, 1.6]], jan: JAN, oculos: [[0, -1.3], [0, 2.5]] });
-    o.em(0, 0, H - 0.25, Math.PI, 1, () => Casas3D.porta(o, Casas3D.FAM[0], { w: 2.1, h: 3, degrau: false })); }, { luz: .2, fiel: 1.25 }));
+  /* 31/12: as partes que o tema da Loja do Reino troca (casas_raras.js) */
+  const partes = { g, jan: [], opc: { portas: [[2, 0, 1.55], [1, -0.5, 1.62, 1]], jan: JAN, oculos: [[0, -1.3], [0, 2.5]] }, porta: o => o.em(0, 0, H - 0.25, Math.PI, 1, () => Casas3D.porta(o, Casas3D.FAM[0], { w: 2.1, h: 3, degrau: false })) };
+  partes.base = Casas3D.peca('salaCasa', o => { Moveis3D.sala(o, H, partes.opc); partes.porta(o); }, { luz: .2, fiel: 1.25 }); g.add(partes.base);
   {
     const tx = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
     const placa = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.38), new THREE.MeshBasicMaterial({ map: tx(256, 76, x => { x.fillStyle = '#4a2a14'; x.fillRect(0, 0, 256, 76); x.strokeStyle = '#d8a84a'; x.lineWidth = 5; x.strokeRect(4, 4, 248, 68); x.fillStyle = '#ffe2a0'; x.font = 'bold 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SAIR', 128, 40); }) }));
@@ -48,13 +49,13 @@ const Casa = (() => {
       for (let i = 0; i < 9; i++) { const ax = 12 + i * 29, ay = 112 + (i % 3) * 6; x.fillStyle = '#3a5a2a'; x.beginPath(); x.arc(ax, ay, 9, 0, 7); x.fill(); x.fillStyle = '#5a3a20'; x.fillRect(ax - 1, ay + 6, 3, 8); }
       x.fillStyle = 'rgba(255,255,255,.8)'; for (const [cx, cy] of [[50, 30], [120, 22]]) { x.beginPath(); x.arc(cx, cy, 10, 0, 7); x.arc(cx + 12, cy + 3, 8, 0, 7); x.arc(cx - 11, cy + 4, 7, 0, 7); x.fill(); } });
     const pM = new THREE.MeshBasicMaterial({ map: paisagem, toneMapped: false });
-    for (const [w, v] of JAN) { const j = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.8), pM), f = H - 0.26; j.position.set(w === 1 ? -f : w === 3 ? f : v, 2.3, w === 0 ? -f : w === 2 ? f : v); j.rotation.y = w * Math.PI / 2; g.add(j); }
+    for (const [w, v] of JAN) { const j = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.8), pM), f = H - 0.26; j.position.set(w === 1 ? -f : w === 3 ? f : v, 2.3, w === 0 ? -f : w === 2 ? f : v); j.rotation.y = w * Math.PI / 2; g.add(j); partes.jan.push(j); }
     // capacho na entrada
     const cap = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tx(64, 32, (x, w, h) => { x.fillStyle = '#8a6a3a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#5a3a1a'; x.lineWidth = 3; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#f2d890'; x.font = 'bold 14px Georgia'; x.textAlign = 'center'; x.fillText('LAR', 32, 22); }) }));
     cap.position.set(0, 0.04, H - 1.1); g.add(cap);
   }
-  tetoCasa(g, H, 0xb07a4a);
-  const luz = new LuzP(0xffd8a0, 1.6, 26); luz.position.set(0, 4.4, 0); g.add(luz);
+  partes.lustre = tetoCasa(g, H, 0xb07a4a); partes.forro = partes.lustre.userData.forro;
+  const luz = new LuzP(0xffd8a0, 1.6, 26); luz.position.set(0, 4.4, 0); g.add(luz); partes.luz = luz;
   // baú (sempre existe)
   const bau = new THREE.Group(); bau.position.set(-H + 1.6, 0, -H + 1.4); g.add(bau);
   peca('bau', 0, 0, 0, 0, bau); const tampa = peca('bauTampa', 0, 0.95, 0, 0, bau);
@@ -118,19 +119,15 @@ const Casa = (() => {
     dialog('🧹 Mudar os móveis de lugar', 'Escolha o móvel: cada toque leva ele para <b>outro lugar livre</b> da sala.', [...tem.map(k => ({ label: `${MOVEIS[k][1]} ${MOVEIS[k][0]}`, fn: () => { mudar(k); menuMudar(voltar); return true; } })), { label: '← Voltar', fn: () => { if (voltar) voltar(); return true; } }]);
   }
   // porta da casa do Sítio (por fora): soleira acesa
-  const sole = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.5, toneMapped: false })); sole.position.set(OUT_DOOR.x + 0.5, groundY(OUT_DOOR.x, OUT_DOOR.z) + 0.05, OUT_DOOR.z); scene.add(sole);
+  /* brilho macio na soleira (antes era um retângulo amarelo) e o caminho de pedras que chega nela */
+  const soleT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const sole = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: soleT, color: 0xffcf80, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); sole.position.set(OUT_DOOR.x + 0.5, groundY(OUT_DOOR.x, OUT_DOOR.z) + 0.05, OUT_DOOR.z); scene.add(sole);
+  { const L = []; for (let i = 0; i < 12; i++) L.push([OUT_DOOR.x + 1.9 + i * 1.02, OUT_DOOR.z + Math.sin(i * 0.55) * 0.5]); scene.add(CasaDecor.trilha(L)); }
 
   // ---------------- baú (pedido do Rone: com as opções da mochila)
   // abas por tipo, ícones desenhados, detalhes do item, guardar/pegar 1, 10, escolher a quantidade ou tudo,
   // e guardar/pegar TUDO da aba de uma vez. Os dois lados (baú e mochila) usam a mesma aba.
-  const ABAS = [
-    ['tudo', '📦', 'Tudo', () => true],
-    ['equip', '⚔️', 'Equip.', I => I.kind === 'equip'],
-    ['mat', '🪨', 'Material', I => I.kind === 'mat'],
-    ['carta', '🃏', 'Cartas', I => I.kind === 'carta'],
-    ['uso', '🧪', 'Usáveis', I => !!(I.use || I.heal || I.spH)],
-    ['sitio', '🌾', 'Sítio', I => ['semente', 'colheita', 'racao', 'comida'].includes(I.kind)],
-  ];
+  const ABAS = [['tudo', '📦', 'Tudo', () => true], ...Mochila.PARTES.map(([k, e, nm]) => [k, e, nm, (I, id) => Mochila.parte(id) === k])];   /* 27/12: as mesmas partes da mochila */
   let bsel = null, aba = 'tudo', qtd = 1, ultToque = { v: null, t: 0 };
   const filtro = () => ABAS.find(t => t[0] === aba)[3];
   const ordem = (a, b) => { const A = ITEMS[a], B = ITEMS[b], k = I => ({ equip: 0, carta: 1, mat: 3 })[I.kind] ?? 2; return k(A) - k(B) || (B.rar || 0) - (A.rar || 0) || A.name.localeCompare(B.name); };
@@ -174,7 +171,7 @@ const Casa = (() => {
   }
   function renderBau() {
     const b = S().bau, f = filtro();
-    const cell = (side, id, n) => `<div class="icell${bsel === side + ':' + id ? ' sel' : ''}${ITEMS[id].kind === 'equip' ? ' eq r' + ITEMS[id].rar : ''}" data-a="sel" data-v="${side}:${id}" title="${it(id).name}">${ico(id)}<b>${n > 999 ? Math.floor(n / 1000) + 'k' : n}</b></div>`;
+    const cell = (side, id, n) => `<div class="icell${bsel === side + ':' + id ? ' sel' : ''}${ITEMS[id].kind === 'equip' ? ' eq r' + ITEMS[id].rar : ''}" data-a="sel" data-v="${side}:${id}" title="${it(id).name}"><span class="bau-i">${ico(id)}<b>${n > 999 ? Math.floor(n / 1000) + 'k' : n}</b></span><small>${Mochila.nome(id)}</small></div>`;
     const bi = Object.keys(b).filter(id => b[id] > 0 && ITEMS[id] && f(ITEMS[id], id)).sort(ordem), mi = Object.keys(P.inv).filter(id => P.inv[id] > 0 && ITEMS[id] && f(ITEMS[id], id)).sort(ordem);
     const todosB = Object.keys(b).filter(id => b[id] > 0 && ITEMS[id]), todosM = Object.keys(P.inv).filter(id => P.inv[id] > 0 && ITEMS[id]);
     const abas = `<div class="itabs">${ABAS.map(([k, ic, nm, ff]) => { const n = new Set([...todosB, ...todosM].filter(id => ff(ITEMS[id], id))).size; return `<div class="itab${aba === k ? ' on' : ''}" data-a="aba" data-v="${k}"><span>${typeof UI_TAB !== 'undefined' && UI_TAB[k] ? uiIc(UI_TAB[k]) : ic}</span><small>${nm}</small>${k !== 'tudo' && n ? `<b>${n}</b>` : ''}</div>`; }).join('')}</div>`;
@@ -182,25 +179,23 @@ const Casa = (() => {
     if (bsel) { const [side, id] = bsel.split(':'), n = side === 'b' ? b[id] || 0 : P.inv[id] || 0, verb = side === 'b' ? 'Pegar' : 'Guardar';
       det = `<div class="bau-det">${ico(id)}<div><b>${it(id).name}</b> <small>×${n.toLocaleString('pt-BR')} ${side === 'b' ? 'no baú' : 'na mochila'}</small><br><small>${detalhe(id)}</small></div></div>
         <div class="ibtn"><button data-a="one">${verb} 1</button>${n > 10 ? `<button data-a="ten">${verb} 10</button>` : ''}${n > 2 ? `<span class="bau-q"><button data-a="q" data-v="-10">−10</button><button data-a="q" data-v="-1">−</button><b>${qtd}</b><button data-a="q" data-v="1">+</button><button data-a="q" data-v="10">+10</button></span><button data-a="qtd">${verb} ${qtd}</button>` : ''}<button data-a="all">${verb} tudo</button></div>`; }
-    const nomeAba = ABAS.find(t => t[0] === aba)[2];
-    bauWin().innerHTML = `<div class="wt">📦 Baú da Casa<span class="x" data-a="x">×</span></div>${abas}
-      <div class="bau-b"><div class="bau-c"><h4>📦 No baú (${bi.length})</h4><div class="igrid">${bi.map(id => cell('b', id, b[id])).join('') || '<i class="empty">Nada aqui.</i>'}</div></div>
-      <div class="bau-c"><h4>🎒 Na mochila (${mi.length})</h4><div class="igrid">${mi.map(id => cell('m', id, P.inv[id])).join('') || '<i class="empty">Nada aqui.</i>'}</div></div></div>
+    const nomeAba = ABAS.find(t => t[0] === aba)[2], partes = (L, f) => aba !== 'tudo' ? L.map(f).join('') : Mochila.emPartes(L).map(([, nome, l]) => `<h5>${nome}<b>${l.length}</b></h5>${l.map(f).join('')}`).join('');
+    bauWin().innerHTML = `<div class="wt"><b>Baú da Casa</b><button class="x" data-a="x" aria-label="Fechar">✕</button></div>${abas}
+      <div class="bau-b"><div class="bau-c"><h4>No baú <i>${bi.length}</i></h4><div class="igrid">${partes(bi, id => cell('b', id, b[id])) || '<i class="empty">Nada aqui.</i>'}</div></div>
+      <div class="bau-c"><h4>Na mochila <i>${mi.length}</i></h4><div class="igrid">${partes(mi, id => cell('m', id, P.inv[id])) || '<i class="empty">Nada aqui.</i>'}</div></div></div>
       <div class="idet">${det}</div>
-      <div class="ibtn foot"><button data-a="guardaraba">⬇️ Guardar tudo${aba === 'tudo' ? '' : ' de ' + nomeAba}</button><button data-a="pegaraba">⬆️ Pegar tudo${aba === 'tudo' ? '' : ' de ' + nomeAba}</button><button data-a="loot">⬇️ Guardar a pilhagem</button></div>
-      <div class="bau-n">O que está no baú não cai quando você morre. Só a montaria fica sempre com você.</div>`;
+      <div class="ibtn foot"><button data-a="guardaraba">Guardar tudo${aba === 'tudo' ? '' : ' de ' + nomeAba}</button><button data-a="pegaraba">Pegar tudo${aba === 'tudo' ? '' : ' de ' + nomeAba}</button><button data-a="loot">Guardar a pilhagem</button><small class="bau-n">O que está no baú não cai quando você morre. Só a montaria fica sempre com você.</small></div>`;
   }
   function bauMenu() { bsel = null; renderBau(); bauWin().classList.remove('hidden'); tampa.rotation.x = -1.1; tampa.position.set(0, 1.25, -0.35); Audio8.sfx('pick'); }
   // ---------------- reformas
   function reformas() {
     const opts = Object.entries(MOVEIS).map(([k, [nome, ic, preco, need]]) => {
-      if (S().mov[k]) return { label: `✅ ${ic} ${nome} — já está na casa`, fn: () => { reformas(); return true; } };
-      const txt = Object.entries(need).map(([id, n]) => `${n} ${it(id).ic}`).join(' + ');
+      const foto = p => (FOTO[k] || BUILD[k])(p);   /* a foto do próprio móvel, igual à do Livro */
+      if (S().mov[k]) return { label: nome, html: Comodos.cartao('sala_' + k, nome, foto, 'tem', FUNDO[k] ? 'A Clara muda de lugar, se você pedir.' : 'Fica no lugar dele, na sala.', 6), fn: () => { reformas(); return true; } };
       const CM = typeof Comodos !== 'undefined' && Comodos.qtd;                          // 📦 conta a mochila e o baú da casa
       const tem = id => CM ? Comodos.qtd(id) : (P.inv[id] || 0);
       const ok = P.zeny >= preco && Object.entries(need).every(([id, n]) => tem(id) >= n);
-      const falta = CM && Comodos.faltaTxt ? Comodos.faltaTxt(preco, need) : '';
-      return { label: `${ok ? '🔨' : '🔒'} ${ic} ${nome} — ${preco} cr + ${txt}${falta && !ok ? ` · ${falta}` : ''}`, fn: () => {
+      return { label: nome, html: Comodos.cartao('sala_' + k, nome, foto, Comodos.comoEsta(preco, need), Comodos.custoTxt(preco, need), 6), fn: () => {
         if (!ok && CM && Comodos.matTxt) { dialog(`${ic} ${nome}`, `Para fazer precisa:<br>${P.zeny >= preco ? '✅' : '❌'} <b>💰 Coroas</b>: tem <b>${P.zeny.toLocaleString('pt-BR')}</b> de ${preco.toLocaleString('pt-BR')}<br>${Comodos.matTxt(need)}<br><small>A mochila e o baú da casa contam juntos.</small>`, [{ label: '← Voltar', fn: () => { reformas(); return true; } }]); return true; }
         if (!ok) { const falta = Object.entries(need).filter(([id, n]) => tem(id) < n).map(([id, n]) => `${n - tem(id)} ${it(id).name}`); log(falta.length ? `Falta: ${falta.join(', ')}.` : 'Coroas insuficientes!', 'bad'); Audio8.sfx('miss'); reformas(); return true; }
         P.zeny -= preco; if (CM) Comodos.tirarMat(need); else for (const [id, n] of Object.entries(need)) P.inv[id] -= n;
@@ -232,6 +227,7 @@ const Casa = (() => {
   function sair() { portaArmada = false; P.x = OUT_DOOR.x + 2.6; P.z = OUT_DOOR.z; P.y = groundY(P.x, P.z); P.face = Math.PI / 2; camS.yaw = -Math.PI / 2; Audio8.sfx('warp'); leaveT = 1; }
   function update(dt) {
     g.visible = inTower(P.z) && zoneOf(P.x, P.z) === 'casa' && Math.hypot(P.x - C.x, P.z - C.z) < 14;   // nos cômodos novos a sala some            // fora da casa ela some (as luzes dela pesavam no mapa todo)
+    if (typeof CasasRaras !== 'undefined') CasasRaras.update(dt, g.visible, !g.visible && inTower(P.z) && zoneOf(P.x, P.z) === 'casa');
     leaveT -= dt; sole.material.opacity = 0.35 + Math.sin(time * 3) * 0.15;
     if (objs.lareira) { const f = objs.lareira.userData.fire; f.scale.set(1.05 + Math.sin(time * 13) * 0.08, 1.25 + Math.sin(time * 9) * 0.15, 1); objs.lareira.userData.light.intensity = 1.2 + Math.sin(time * 11) * 0.25; }
     if (objs.trofeu) objs.trofeu.userData.spin.rotation.y += dt * 1.5;
@@ -248,5 +244,5 @@ const Casa = (() => {
     return null;
   }
   const FOTO = { plantas: p => poe(p, 'vaso', 0, 0, 0, 1) };   /* a foto do Livro mostra um vaso só (os três ficam longe um do outro) */
-  return { FOTO, bauMenu, update, nearest, entrar, sair, furnish, menuMudar, fazer, door: OUT_DOOR, MOVEIS, BUILD };
+  return { partes, FOTO, bauMenu, update, nearest, entrar, sair, furnish, menuMudar, fazer, door: OUT_DOOR, MOVEIS, BUILD };
 })();

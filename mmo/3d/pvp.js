@@ -10,9 +10,6 @@
 //  - Quem é da mesma guilda nunca se ataca (guilda.js).
 //  - Torre do Cisma é ZONA DE GUERRA: PvP livre com todos (menos a própria
 //    guilda), sem precisar ligar o modo PvP, e matar lá não deixa vermelho.
-//  - 🤖 Bots (jogadores simulados) entram nas mesmas regras: bot branco só
-//    com o modo PvP ligado; quem apanha revida; matar bot branco deixa PK;
-//    alguns bots caçam PK. Os bots do seu grupo nunca são alvo (bots.js).
 //  Como a sala só tem presença (cada um publica o próprio estado), o golpe
 //  vai como "hit" no estado de quem bate e quem apanha aplica o dano.
 // =====================================================================
@@ -33,7 +30,7 @@ const PvP = (() => {
     if (fl === 'p') return '#ff8ad8';
     return null;
   }
-  let hits = [], seq = 0, killedBy = null, bags = [], given = null, take = null;
+  let hits = [], seq = 0, killedBy = null, bags = [], given = null, take = null; Pecas.LUGARES.push(() => bags);   /* a própria sacola, recuperada, volta com o refino */
   const seen = new Map();                       // último hit aplicado de cada atacante
   const proxies = new Map();
 
@@ -44,12 +41,14 @@ const PvP = (() => {
     p.x = r.x; p.z = r.z; p.d.name = r.n; p.d.lv = r.s.lv || 1; p.dead = r.s.st === 'd'; p.fl = r.s.fl || 'w';
     return p;
   }
+  const outroCastelo = r => inTower(P.z) && zoneOf(P.x, P.z) === 'castelo' && !(typeof Guilda !== 'undefined' && Guilda.aliado(r.s));
   function targets(range) {
     if (typeof Net === 'undefined' || !Net.peers || safe(P.x, P.z) || P.dead) return [];
-    const out = typeof Bots !== 'undefined' && Bots.alvosPvP && !facArena(P.x, P.z) ? Bots.alvosPvP(range, safe, guerra) : [];   // 🤖 bots também entram no PvP, nas mesmas regras (Rone 10/12)
+    const out = [];
     for (const r of Net.peers()) {
       if (!r.s || r.s.st === 'd' || typeof r.x !== 'number' || safe(r.x, r.z)) continue;
       if (typeof Guilda !== 'undefined' && Guilda.aliado(r.s) && !duelo()) continue;    // a própria guilda nunca (só no Duelo da Guilda)
+      if (outroCastelo(r)) continue;   /* 01/01: o castelo fica no mesmo lugar para todas as guildas, e no Duelo dava para acertar (e levar golpe de) gente de outra guilda que nem aparece na tela */
       if (facArena(P.x, P.z) && (!facArena(r.x, r.z) || (typeof Faccoes !== 'undefined' && r.s.look && Faccoes.lado(r.s.look.cls) === Faccoes.lado()))) continue;   /* na Arena das Facções só se bate no outro lado */
       const fl = r.s.fl || 'w';
       if (fl === 'w' && !P.pvpOn && !guerra(P.x, P.z)) continue;           // branco só com o modo PvP ligado (na Torre, sempre)
@@ -58,18 +57,19 @@ const PvP = (() => {
     }
     return out;
   }
+  /* 26/12: ninguém cai num golpe só: em um segundo, o jogador perde no máximo um terço da vida (dá tempo de reagir, curar e fugir) */
+  let jaT = -9, jaD = 0; function segura(d) { if (time - jaT > 1) { jaT = time; jaD = 0; } const v = Math.max(1, Math.min(d, Math.round(stats.maxHp() / 3) - jaD)); jaD += v; return v; }
   // golpe num jogador: manda o dano bruto; quem apanha desconta a própria defesa
   function hit(t, dmg, crit) {
     if (safe(P.x, P.z) || safe(t.x, t.z)) return 0;
     dmg = Math.max(1, Math.round(dmg * (crit ? 1.8 : 1) * rand(0.9, 1.1)));
-    if (t.isBot) { const o = Bots.levar(t.bot, dmg); dmg = o.dano; if (o.morreu) venceu(t.d.name, o.fl); }   // 🤖 bot: desconta a defesa dele e aplica aqui mesmo
-    else { hits.push({ to: t.peer, d: dmg, n: ++seq }); if (hits.length > 8) hits.shift(); }
+    { hits.push({ to: t.peer, d: dmg, n: ++seq }); if (hits.length > 8) hits.shift(); }
     if (!guerra(P.x, P.z)) F().pink = Math.max(F().pink, now() + PINK);   // na Torre bater não deixa rosa
     floater(t.x, P.y + 2.2, t.z, dmg, crit ? 'crit' : '');
     Audio8.sfx(crit ? 'crit' : 'hit');
     return dmg;
   }
-  // venci alguém (jogador ou bot): se a vítima estava branca e não é zona de guerra, viro PK
+  // venci alguém: se a vítima estava branca e não é zona de guerra, viro PK
   function venceu(nome, flVitima) {
     if (flVitima === 'w' && !guerra(P.x, P.z)) {
       F().red = now() + RED; F().pink = 0; P.pkCount = (P.pkCount || 0) + 1;
@@ -80,16 +80,6 @@ const PvP = (() => {
     log(`⚔️ Você derrotou <b>${nome}</b>${guerra(P.x, P.z) ? ' na Torre (zona de guerra, sem penalidade)' : ' em combate (sem penalidade)'}.`, 'gold');
     return false;
   }
-  // 🤖 golpe de um bot em mim (ele revida quando apanha e caça PK): mesma conta do golpe de jogador
-  function golpeDeBot(nome, id, bruto) {
-    if (P.dead || safe(P.x, P.z)) return false;
-    const dmg = Math.max(1, Math.round(bruto - stats.def() * 0.6));
-    P.hp -= dmg; P.hurtT = 0.2; P.sit = false;
-    floater(P.x, P.y + 2, P.z, dmg, 'hurt'); Audio8.sfx('ouch'); hurtFlash(dmg / stats.maxHp()); breakCast();
-    if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = 3; P.combo = 0; diedTo({ peer: 'bot' + id, n: nome }, {}); }
-    return true;
-  }
-
   // ---------------- o que chega dos outros
   const announced = new Map();
   function update(dt) {
@@ -102,8 +92,8 @@ const PvP = (() => {
       for (const h of (s.hits || [])) {
         if (h.to !== me || (seen.get(r.peer) || 0) >= h.n) continue;
         seen.set(r.peer, h.n);
-        if (P.dead || safe(P.x, P.z)) continue;
-        const dmg = Math.max(1, Math.round(h.d - stats.def() * 0.6));
+        if (P.dead || safe(P.x, P.z) || outroCastelo(r)) continue;
+        const dmg = segura(Math.max(1, Math.round((h.d - stats.def() * 0.6) * stats.casca())));
         P.hp -= dmg; P.hurtT = 0.2; P.sit = false;
         floater(P.x, P.y + 2, P.z, dmg, 'hurt'); Audio8.sfx('ouch'); hurtFlash(dmg / stats.maxHp()); breakCast();
         if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = 3; P.combo = 0; diedTo(r, s); }
@@ -115,6 +105,7 @@ const PvP = (() => {
         if (kb.fl === 'w' && !guerra(P.x, P.z)) venceu(r.n, 'w');
         else if (zoneOf(P.x, P.z) === 'arena' && typeof Arena !== 'undefined') Arena.vitoria(r.n);
         else if (zoneOf(P.x, P.z) === 'castelo' && duelo()) Castelo.pvpKill(r.n);
+        else if (zoneOf(P.x, P.z) === 'forte' && typeof Guerra !== 'undefined') Guerra.pvpKill(r.n);
         else venceu(r.n, kb.fl);
       }
       // aviso de PK no território
@@ -158,7 +149,7 @@ const PvP = (() => {
     killedBy = { by: r.peer, n: ++seq, fl: state() };
     log(`💀 Você foi derrotado por <b>${r.n}</b>.`, 'bad');
     if (typeof Arena !== 'undefined' && inTower(P.z) && zoneOf(P.x, P.z) === 'arena') { Arena.morreu(); P.pvpDeath = true; return; }
-    if (inTower(P.z) && zoneOf(P.x, P.z) === 'forte') { P.pvpDeath = true; return; }
+    if (inTower(P.z) && zoneOf(P.x, P.z) === 'forte') { P.pvpDeath = true; Guerra.morreu(); return; }
     if (inTower(P.z) && zoneOf(P.x, P.z) === 'castelo') { P.pvpDeath = true; P.voltaCastelo = true; P.deadT = 2; log('🗡️ Você caiu no Duelo da Guilda. Volta no saguão em 2 segundos, sem perder nada.', 'sys'); return; }   // 🏰 na guerra também não se perde nada   // ⚔️ na arena ninguém perde nada (nem o PK)
     if (state() === 'r') {                                         // PK morto: derruba tudo
       const items = {};
@@ -189,14 +180,21 @@ const PvP = (() => {
   // ---------------- o que eu publico
   function pres() {
     const fl = state();
-    return { fl, pk: fl === 'r' ? F().red : 0, hits: hits.length ? hits : null, kb: killedBy, bags: bags.length ? bags : null, given, take: take ? { id: take.id } : null };
+    return { fl, pk: fl === 'r' ? F().red : 0, hits: hits.length ? hits : null, kb: killedBy, bags: bags.length ? bags.map(b => ({ ...b, items: Pecas.paraFora(b.items) })) : null, given, take: take ? { id: take.id } : null };
   }
   // ---------------- botão do modo PvP
   function init() {
     if ($('btn-pvp')) return;
-    const b = document.createElement('button'); b.id = 'btn-pvp'; b.title = 'Modo PvP'; b.textContent = '🗡️';
-    b.onclick = () => { P.pvpOn = !P.pvpOn; b.classList.toggle('on', P.pvpOn); Audio8.sfx('click'); log(P.pvpOn ? '🗡️ <b>Modo PvP ligado</b>: seus ataques podem acertar jogadores fora das cidades. Matar quem não está em combate deixa você <b style="color:#ff4040">vermelho (PK)</b>.' : '🗡️ Modo PvP desligado: você só ataca jogadores rosa ou vermelhos.', P.pvpOn ? 'bad' : 'sys'); };
+    const b = document.createElement('button'); b.id = 'btn-pvp'; b.title = 'Modo PVP'; b.textContent = '🗡️';
+    b.onclick = () => {
+      P.pvpOn = !P.pvpOn; b.classList.toggle('on', P.pvpOn); Audio8.sfx('click');
+      log(P.pvpOn ? '⚔️ <b>Modo PVP ligado</b>: seus ataques podem acertar jogadores fora das cidades. Matar quem não está em combate deixa você <b style="color:#ff4040">vermelho (PK)</b>.' : '⚔️ <b>Modo PVP desligado</b>: você só ataca jogadores rosa ou vermelhos.', P.pvpOn ? 'bad' : 'sys');
+      /* o Rone, 31/12: "E assim, avisa, você está entrando em modo PVP" */
+      if (typeof Anuncio !== 'undefined') Anuncio.mostrar({ agora: true, img: `${window.GAME_BASE || ''}arte/ui/btn_pvp.webp`, ...(P.pvpOn
+        ? { cor: 'sangue', tag: 'CUIDADO', titulo: 'Você está entrando em modo PVP', sub: 'Fora das cidades, seus ataques acertam outros jogadores. Matar quem não está lutando deixa o seu nome vermelho.', som: 'boom', seg: 7 }
+        : { cor: 'azul', tag: 'MODO PVP DESLIGADO', titulo: 'Você saiu do modo PVP', sub: 'Agora você só ataca quem está com o nome rosa ou vermelho.', som: 'click', seg: 4 }) });
+    };
     $('menu').insertBefore(b, $('btn-help')); b.classList.toggle('on', !!P.pvpOn);
   }
-  return { init, update, targets, hit, pres, state, color, guerra, safe, golpeDeBot, get connected() { return typeof Net !== 'undefined' && Net.connected; } };
+  return { init, update, targets, hit, pres, state, color, guerra, safe, get connected() { return typeof Net !== 'undefined' && Net.connected; } };
 })();

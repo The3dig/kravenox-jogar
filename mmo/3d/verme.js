@@ -1,7 +1,8 @@
 // =====================================================================
 //  O Verme Colossal: o chefe do Fundo do Abismo do Cisma (o contrário da
 //  Torre: lá em cima dorme o Kravenox; aqui embaixo, o Verme).
-//  - Acorda de 15 em 15 dias, no domingo às 20h, e fica 2 horas acordado.
+//  - Acorda de 15 em 15 dias, no domingo às 20h, e fica 2 horas acordado. São os domingos SEM a Batalha das
+//    Facções (31/12, o Rone: "Sim" para separar os dois; antes caíam sempre no mesmo domingo, na mesma hora).
 //  - O Fundo tem 8 buracos. Ele sai de um, ataca e mergulha; a terra treme
 //    (círculo vermelho) no buraco por onde vai sair de novo. Debaixo da terra
 //    ele é imune: corra até o próximo buraco.
@@ -10,14 +11,18 @@
 // =====================================================================
 'use strict';
 const Verme = (() => {
-  const REF = new Date(2026, 10, 22, 20, 0, 0).getTime();   // primeiro despertar: domingo, 22/11/2026, 20h
+  const REF = new Date(2027, 0, 10, 20, 0, 0).getTime();   // domingo, 10/01/2027, 20h, e daí de 14 em 14 dias (até 20/12 a conta saía de 22/11/2026)
   const CICLO = 14 * 864e5, JANELA = 2 * 3600e3, MIN_DANO = 12000, VIDA = 4000000;   // feito para MUITA gente (antes 900 mil: dava para um só)
   const forced = () => /verme/i.test(location.hash);
   const ciclo = (t = Date.now()) => Math.floor((t - REF) / CICLO);
   const inicio = c => REF + c * CICLO;
   const acordado = (t = Date.now()) => forced() || (t >= REF && t - inicio(ciclo(t)) < JANELA);
   function proximo(t = Date.now()) { let c = ciclo(t); if (t >= inicio(c)) c++; return inicio(c < 0 ? 0 : c); }
-  const cicloId = () => forced() ? 'teste' : String(ciclo());
+  /* para a Agenda (agenda.js): os despertares entre dois instantes */
+  function ocasioes(a, b) { const L = []; for (let c = Math.max(0, ciclo(a)); inicio(c) < b; c++) if (inicio(c) + JANELA > a) L.push({ t0: inicio(c), t1: inicio(c) + JANELA, caiu: c === ciclo() && acordado() && mortoNesteCiclo() }); return L; }
+  /* o nome do ciclo é a data dele. Era o número (0, 1, 2, 3...): com a data nova, quem ainda estivesse na versão velha em 03/01 gravaria o 3 e
+     ficaria sem o prêmio de 10/01. Data nunca repete, mesmo que o dia mude outra vez */
+  const cicloId = () => { if (forced()) return 'teste'; const d = new Date(inicio(ciclo())); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const fmtData = ms => new Date(ms).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const fundo = () => FL(AB_FUNDO);
   const naArena = () => inTower(P.z) && Tower.floor === AB_FUNDO;
@@ -138,6 +143,8 @@ const Verme = (() => {
     log('🐛 <b style="color:#ff7a40">O VERME COLOSSAL ACORDOU</b> no Fundo do Abismo! Ele sai de um buraco, ataca e mergulha: corra até o <b>círculo vermelho</b>, onde a terra treme.', 'bad');
   }
   function sumir() { if (boss) { mobs = mobs.filter(o => o !== boss); scene.remove(boss.model.g); boss.lab.remove(); } boss = null; limparAvisos(); limparCrias(); }
+  /* a mesma conta do onKill(), só para mostrar na janela dos chefes (mvp.js): [item, chance, quantos]. Mudou o prêmio? Mudar aqui também */
+  const premios = () => [...['presa_primordial', 'elmo_primordial', 'carapaca_primordial', 'anel_primordial', 'coracao_verme'].map(i => [i, .46, 1]), ['carta_vermeColosso', .1, 1], ['brasa_ancestral', 1, 12], ['lagrima_soberano', 1, 1], ['selo_forja', 1, 3], ['nucleo_abismo', 1, 20], ['frag_cisma', 1, 15], ['quitina_colossal', 1, 5], ['presa_verme', 1, 15], ['essencia', 1, 10]];
   function onKill(m) {
     boss = null; limparAvisos(); setTimeout(limparCrias, 1500);
     if (meuDano() < MIN_DANO && !forced()) { banner('🐛 O VERME COLOSSAL CAIU'); log(`🐛 O Verme Colossal caiu, mas você não lutou o bastante para o prêmio (pelo menos ${MIN_DANO.toLocaleString('pt-BR')} de dano).`, 'sys'); P.vermeCiclo = cicloId(); return; }
@@ -149,7 +156,9 @@ const Verme = (() => {
     for (const k of ids) P.inv[k] = (P.inv[k] || 0) + 1; P.inv.quitina_colossal = (P.inv.quitina_colossal || 0) + 5; P.inv.presa_verme = (P.inv.presa_verme || 0) + 15;
     P.inv.nucleo_abismo = (P.inv.nucleo_abismo || 0) + 20; P.inv.frag_cisma = (P.inv.frag_cisma || 0) + 15; P.inv.selo_forja = (P.inv.selo_forja || 0) + 3; P.inv.lagrima_soberano = (P.inv.lagrima_soberano || 0) + 1;   /* materiais do ✨ Despertar */
     P.zeny += 120000; P.inv.essencia = (P.inv.essencia || 0) + 10;   /* 22/12: estava dentro do comentário e ninguém recebia */
-    if (Math.random() < 0.2) { const c = Vida.tierCarta('carta_vermeColosso'); P.inv[c] = (P.inv[c] || 0) + 1; log(`🃏 E uma raridade: <b>${ITEMS[c].name}</b>!`, 'gold'); }
+    if (Math.random() < 0.1) { const c = Vida.tierCarta('carta_vermeColosso'); P.inv[c] = (P.inv[c] || 0) + 1; log(`🃏 E uma raridade: <b>${ITEMS[c].name}</b>!`, 'gold'); }
+    if (typeof CartasPoder !== 'undefined' && CartasPoder) setTimeout(() => CartasPoder.tenta('mestre_verme'), 6000);
+    if (typeof Arsenal !== 'undefined' && Arsenal) Arsenal.brasas(12, 'Do Verme Colossal'); if (typeof Reliquias !== 'undefined') setTimeout(() => Reliquias.ganha('fossil_verme', 3), 4000);
     P.title = 'Matador do Verme'; $('pname').innerHTML = `${P.name}<small>« ${P.title} »</small>`;
     log(`🏆 <b>O VERME COLOSSAL FOI DERROTADO!</b> Você recebeu ${ids.map(k => `<b>${ITEMS[k].ic} ${ITEMS[k].name}</b>`).join(' e ')}, 20 🌑 Núcleos do Abismo, 15 🔺 Fragmentos, 3 🔰 Selos, 1 🩸 Lágrima do Soberano, 5 Quitinas Colossais, 15 Presas do Abismo, 10 Essências e <b>120.000 cr</b>. Título: « Matador do Verme ». Vitórias: ${P.vermeKills}.`, 'gold');
     log(`🐛 Ele volta a acordar em 15 dias: <b>${fmtData(proximo())}, às 20h</b>.`, 'sys');
@@ -181,5 +190,5 @@ const Verme = (() => {
     }
     tickAvisos(dt);
   }
-  return { modelo, ai, update, addDmg, onKill, pres, escudo, txtEscudo, msgFundo, acordado, proximo, get ativo() { return !!boss; } };
+  return { premios, modelo, ocasioes, ai, update, addDmg, onKill, pres, escudo, txtEscudo, msgFundo, acordado, proximo, get ativo() { return !!boss; } };
 })();

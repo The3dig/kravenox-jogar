@@ -8,11 +8,11 @@
 const Musica = (() => {
   const TEMA = { kravenox: 'b_kravenox', vermeColosso: 'b_feras', reiCaranguejo: 'b_feras', larvaMae: 'b_feras', raizPetra: 'b_feras', larvaFogo: 'b_feras',
     carrasco: 'b_guardioes', guardiao: 'b_guardioes', primeiroGuardiao: 'b_guardioes', guardiaoBranco: 'b_guardioes', guardiaoBrancoRio: 'b_guardioes', cristalizado: 'b_guardioes', cataGuardiao: 'b_guardioes',
-    sombraFonte: 'b_sombra', cataRei: 'b_sombra', fd_guardiao_sino: 'b_sombra', fd_gigante: 'b_feras', fd_rei: 'b_sombra', fd_tenente: 'b_guardioes' };
+    sombraFonte: 'b_sombra', cataRei: 'b_sombra', fd_guardiao_sino: 'b_sombra', fd_gigante: 'b_feras', fd_rei: 'b_sombra', fd_tenente: 'b_guardioes', cap_caos: 'b_kravenox' };
   const tema = m => m.servoKvx || m.servoVerme || m.d.objeto ? null : TEMA[m.type] || (m.d.facLado ? 'b_bandeiras' : /^cap_.*_chefe$/.test(m.type) ? 'b_capitulo' : m.d.alfa ? 'b_alfa' : m.towerGuard ? 'b_guardioes' : m.d.world ? 'b_sombra' : m.d.boss || m.d.mini || m.d.field ? 'b_alfa' : null);
   /* a trilha de antes de 24/12, para quem preferir (painel de som) */
-  const ANTES = { solmira: 'vila', kharum: 'cidade', cidadela: 'fortaleza', acampamento: 'despedida', clareira: 'aveline', praia: 'mar', vigilia: 'antigo', refugio: 'estrelas', margem: 'memoria', abismo: 'abismo', torre: 'torre_epica', topo: 'chefe', minas: 'mina',
-    cripta: 'cripta', cata: 'cripta', eco: 'silencio', arena: 'arena', forte: 'batalha', templo: 'primeiro', fsinos: 'silencio', fcinzas: 'origem', ftrono: 'reiVazio', cprisao: 'entre', cespinhos: 'espinhos', cbiblio: 'escolha', cestrada: 'estrelas', csemnome: 'semNome' };
+  const ANTES = { campos: 'reino', sitio: 'escolha', casa: 'semNome', ponte: 'ceus', cidade: 'submersa', fundo: 'devorador', castelo: 'auren', solmira: 'vila', kharum: 'cidade', cidadela: 'fortaleza', acampamento: 'despedida', clareira: 'aveline', praia: 'mar', vigilia: 'antigo', refugio: 'estrelas', margem: 'memoria', abismo: 'abismo', torre: 'torre_epica', topo: 'chefe', minas: 'mina',
+    cripta: 'cripta', cata: 'cripta', eco: 'silencio', arena: 'arena', forte: 'batalha', templo: 'primeiro', fsinos: 'silencio', fcinzas: 'origem', ftrono: 'reiVazio', cprisao: 'entre', cespinhos: 'espinhos', cbiblio: 'escolha', cestrada: 'estrelas', csemnome: 'semNome', areias: 'alem', lair: 'origem', abfundo: 'reiVazio', estrada: 'guerra', floresta: 'floresta', vale: 'vale', rio: 'entre', galerias: 'aster', porta: 'espinhos', valdora: 'valdora' };
   const antiga = () => typeof Som !== 'undefined' && !!Som.cfg.antiga;
   const de = z => antiga() && ANTES[z] ? ANTES[z] : ZONES[z] && ZONES[z].music;
   const titulo = () => { const n = Audio8.musica, q = typeof MUSICAS_NOVAS !== 'undefined' && MUSICAS_NOVAS[n]; return q ? q.t : n && ZONES[zone] ? ZONES[zone].name : ''; };

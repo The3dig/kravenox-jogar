@@ -187,6 +187,12 @@ const Kvx = (() => {
   const acordadoAgora = () => srv ? agoraSrv() >= srv.inicio && agoraSrv() < srv.fim : windowNow();
   const fimAgora = () => srv ? srv.fim - srv.dif : endTime().getTime();
   const proximoAgora = () => srv ? (agoraSrv() < srv.inicio ? srv.inicio : srv.proximo) - srv.dif : nextStart().getTime();
+  /* para a Agenda (agenda.js): m0 é a hora marcada; t0 e t1, no relógio do aparelho (o servidor é quem manda na hora) */
+  function ocasioes(a, b) {
+    const L = [], S = 7 * 864e5, dif = srv ? srv.dif : 0, ag = Date.now(); let m = srv ? srv.inicio : ultimoInicio().getTime(); while (m - dif + HORAS * 3600e3 > a) m -= S;
+    for (; m - dif < b; m += S) { const t0 = m - dif, t1 = t0 + HORAS * 3600e3; if (t1 > a) L.push({ t0, t1, m0: m, brasilia: !!srv, caiu: ag >= t0 && ag < t1 && !!killedThisWeek() }); }
+    return L;
+  }
   const mortoNoServidor = () => !forced && srv && srv.morto;
   const killedThisWeek = () => P.kvxWeek === semanaAtual() || !!mortoNoServidor();
   const MIN_DANO = 15000;                                       // só ganha o prêmio quem lutou de verdade
@@ -561,6 +567,8 @@ const Kvx = (() => {
     teles.forEach(t => { scene.remove(t.fill); scene.remove(t.edge); }); teles = [];
     panel();
   }
+  /* a mesma conta do onKill(), só para mostrar na janela dos chefes (mvp.js): [item, chance, quantos]. Mudou o prêmio? Mudar aqui também */
+  const premios = () => [...['arma_soberano', 'coroa_soberano', 'manto_soberano', 'olho_kravenox'].map(i => [i, .57, 1]), ...(P.lv >= 120 && typeof Arsenal !== 'undefined' && Arsenal ? Arsenal.DO_SET.silencio.map((i, k, A) => [i, 1.25 / A.length, 1]) : []), ['brasa_ancestral', 1, 8], ['lagrima_soberano', 1, 3], ['fragmento_dourado', 1, 5], ['selo_forja', 1, 3], ['nucleo_abismo', 1, 10], ['frag_cisma', 1, 25], ['essencia', 1, 15]];
   function onKill(m) {
     boss = null; active = false; setTimeout(limparServos, 1500);
     if (naArena()) { tremer(2); flashTela('rgba(255,220,120,.6)', 2.5); }
@@ -575,6 +583,9 @@ const Kvx = (() => {
     // prêmio à altura do pior do jogo: um Mítico garantido (às vezes dois), coroas, Essência e poções
     const MIT = ['arma_soberano', 'coroa_soberano', 'manto_soberano', 'olho_kravenox'].sort(() => Math.random() - 0.5), got = MIT.slice(0, Math.random() < 0.3 ? 3 : 2);   // o chefe mais difícil do jogo: 2 Míticos garantidos (às vezes 3)
     for (const id of got) { P.inv[id] = (P.inv[id] || 0) + 1; log(`🔴 <b style="color:#ff4a4a">MÍTICO!</b> Você recebeu <b>${ITEMS[id].ic} ${ITEMS[id].name}</b>!`, 'gold'); }
+    if (typeof Arsenal !== 'undefined' && Arsenal) { if (P.lv >= 120) { Arsenal.peca('silencio', 'Do Primeiro Silêncio'); if (Math.random() < .25) Arsenal.peca('silencio', 'E mais uma do Primeiro Silêncio'); } Arsenal.brasas(8, 'Do Primeiro Silêncio'); }   /* 25/12: o conjunto dele, uma peça certa por sábado */
+    if (typeof CartasPoder !== 'undefined' && CartasPoder) setTimeout(() => CartasPoder.tenta('mestre_silencio'), 6000);
+    if (typeof Reliquias !== 'undefined') setTimeout(() => Reliquias.ganha('fragmento_silencio', 2), 4000);
     // materiais do Despertar ★: a Lágrima do Soberano só cai dele (por isso todo sábado vale a pena)
     const lag = 3 + (Math.random() < 0.5 ? 2 : 0);
     P.inv.lagrima_soberano = (P.inv.lagrima_soberano || 0) + lag; P.inv.frag_cisma = (P.inv.frag_cisma || 0) + 25; P.inv.nucleo_abismo = (P.inv.nucleo_abismo || 0) + 10; P.inv.selo_forja = (P.inv.selo_forja || 0) + 3;
@@ -656,5 +667,5 @@ const Kvx = (() => {
   }
   // 👑 para o painel de MVP: acordado, quando acorda, quem derrubou nesta semana
   function info() { const ag = Date.now(); return { acordado: !!boss || acordadoAgora(), fim: fimAgora() - ag, prox: proximoAgora() - ag, morto: killedThisWeek(), por: mortoNoServidor() ? srv.morto.por : '' }; }
-  return { init, update, ai, onKill, minimap, addDmg, escudo, meteoro, weekId, windowNow, nextStart, info, get active() { return !!boss; } };
+  return { premios, init, ocasioes, update, ai, onKill, minimap, addDmg, escudo, meteoro, weekId, windowNow, nextStart, info, get active() { return !!boss; } };
 })();

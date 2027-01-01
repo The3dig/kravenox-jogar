@@ -61,7 +61,7 @@ const Chefes = (() => {
     const B = BOSSES[m.type]; if (!B) return;
     P.fbDone = m.fbSlot;
     if (typeof Net !== 'undefined' && Net.send) Net.send({ t: 'mvpmorte', id: 'fb:' + m.type, s: m.fbSlot, mvp: true, nome: B.name, lugar: B.where, x: Math.round(m.x), z: Math.round(m.z) });   // 👑 painel de MVP: quem derrubou este chefe de campo
-    if (Math.random() < 0.1) { const pool = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'carta' && id !== 'carta_kravenox'); drops.push(makeDrop(pool[Math.floor(Math.random() * pool.length)], 1, m.x, m.z + 1.5)); }
+    if (Math.random() < 0.04) { const pool = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'carta' && id !== 'carta_kravenox' && !ITEMS[id].tier && !ITEMS[id].mestre && !ITEMS[id].fusao && !ITEMS[id].arcana), c1 = pool[Math.floor(Math.random() * pool.length)];   /* 25/12: sorteava entre TODOS os níveis (uma em cada quatro saía Suprema) */ drops.push(makeDrop(Vida.tierCarta(c1), 1, m.x, m.z + 1.5)); }
     for (let i = 0; i < 4; i++) drops.push(makeDrop('zeny', irand(...B.zeny) >> 2, m.x + rand(-3, 3), m.z + rand(-3, 3)));
     const n = typeof Net !== 'undefined' ? Net.count : 1;
     banner(`🏆 ${B.name} derrotada!`);
@@ -71,6 +71,7 @@ const Chefes = (() => {
   }
   function update(dt) {
     if (!running) return;
+    corre(dt);
     const s = slotNow(), t = tIn(), { k, B, spot } = plan(s);
     const lutando = cur && !cur.dead && curSlot === s && cur.lastHit && time - cur.lastHit < 30 && t < SLOT - 20e3;   // no meio da luta ele não vai embora (até o fim da janela de 20 min)
     const alive = ((t >= START && t < START + LIFE) || lutando) && P.fbDone !== s;
@@ -126,31 +127,38 @@ const Chefes = (() => {
     const fill = new THREE.Mesh(warnGeo, new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); fill.position.copy(m.position); fill.position.y += 0.01; scene.add(fill);
     return { m, fill, x, z, rad, t, max: t };
   }
+  /* 28/12: todo círculo anda aqui, uma vez por passo do jogo, em qualquer aparelho. Antes andava dentro do ai(), que roda uma vez para CADA
+     mini-chefe que o aparelho controla: quem controlava os 8 do mapa (quem joga sozinho) tinha 0,17 s para sair de um círculo de 1,2 s,
+     e para quem não controlava nenhum o círculo sumia sem acertar */
   const warns = [];
-  function ai(m, dt) {
-    for (let i = warns.length - 1; i >= 0; i--) {                        // avisos em andamento
-      const w = warns[i]; w.t -= dt; const k = 1 - w.t / w.max;
+  function corre(dt) {
+    for (let i = warns.length - 1; i >= 0; i--) {                    // avisos em andamento
+      const w = warns[i]; w.t -= dt; const k = Math.min(1, 1 - w.t / w.max);
       w.fill.scale.setScalar(Math.max(0.01, w.rad * 2 * k)); w.m.material.opacity = 0.6 + Math.sin(time * 18) * 0.4;
-      if (w.t <= 0) { scene.remove(w.m); scene.remove(w.fill); warns.splice(i, 1); w.boom(); }
+      const caiu = w.de && w.de.dead;                                // o chefe caiu no meio do golpe: tira o círculo do chão
+      if (w.t <= 0 || caiu) { scene.remove(w.m); scene.remove(w.fill); w.m.material.dispose(); w.fill.material.dispose(); warns.splice(i, 1); if (!caiu) w.boom(); }
     }
+  }
+  const aviso = (x, z, rad, t, boom, de) => { const w = warn(x, z, rad, t); w.boom = boom; w.de = de || null; warns.push(w); return w; };   /* de = o bicho que deu o golpe */
+  function ai(m, dt) {
     if (m.dead || m.state !== 'chase' || P.dead) return false;
     m.spT = (m.spT ?? 4) - dt;
     if (m.busy > 0) { m.busy -= dt; m.moving = false; return true; }   // parado preparando o golpe
     if (m.spT > 0) return false;
-    m.spT = rand(4.5, 7);
+    m.spT = rand(4.5, 7); const grita = () => { if (typeof Som !== 'undefined' && Som.MVP && Som.MVP[m.type]) Som.urra(m, 'golpe'); };   /* 27/12: a voz dele avisa o golpe junto com o círculo */
     const dP = Math.hypot(P.x - m.x, P.z - m.z);
     const fP = inTower(P.z) ? floorAt(P.x, P.z) : null, pRampa = fP && !fP.casa && rampa(fP, P.x, P.z);
     if (dP > 7 && dP < 26 && !pRampa) {                                             // salto: cai em cima de onde você estava
-      const tx = P.x, tz = P.z, w = warn(tx, tz, 4, 1.2); m.busy = 1.25; m.face = Math.atan2(tx - m.x, tz - m.z);
+      const tx = P.x, tz = P.z, w = warn(tx, tz, 4, 1.2); w.de = m; m.busy = 1.25; m.face = Math.atan2(tx - m.x, tz - m.z); grita();
       w.boom = () => { if (m.dead) return;
         // não cai em cima das escadarias da Torre (ficava preso lá em cima, fora do alcance)
         const fT = inTower(tz) ? floorAt(tx, tz) : null, naRampa = fT && !fT.casa && typeof rampa === 'function' && rampa(fT, tx, tz);
-        if (!naRampa && !blocked(tx, tz, 0.45)) { m.x = tx; m.z = tz; } Audio8.sfx('boom'); ring(tx, tz, 4, 0xff6a30, 0.5);
+        if (!naRampa && !blocked(tx, tz, 0.45) && (!m.nid || typeof Partilha === 'undefined' || Partilha.meu(m))) { m.x = tx; m.z = tz; } Audio8.sfx('boom'); ring(tx, tz, 4, 0xff6a30, 0.5);
         if (typeof VFX !== 'undefined') { VFX.wave(tx, tz, 4.5, 0xff8a40, 0.5); VFX.flash(new THREE.Vector3(tx, groundY(tx, tz) + 1, tz), 0xff8a40, 4); }
         if (Math.hypot(P.x - tx, P.z - tz) < 4) hurtPlayer(m, 1.8); };
       warns.push(w); log(`⚠️ <b>${m.d.name}</b> vai saltar! Saia do círculo vermelho!`, 'bad'); falaMagia(m.x, groundY(m.x, m.z) + (m.model.h || 2) + 0.8, m.z, '💥 Salto Esmagador!');
     } else {                                                             // pancada em volta
-      const w = warn(m.x, m.z, 6.5, 1.1); m.busy = 1.15; falaMagia(m.x, groundY(m.x, m.z) + (m.model.h || 2) + 0.8, m.z, '🌋 Tremor da Terra!');
+      const w = warn(m.x, m.z, 6.5, 1.1); w.de = m; m.busy = 1.15; grita(); falaMagia(m.x, groundY(m.x, m.z) + (m.model.h || 2) + 0.8, m.z, '🌋 Tremor da Terra!');
       w.boom = () => { if (m.dead) return; Audio8.sfx('boom'); ring(m.x, m.z, 6.5, 0xe0a050, 0.6);
         if (typeof VFX !== 'undefined') { VFX.wave(m.x, m.z, 7, 0xffa040, 0.55); VFX.flash(new THREE.Vector3(m.x, groundY(m.x, m.z) + 1, m.z), 0xffa040, 4); }
         if (Math.hypot(P.x - m.x, P.z - m.z) < 6.5) hurtPlayer(m, 2.2); };
@@ -167,7 +175,9 @@ const Chefes = (() => {
       return { k, B, vivo, fim: vivo ? s0 * SLOT + START + LIFE - agora : 0, spot: vivo ? p0.spot : prox ? prox.spot : B.spots[0], prox, hp: vivo && cur && !cur.dead && cur.type === k ? Math.max(0, Math.round(sharedHp(cur, s0) / cur.maxHp * 100)) : 0 };
     });
   }
-  return { ai, update, onKill, status, addDmg, BOSSES, agenda };
+  /* para a Agenda de eventos (agenda.js): as aparições entre dois instantes */
+  function ocasioes(a, b) { const L = []; for (let s = Math.floor(a / SLOT); s * SLOT < b; s++) { const t0 = s * SLOT + START, t1 = t0 + LIFE; if (t1 > a && t0 < b) L.push({ t0, t1, ...plan(s) }); } return L; }
+  return { ai, aviso, update, onKill, status, addDmg, BOSSES, agenda, ocasioes };
 })();
 
 // =====================================================================

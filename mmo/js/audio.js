@@ -2,7 +2,7 @@
 //  Motor de áudio — trilhas ORIGINAIS geradas em tempo real (WebAudio)
 // =====================================================================
 const Audio8 = (() => {
-  let ctx = null, master, musicBus, sfxBus, noiseBuf;
+  let ctx = null, master, musicBus, sfxBus, noiseBuf, mao = false;
   let volM = 1, baixa = null, musicOn = true, current = null, timer = null, nextTime = 0, step = 0, startTime = 0;
 
   const SEMI = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
@@ -142,22 +142,31 @@ const Audio8 = (() => {
     } catch (e) { }
   }
   // qualquer toque/tecla destrava o som de novo (o iPhone suspende ao trocar a saída, ex.: ligar o cabo da TV)
-  const destravar = () => { if (ctx && ctx.state !== 'running') { sessaoPlayback(); try { ctx.resume(); } catch (e) { } } };
+  const destravar = ev => { if (!ctx) return; if (ctx.state !== 'running') { sessaoPlayback(); try { const p = ctx.resume(); if (p) p.catch(() => { }); } catch (e) { } } if (ev && ev.isTrusted) soltaMusicas(); if (cur && cur.el.paused && !calado() && !document.hidden) cur.el.play().catch(() => { }); };   /* a música parada pelo telefone volta junto */
+  /* o jogo voltou sozinho, sem toque (volta.js): o iPhone só libera cada tocador de música num toque de verdade. No primeiro, libera todos */
+  let semToque = false; function soltaMusicas() { if (!semToque || !decks.length) return; semToque = false; for (const d of decks) if (d !== cur && d.el.src) d.el.play().then(() => { if (d !== cur && !(cur && cur.prox === d)) d.el.pause(); }).catch(() => { }); }
+  /* na volta de uma ligação o relógio do som pode estar "ligado" e parado: confere e religa */
+  function desperta() { destravar(); if (!ctx) return; setTimeout(() => { if (!ctx || document.hidden || ctx.state !== 'running') return; const t = ctx.currentTime; setTimeout(() => { if (ctx.state === 'running' && ctx.currentTime === t && !document.hidden) ctx.suspend().then(() => ctx.resume()).catch(() => { }); }, 500); }, 700); }
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => addEventListener(ev, destravar, true));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) destravar(); });
   function init() {
-    sessaoPlayback();
+    sessaoPlayback(); if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) semToque = true;
     if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume(); return; }
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    /* 25/12 (o Rone: "fica tendo uns cliques"): no vídeo do Ludi o som falhava 65 vezes em 43 s, e cada falha é um estalo. No celular o
+       bloco de som agora é maior (aguenta o jogo pesado), sem o eco de salão das músicas antigas e sem o grave que o alto-falante não toca */
+    const AC = window.AudioContext || window.webkitAudioContext; mao = 'ontouchend' in document;
+    try { ctx = new AC({ latencyHint: mao ? 0.09 : 'interactive' }); } catch (e) { ctx = new AC(); }
     master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
     // compressor + reverb de salão para a música soar orquestral
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = 0.7; musicBus.connect(comp);
+    if (!mao) {
     const verb = ctx.createConvolver(), len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     verb.buffer = ir;
     const wet = ctx.createGain(); wet.gain.value = 0.32;
     musicBus.connect(verb); verb.connect(wet); wet.connect(comp);
+    }
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.6; sfxBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -288,9 +297,9 @@ const Audio8 = (() => {
   // 24/12: três tocadores. O laço não pula mais: perto do fim o tocador de reserva entra mudo no mesmo ponto da música,
   // acerta o passo pela velocidade e os dois se trocam; a música do lugar volta de onde parou; e a batalha entra por cima.
   let fileBus = null, fileName = null, cur = null, base = null, luta = null;
-  const onde = {}, decks = [];
+  const onde = {}, decks = []; let atrasoT = 0.03, saltoT = 0.03;
   const laco = n => LOOPS[n] || (typeof MUSICAS_NOVAS !== 'undefined' && MUSICAS_NOVAS[n]) || null;
-  const calado = () => !musicOn || volM <= 0;
+  let emVideo = false; const calado = () => !musicOn || volM <= 0 || emVideo, forca = n => (laco(n) || {}).v || 1;   /* v: ganho para todas soarem com o mesmo volume */
   function deck() {
     const el = new window.Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.setAttribute('playsinline', '');
     const g = ctx.createGain(); g.gain.value = 0;
@@ -318,25 +327,29 @@ const Audio8 = (() => {
     if (falta < 0.6) { d.virando = true; setTimeout(() => vira(d), Math.max(0, falta * 1000)); }
   }
   function vira(d) {
-    const n = d.prox; if (d !== cur || d.el.paused) { d.virando = false; return; }
-    if (!n) { d.virando = false; return; }
-    const volta = d.b - d.a; let k = 0;
-    try { n.el.currentTime = Math.max(0, d.el.currentTime - volta + 0.03); } catch (e) { }
+    const n = d.prox; if (d !== cur || d.el.paused || !n) { d.virando = false; return; }
+    const volta = d.b - d.a, falta = () => (d.el.duration || d.b + 0.5) - d.el.currentTime; let pulos = 0, ult = ctx.currentTime;
+    try { n.el.currentTime = Math.max(0, d.el.currentTime - volta + atrasoT); } catch (e) { }
     n.el.play().catch(() => { });
+    /* a troca fica marcada no relógio do áudio (não depende do jogo estar rápido): começa 1,1 s depois ou, se sobra pouco, um tiquinho antes do fim */
+    const t0 = ctx.currentTime, T = t0 + Math.max(0.1, Math.min(1.1, falta() - 0.32)), seg = 0.22, va = d.g.gain.value, vb = forca(n.nome);
+    const marca = () => { for (const [q, a, b] of [[d, va, 0], [n, 0, vb]]) { const g = q.g.gain; g.cancelScheduledValues(ctx.currentTime); g.setValueAtTime(a, ctx.currentTime); g.setValueAtTime(a, T); g.linearRampToValueAtTime(b, T + seg); } }; marca();
     const rel = setInterval(() => {
       if (cur !== d || d.prox !== n) { clearInterval(rel); return; }
-      const dif = n.el.currentTime - (d.el.currentTime - volta), resta = (d.el.duration || d.b + 0.5) - d.el.currentTime; k++;
-      if (n.el.paused || n.el.readyState < 3) { if (resta < 0.12) { clearInterval(rel); d.prox = null; d.virando = false; d.el.currentTime = d.a; } return; }   /* a reserva não carregou a tempo: volta do jeito antigo */
-      n.el.playbackRate = Math.abs(dif) > 0.01 ? Math.max(0.75, Math.min(1.3, 1 - dif * 3)) : 1;
-      if (!((Math.abs(dif) <= 0.012 && k > 2) || resta < 0.32)) return;
-      clearInterval(rel); n.el.playbackRate = 1; const seg = Math.max(0.06, Math.min(0.24, resta - 0.05));
-      rampa(d, 0, seg); rampa(n, 1, seg); cur = n; d.prox = null; d.virando = false; const vez = ++d.vez; setTimeout(() => { if (d !== cur && d.vez === vez) d.el.pause(); }, seg * 1000 + 120);
-      api.voltas = (api.voltas || 0) + 1; api.desvio = dif;
-    }, 50);
+      const t = ctx.currentTime, dif = n.el.currentTime - (d.el.currentTime - volta), toca = !n.el.paused && n.el.readyState >= 3;
+      if (t > T + seg) {   /* trocou */
+        clearInterval(rel); cur = n; d.prox = null; d.virando = false; d.el.pause(); d.vez++; api.voltas = (api.voltas || 0) + 1; api.desvio = dif; return;
+      }
+      if (!toca) { if (t > T - 0.06) { clearInterval(rel); d.prox = null; d.virando = false; for (const [q, v] of [[d, va], [n, 0]]) { q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(v, t); } d.el.currentTime = d.a; } return; }   /* a reserva não carregou a tempo: volta do jeito antigo */
+      if (t > T - 0.2 || t - ult < 0.17) return;   /* sem mexer na velocidade (faz soluço): acerta com no máximo dois pulinhos, ainda mudo */
+      if (!pulos) atrasoT = Math.max(0, Math.min(0.35, atrasoT - dif * 0.7));   /* aprende quanto o tocador demora para começar neste aparelho */
+      else if (pulos === 1) saltoT = Math.max(0, Math.min(0.25, saltoT - dif * 0.7));
+      if (Math.abs(dif) > 0.022 && pulos < 2) { pulos++; ult = t; try { n.el.currentTime = Math.max(0, n.el.currentTime - dif + saltoT); } catch (e) { } }
+    }, 40);
   }
   function playFile(name, sobe = 1.6, desce = 1.6, em = null) {
     if (!fileBus) {
-      fileBus = ctx.createGain(); fileBus.gain.value = musicOn ? 0.9 * volM : 0; baixa = ctx.createGain(); fileBus.connect(baixa); baixa.connect(master); decks.push(deck(), deck(), deck());
+      fileBus = ctx.createGain(); fileBus.gain.value = musicOn ? 0.9 * volM : 0; baixa = ctx.createGain(); fileBus.connect(baixa); if (mao) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 68; f.Q.value = 0.6; baixa.connect(f); f.connect(master); } else baixa.connect(master); decks.push(deck(), deck(), deck());
       for (const r of decks.slice(1)) { r.nome = name; r.el.src = MUSIC_BASE + name + '.mp4'; r.el.play().then(() => { if (cur !== r && !(cur && cur.prox === r)) r.el.pause(); }).catch(() => { }); }   // iPhone: libera os três tocadores no mesmo toque
     }
     if (fileName === name) return;
@@ -346,7 +359,7 @@ const Audio8 = (() => {
     if (old && old.prox) { old.prox.el.pause(); old.prox = null; old.virando = false; }
     const d = livre(name) || decks.find(q => q !== old); carrega(d, name, volta); cur = d; const vez = d.vez;
     /* a de antes só vai embora quando a nova já está soando: internet lenta não deixa buraco */
-    let foi = false; const entra = () => { if (foi) return; foi = true; d.el.removeEventListener('playing', entra); if (old && old !== cur) solta(old, desce); if (cur === d && d.vez === vez) rampa(d, 1, sobe); };
+    let foi = false; const entra = () => { if (foi) return; foi = true; d.el.removeEventListener('playing', entra); if (old && old !== cur) solta(old, desce); if (cur === d && d.vez === vez) rampa(d, forca(name), sobe); };
     if (calado()) return entra();
     d.el.addEventListener('playing', entra); setTimeout(entra, 7000); d.el.play().catch(() => { });
   }
@@ -379,6 +392,8 @@ const Audio8 = (() => {
   /* volume da música (painel de som) e a "respiração": num golpe grande a música abaixa um instante e volta */
   function acorda() { if (!cur) return; if (calado()) setTimeout(() => { if (calado() && cur) cur.el.pause(); }, 700); else if (cur.el.paused) cur.el.play().catch(() => { }); }   /* música em zero: para de baixar e de gastar bateria */
   function volume(v) { volM = v; if (!ctx) return; acorda(); const t = ctx.currentTime; if (fileBus) fileBus.gain.setTargetAtTime(musicOn ? 0.9 * volM : 0, t, 0.05); if (musicBus) musicBus.gain.setTargetAtTime(musicOn ? 0.55 * volM : 0, t, 0.05); }
+  /* enquanto um vídeo toca (abertura, trailer), a música do jogo se cala e depois volta de onde parou */
+  function cala(v) { emVideo = !!v; if (!ctx) return; const t = ctx.currentTime; if (fileBus) fileBus.gain.setTargetAtTime(emVideo || !musicOn ? 0 : 0.9 * volM, t, emVideo ? 0.12 : 0.5); acorda(); }
   function abaixa(k, atraso = 0) { if (!baixa) return; const t = ctx.currentTime + atraso, g = baixa.gain; try { g.cancelScheduledValues(t); g.setTargetAtTime(1 - k, t, 0.02); g.setTargetAtTime(1, t + 0.22, 0.35); } catch (e) { } }
   // ---------- efeitos sonoros ----------
   function sfx(name) {
@@ -444,7 +459,7 @@ const Audio8 = (() => {
   }
   function footstep(sand) { if (!ctx || !ambOn) return; noise(sfxBus, ctx.currentTime, 0.06, sand ? 0.08 : 0.05, 'bandpass', sand ? 900 : 500); }
 
-  const api = { init, play, batalha, prepara, stop, toggleMusic, volume, abaixa, sfx, beat, ambient, step: footstep, get ctx() { return ctx; }, get master() { return master; }, get musicOn() { return musicOn; }, get tocando() { return !!ctx && ctx.state === 'running'; },
+  const api = { init, acorda: desperta, play, batalha, prepara, stop, toggleMusic, volume, abaixa, cala, sfx, beat, ambient, step: footstep, get ctx() { return ctx; }, get master() { return master; }, get musicOn() { return musicOn; }, get tocando() { return !!ctx && ctx.state === 'running'; },
     get musica() { return fileName; }, get luta() { return luta; }, get decks() { return decks; }, get cur() { return cur; } };
   return api;
 })();

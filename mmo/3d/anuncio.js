@@ -7,19 +7,26 @@
 // =====================================================================
 'use strict';
 const Anuncio = (() => {
-  const fila = []; let el = null, ativo = false, tHide = null;
-  function mostrar(o) { fila.push(o); if (!ativo) proximo(); }
-  // brasão pintado (folha do Gemini) conforme o tipo do aviso; sem brasão fica o emoji
+  const fila = []; let el = null, ativo = false, tHide = null, tProx = null;
+  /* agora: true = resposta a um toque (ligar o modo PVP): aparece na hora, na frente da fila, e troca o anterior do mesmo tipo */
+  function mostrar(o) {
+    if (o.agora) { for (let i = fila.length - 1; i >= 0; i--) if (fila[i].agora) fila.splice(i, 1); if (el && el._o && !el._o.agora) fila.unshift(el._o); clearTimeout(tProx); clearTimeout(tHide); fila.unshift(o); proximo(); return; }
+    fila.push(o); if (!ativo) proximo();
+  }
+  // brasão esculpido aqui (31/12, scripts/icones/menu) conforme o tipo do aviso; sem brasão fica o emoji
   const BRASOES = [[/FESTA NO REINO|aniversário/, 'trofeu'], [/CATACUMBAS|Mórbio/, 'lanterna'], [/Silêncio|SILÊNCIO/, 'silencio'], [/Kravenox/, 'demonio'], [/Verme/, 'verme'], [/CHEFE DE CAMPO/, 'vento'], [/MVP/, 'coroa'], [/ALFA|Alfa/, 'lobo'],
     [/EM 2 MINUTOS/, 'ampulheta'], [/Hora Dourada/, 'sol'], [/Invasão/, 'espadas'], [/Chuva de Estrelas/, 'estrelas'], [/Mercador/, 'bau'], [/BRINCADEIRA/, 'trofeu'],
     [/Guerra/, 'castelo'], [/VERSÃO|atualização/, 'pergaminho'], [/PK|morreu|Morte/, 'caveira']];
   function brasao(o) {
+    if (o.img) return `<img src="${o.img}" alt="">`;   /* desenho próprio (relíquias) */
     const t = (o.tag || '') + ' ' + (o.titulo || ''), b = (BRASOES.find(([rx]) => rx.test(t)) || [0, 'sino'])[1];
     return `<img src="${window.GAME_BASE || ''}arte/icones/an_${b}.webp" alt="">`;
   }
   // página em tela cheia aberta (Masmorras, Bestiário, Trajes...): o aviso espera e aparece quando ela fechar,
   // em vez de cobrir o topo da página (pedido do Rone)
-  const paginaAberta = () => [...document.querySelectorAll('.mv-topo')].some(e => e.offsetParent !== null);
+  /* 27/12: as janelas em tela cheia (Mochila, Leilão, Livro, lojas) ficam por cima do anúncio: o da versão nova passava escondido atrás delas */
+  const cobre = () => { const p = document.elementFromPoint(innerWidth / 2, innerHeight / 2), w = p && p.closest('.win'); return !!w && +getComputedStyle(w).zIndex > 70; };
+  const paginaAberta = () => [...document.querySelectorAll('.pd-w')].some(e => e.offsetParent !== null) || cobre();
   let tEsp = null;
   setInterval(() => { if (el && el.classList.contains('on') && el._o && paginaAberta()) { el.classList.remove('on'); clearTimeout(tHide); fila.unshift(el._o); el._o = null; setTimeout(proximo, 450); } }, 500);
   function proximo() {
@@ -36,7 +43,7 @@ const Anuncio = (() => {
     el.classList.add('on'); try { Audio8.sfx(o.som || 'level'); } catch (e) { }
     clearTimeout(tHide); tHide = setTimeout(fechar, (o.seg || 7) * 1000);
   }
-  function fechar() { if (!el) return; el._o = null; el.classList.remove('on'); clearTimeout(tHide); setTimeout(proximo, 450); }
+  function fechar() { if (!el) return; el._o = null; el.classList.remove('on'); clearTimeout(tHide); clearTimeout(tProx); tProx = setTimeout(proximo, 450); }
   // avisos de 5 minutos antes dos chefes e da guerra (horário do aparelho)
   const ditos = new Set();
   setInterval(() => {

@@ -14,11 +14,13 @@ const Eventos = (() => {
   const TIPOS = ['dourada', 'invasao', 'estrelas', 'mercador'];
   const CIDADES = () => [{ c: VIL, z: 'solmira', n: 'Vila de Solmira' }, { c: OAS, z: 'kharum', n: 'Oásis de Kharum' }, { c: CIT, z: 'cidadela', n: 'Cidadela do Cisma' }];
   const hora = () => Math.floor(Date.now() / 3600e3);
+  const de = h => { const tipo = TIPOS[hash(h) % TIPOS.length]; return { h, tipo, cid: CIDADES()[hash(h * 7 + 1) % 3], dur: DURT[tipo] || DUR }; };   // a chuva de estrelas é curta: 5 min (pedido do Rone: 20 era muito)
   function agora() {
-    const h = hora(), min = (Date.now() % 3600e3) / 60e3, tipo = TIPOS[hash(h) % TIPOS.length], cid = CIDADES()[hash(h * 7 + 1) % 3];
-    const dur = DURT[tipo] || DUR;                                        // a chuva de estrelas é curta: 5 min (pedido do Rone: 20 era muito)
-    return { h, tipo, cid, dur, ativo: min >= INI && min < INI + dur, falta: (INI + dur - min) * 60, comecaEm: (INI - min) * 60 };
+    const e = de(hora()), min = (Date.now() % 3600e3) / 60e3;
+    return { ...e, ativo: min >= INI && min < INI + e.dur, falta: (INI + e.dur - min) * 60, comecaEm: (INI - min) * 60 };
   }
+  /* para a Agenda (agenda.js): os sorteios entre dois instantes */
+  function ocasioes(a, b) { const L = []; for (let h = Math.floor(a / 3600e3); h * 3600e3 < b; h++) { const e = de(h), t0 = h * 3600e3 + INI * 60e3, t1 = t0 + e.dur * 60e3; if (t1 > a && t0 < b) L.push({ t0, t1, tipo: e.tipo, cid: e.cid }); } return L; }
   let ultimo = null, avisou = null, invT = 0, estT = 0, orlo = null, comprou = {};
   const mmss = s => `${Math.floor(s / 60)} min`;
   function mult(k) { const e = agora(); return e.ativo && e.tipo === 'dourada' && (k === 'xp' || k === 'drop') ? 1.5 : 1; }
@@ -34,7 +36,7 @@ const Eventos = (() => {
       const m = spawnMob(tipos[k % tipos.length], null, { x, z }), d0 = m.d, kf = L / d0.lv;
       m.d = { ...d0, lv: L, hp: Math.round(d0.hp * Math.pow(kf, 1.6) * 1.5), atk: Math.round(d0.atk * kf * 1.1), def: Math.round(d0.def * kf), xp: Math.round(d0.xp * kf * 2), aggro: 30, respawn: 1e9,
         drops: [...(d0.drops || []), ['frag_cisma', 0.12], ['frag_carta', 0.2], ['red', 0.3]] };
-      m.d.name = 'Invasor: ' + d0.name; m.hp = m.maxHp = m.d.hp; m.noRespawn = true; m.invasor = true; m.state = 'chase';
+      m.d.name = 'Invasor: ' + d0.name; m.hp = m.maxHp = m.d.hp; m.noRespawn = true; m.invasor = true; m.aoMorrer = () => { if (typeof Reliquias !== 'undefined' && Math.random() < (Reliquias.tem('bandeira_invasor') ? .02 : .08)) Reliquias.ganha('bandeira_invasor'); }; m.state = 'chase';
       const sp = m.lab.querySelector('span'); if (sp) sp.innerHTML = `⚔️ ${d0.name} <small>Nv ${L}</small>`;
     }
   }
@@ -90,7 +92,7 @@ const Eventos = (() => {
     if (Math.random() < 1 / 8) {
       let s = Math.random() * 100, pr = RARA.premios[0]; for (const q of RARA.premios) { if (s < q[2]) { pr = q; break; } s -= q[2]; }
       log('🌠 Uma <b>estrela rara</b> está caindo perto de você!', 'gold');
-      cairEstrela(x, z, RARA.cor, 2, () => { drops.push(makeDrop(pr[0], pr[1], x, z)); if (typeof VFX !== 'undefined') VFX.pillar(x, z, 0.8, 9, RARA.cor, 1.2); });
+      cairEstrela(x, z, RARA.cor, 2, () => { drops.push(makeDrop(pr[0], pr[1], x, z)); if (typeof Reliquias !== 'undefined') Reliquias.tenta('estrela_cadente'); if (typeof VFX !== 'undefined') VFX.pillar(x, z, 0.8, 9, RARA.cor, 1.2); });
       return;
     }
     const [id, n] = PREMIOS[Math.floor(Math.random() * PREMIOS.length)];
@@ -108,7 +110,7 @@ const Eventos = (() => {
     achar: for (const r of [7, 9, 5, 11, 13]) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + 0.4, px = e.cid.c.x + Math.sin(a) * r, pz = e.cid.c.z + Math.cos(a) * r;
       if (blocked(px, pz, 2) || NPCS.some(n => !n.hidden && Math.hypot(n.x - px, n.z - pz) < 3.5)) continue; x = px; z = pz; break achar; }
     const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); scene.add(g);
-    if (typeof SpriteKit !== 'undefined' && SpriteKit.ready) { const a = SpriteKit.actor({ kind: 'dir', base: 's_mascate' }); g.add(a.root); }
+    if (typeof SpriteKit !== 'undefined' && SpriteKit.ready) { const a = SpriteKit.actor({ kind: 'dir', base: 's_mascate', nome: 'Mercador Orlo' }); g.add(a.root); g.userData.act = a; }
     tendaCaravana(g);
     const ic = iconeSprite('🧳'); ic.position.y = 3.9; g.add(ic);
     orlo = { h: e.h, g, x, z }; comprou = {};
@@ -129,7 +131,7 @@ const Eventos = (() => {
     for (const sx of [-1, 1]) for (const [sz, h] of [[0.7, 2.7], [-D + 0.7, 3.2]]) add(new THREE.CylinderGeometry(0.06, 0.07, h, 6), M.poste, sx * W / 2, h / 2, sz);
     const teto = add(new THREE.PlaneGeometry(W + 0.4, Math.hypot(D, 0.5) + 0.3), M.pano, 0, 2.95, 0.7 - D / 2); teto.rotation.x = -Math.PI / 2 + 0.19;
     const fundo = add(new THREE.PlaneGeometry(W, 3.1), M.pano, 0, 1.6, -D + 0.66);
-    const cena = add(new THREE.PlaneGeometry(W - 0.2, (W - 0.2) / 1.45), M.cena, 0, (W - 0.2) / 2.9 + 0.05, -D + 0.7); cena.castShadow = false;   // tapetes e baús pintados (Gemini)
+    const cena = add(new THREE.PlaneGeometry(W - 0.2, (W - 0.2) / 1.45), M.cena, 0, (W - 0.2) / 2.9 + 0.05, -D + 0.7); cena.castShadow = false;   // tapetes e baús (barracas.py)
     for (const sx of [-1, 1]) { const l = add(new THREE.PlaneGeometry(D * 0.6, 2.2), M.pano, sx * W / 2, 1.9, -D + 1.05); l.rotation.y = Math.PI / 2; }
     add(new THREE.PlaneGeometry(W + 0.4, 0.5), M.franja, 0, 2.5, 0.88);
     const tp = add(new THREE.PlaneGeometry(2.6, 1.9), M.tapete, 0, 0.03, -0.55); tp.rotation.x = -Math.PI / 2; tp.castShadow = false; tp.receiveShadow = true;
@@ -139,10 +141,11 @@ const Eventos = (() => {
   }
   function tirarOrlo() { if (orlo) { scene.remove(orlo.g); orlo = null; } }
   function loja() {
-    const opts = LOJA.map(([id, n, preco, lim]) => { const ja = comprou[id] || 0; return { label: `${ITEMS[id].ic} ${n}× ${ITEMS[id].name} — ${preco.toLocaleString('pt-BR')} cr${ja >= lim ? ' · esgotado' : ` · ${lim - ja} restam`}`, fn: () => {
+    const opts = LOJA.map(([id, n, preco, lim]) => { const ja = comprou[id] || 0; return { label: `${icoTxt(id)} ${n}× ${ITEMS[id].name} — ${preco.toLocaleString('pt-BR')} cr${ja >= lim ? ' · esgotado' : ` · ${lim - ja} restam`}`, fn: () => {
       if (ja >= lim) { log('🧳 Esse acabou. Volte no próximo Mercador Raro.', 'bad'); return true; }
       if (P.zeny < preco) { log('Coroas insuficientes!', 'bad'); Audio8.sfx('miss'); return true; }
       P.zeny -= preco; P.inv[id] = (P.inv[id] || 0) + n; comprou[id] = ja + 1; Audio8.sfx('coin'); log(`🧳 Você comprou <b>${n}× ${ITEMS[id].ic} ${ITEMS[id].name}</b> do Mercador Orlo.`, 'gold'); try { save(); } catch (er) { } loja(); return true; } }; });
+    if (typeof Reliquias !== 'undefined') { const n = Reliquias.tem('bussola_orlo'), pc = n ? 90000 : 150000; if (Reliquias.estrelas('bussola_orlo') < 5) opts.push({ label: `Relíquia: Bússola do Orlo — ${pc.toLocaleString('pt-BR')} cr${n ? ` · você tem ${n}` : ''}`, html: `<img class="ico-in" src="${Reliquias.url('bussola_orlo')}" alt=""> Relíquia: <b>Bússola do Orlo</b> — ${pc.toLocaleString('pt-BR')} cr${n ? ` · você tem ${n}` : ''}`, fn: () => { if (P.zeny < pc) { log('Coroas insuficientes!', 'bad'); Audio8.sfx('miss'); return true; } P.zeny -= pc; Audio8.sfx('coin'); Reliquias.ganha('bussola_orlo'); loja(); return true; } }); }
     opts.push({ label: 'Até mais' });
     dialog('🧳 Mercador Orlo', `Eu só passo por aqui de vez em quando, e não fico muito... Tenho coisas que não se acham por aí. <small>Coroas: <b>${P.zeny.toLocaleString('pt-BR')} cr</b></small>`, opts);
   }
@@ -157,12 +160,12 @@ const Eventos = (() => {
     if (k === musInv) return; const antes = musInv; musInv = k;
     Musica.invasao = quer;   /* o tema de guerra entra por cima e a música da cidade volta de onde parou */
   }
-  function update(dt) {
+  function update(dt) { if (orlo && orlo.g.userData.act) orlo.g.userData.act.update(dt, { face: Math.hypot(P.x - orlo.x, P.z - orlo.z) < 7 ? Math.atan2(P.x - orlo.x, P.z - orlo.z) : 0, moving: false });
     if (!running) return;
     const e = agora();
     try { musicaInvasao(e); } catch (er) { }
     if (!e.ativo && e.comecaEm > 0 && e.comecaEm < 120 && avisou !== e.h) { avisou = e.h; typeof Anuncio !== 'undefined' && Anuncio.mostrar({ ic: '⚡', tag: 'EM 2 MINUTOS', cor: { mercador: 'verde', invasao: 'sangue', estrelas: 'azul' }[e.tipo] || 'ouro', titulo: NOMES[e.tipo].replace(/^\S+ /, ''), sub: DESC(e).replace(/<[^>]+>/g, '') }); log(`⚡ Em <b>2 minutos</b>: ${NOMES[e.tipo]} — ${DESC(e)}`, 'gold'); }
-    if (e.ativo && ultimo !== e.h) { ultimo = e.h; typeof Anuncio !== 'undefined' && Anuncio.mostrar({ ic: '⚡', tag: `EVENTO SURPRESA · ${e.dur} MIN`, cor: { mercador: 'verde', invasao: 'sangue', estrelas: 'azul' }[e.tipo] || 'ouro', titulo: NOMES[e.tipo].replace(/^\S+ /, ''), sub: DESC(e).replace(/<[^>]+>/g, ''), cor: 'verde' }); Audio8.sfx('level'); log(`⚡ <b>Evento:</b> ${NOMES[e.tipo]} por ${DUR} minutos — ${DESC(e)}`, 'gold'); }
+    if (e.ativo && ultimo !== e.h) { ultimo = e.h; typeof Anuncio !== 'undefined' && Anuncio.mostrar({ ic: '⚡', tag: `EVENTO SURPRESA · ${e.dur} MIN`, cor: { mercador: 'verde', invasao: 'sangue', estrelas: 'azul' }[e.tipo] || 'ouro', titulo: NOMES[e.tipo].replace(/^\S+ /, ''), sub: DESC(e).replace(/<[^>]+>/g, '') }); Audio8.sfx('level'); log(`⚡ <b>Evento:</b> ${NOMES[e.tipo]} por ${e.dur} minutos — ${DESC(e)}`, 'gold'); }
     if (!e.ativo) { if (orlo) tirarOrlo(); if (ultimo === e.h && e.falta < 0) { ultimo = -e.h; log(`⚡ ${NOMES[e.tipo]} acabou. O próximo evento é às :${INI} da próxima hora.`, 'sys'); for (const m of mobs.filter(m => m.invasor)) { m.dead = true; scene.remove(m.model.g); m.lab.remove(); } mobs = mobs.filter(m => !m.invasor); } return; }
     if (e.tipo === 'invasao') invasao(e, dt);
     else if (e.tipo === 'estrelas') estrelas(dt, e);
@@ -170,5 +173,5 @@ const Eventos = (() => {
   }
   // para o 🏰 e o ❓: o que está acontecendo e o próximo
   function resumo() { const e = agora(); return e.ativo ? `${NOMES[e.tipo]} agora (faltam ${mmss(e.falta)})` : `próximo evento às :${INI}${e.comecaEm > 0 ? ` (em ${mmss(e.comecaEm)})` : ' da próxima hora'}`; }
-  return { update, mult, nearest, resumo, agora, _estrelas: estrelas, _cair: cairEstrela, _tenda: tendaCaravana };
+  return { update, mult, nearest, resumo, agora, ocasioes, NOMES, DESC, _estrelas: estrelas, _cair: cairEstrela, _tenda: tendaCaravana };
 })();

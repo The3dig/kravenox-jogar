@@ -25,38 +25,38 @@ const Renascer = (() => {
     ],
     thornox: [
       P4('luzEterna', 'Luz Eterna', '♻️', 110, { hp: 0.04, def: 3 }, 'Passiva da 4ª classe: +4% de HP e +3 de defesa, por nível.'),
-      { id: 'solRenascido', name: 'Sol Renascido', icon: '🌞', tier: 3, lv: 110, sp: 90, cd: 14, type: 'nova', r: 9, mult: 7.0, magic: true, stun: 2, color: 0xffe080, desc: 'Um sol nasce do chão (700% em volta).' },
+      { id: 'solRenascido', name: 'Sol Renascido', icon: '🌞', tier: 3, lv: 110, sp: 90, cd: 14, type: 'nova', r: 9, mult: 18, magic: true, stun: 2, color: 0xffe080, desc: 'Um sol nasce do chão (1800% em volta).' },
       { id: 'graçaDoCiclo', name: 'Graça do Ciclo', icon: '🕊️', tier: 3, lv: 110, sp: 70, cd: 16, type: 'heal', pct: 1.0, color: 0xfff2c0, desc: 'Cura todo o HP.' },
-      { id: 'escudoEterno', name: 'Escudo Eterno', icon: '🛡️', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { def: 120, matk: 1.4 }, heal: 0.4, color: 0xffe9a0, desc: '30s: +120 de defesa, +40% de magia e cura 40%.' },
-      { id: 'juizoFinal', name: 'Juízo do Recomeço', icon: '☀️', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 11, magic: true, stun: 3, color: 0xffffff, desc: 'O céu se abre sobre os inimigos (1100%).' },
+      { id: 'escudoEterno', name: 'Escudo Eterno', icon: '🛡️', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { def: 120, matk: 3.2 }, heal: 0.4, color: 0xffe9a0, desc: '30s: +120 de defesa, +220% de magia e cura 40%.' },
+      { id: 'juizoFinal', name: 'Juízo do Recomeço', icon: '☀️', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 28, magic: true, stun: 3, color: 0xffffff, desc: 'O céu se abre sobre os inimigos (2800%).' },
     ],
     lyra: [
       P4('memoriaViva', 'Memória Viva', '♻️', 110, { cura: 0.05, sp: 0.03 }, 'Passiva da 4ª classe: curas 5% mais fortes e +3% de SP, por nível.'),
       { id: 'coroDaFonte', name: 'Coro da Fonte', icon: '🎶', tier: 3, lv: 110, sp: 90, cd: 14, type: 'nova', r: 9, mult: 6.5, magic: true, heal: 0.3, color: 0xc8e0ff, desc: 'Todas as vozes da Fonte de uma vez (650% e cura 30%).' },
       { id: 'lembrancaPura', name: 'Lembrança Pura', icon: '💗', tier: 3, lv: 110, sp: 70, cd: 16, type: 'heal', pct: 1.0, color: 0xffc8e0, desc: 'Cura todo o HP.' },
-      { id: 'cancaoEterna', name: 'Canção Eterna', icon: '🎵', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { matk: 2.0, aspd: 1.4, regen: 0.03 }, color: 0xe8f0ff, desc: '30s: +100% de magia, ataques mais rápidos e regenera 3% do HP por segundo.' },
+      { id: 'cancaoEterna', name: 'Canção Eterna', icon: '🎵', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { matk: 2.7, aspd: 1.4, regen: 0.03 }, color: 0xe8f0ff, desc: '30s: +170% de magia, ataques mais rápidos e regenera 3% do HP por segundo.' },
       { id: 'primeiraMemoria', name: 'A Primeira Memória', icon: '🌟', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 11, magic: true, stun: 4, color: 0xffffff, desc: 'A lembrança mais antiga de todas (1100%, prende 4s).' },
     ],
     seraphyne: [
       P4('vazioCiclico', 'Vazio Cíclico', '♻️', 110, { crit: 0.012, flee: 0.006 }, 'Passiva da 4ª classe: +1,2% de crítico e +0,6% de esquiva, por nível.'),
       { id: 'laminasDoCiclo', name: 'Lâminas do Ciclo', icon: '🗡️', tier: 3, lv: 110, sp: 60, cd: 4, type: 'bolt', mult: 4.5, magic: true, shots: 3, color: 0xb26bff, desc: 'Três lâminas de Vazio (3× 450%).' },
       { id: 'espelhoInfinito', name: 'Espelho Infinito', icon: '🔮', tier: 3, lv: 110, sp: 90, cd: 14, type: 'nova', r: 9, mult: 7.0, magic: true, stun: 2, color: 0x6a2aa0, desc: 'Mil reflexos da criatura a devoram (700%).' },
-      { id: 'asasRenascidas', name: 'Asas Renascidas', icon: '🦋', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { matk: 1.9, speed: 1.4, crit: 0.25 }, color: 0xb8a0ff, desc: '30s: +90% de magia, +40% de velocidade e +25% de crítico.' },
+      { id: 'asasRenascidas', name: 'Asas Renascidas', icon: '🦋', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { matk: 2.9, speed: 1.4, crit: 0.25 }, color: 0xb8a0ff, desc: '30s: +190% de magia, +40% de velocidade e +25% de crítico.' },
       { id: 'apagarTudo', name: 'Apagar o Ciclo', icon: '⚫', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 11, mult: 12, magic: true, color: 0x1a0a2a, desc: 'Apaga tudo em volta, até a lembrança (1200%).' },
     ],
     erya: [
       P4('escolhaEterna', 'Escolha Eterna', '♻️', 110, { atk: 0.03, aspd: 0.02 }, 'Passiva da 4ª classe: +3% de ataque e +2% de velocidade de golpe, por nível.'),
-      { id: 'quintaDanca', name: 'Dança Renascida', icon: '💃', tier: 3, lv: 110, sp: 80, cd: 12, type: 'nova', r: 9, mult: 7.0, stun: 2, color: 0x7dffb0, desc: 'Uma dança que corta tudo em volta (700%).' },
-      { id: 'flechaDoCiclo', name: 'Flecha do Ciclo', icon: '🏹', tier: 3, lv: 110, sp: 60, cd: 4, type: 'bolt', mult: 4.5, shots: 3, color: 0x9affd0, desc: 'Três flechas que nunca erram (3× 450%).' },
-      { id: 'marcaLivre', name: 'Marca Livre', icon: '✨', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { atk: 1.8, speed: 1.4, flee: 0.15 }, color: 0xb8ffd8, desc: '30s: +80% de ataque, +40% de velocidade e +15% de esquiva.' },
-      { id: 'escolhaFinal', name: 'A Escolha Final', icon: '🌿', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 11.5, stun: 3, color: 0x6affa0, desc: 'O que ela escolheu ser cai sobre os inimigos (1150%).' },
+      { id: 'quintaDanca', name: 'Dança Renascida', icon: '💃', tier: 3, lv: 110, sp: 80, cd: 12, type: 'nova', r: 9, mult: 7.0, magic: true, stun: 2, color: 0x7dffb0, desc: 'Uma dança que corta tudo em volta (700%).' },
+      { id: 'flechaDoCiclo', name: 'Flecha do Ciclo', icon: '🏹', tier: 3, lv: 110, sp: 60, cd: 4, type: 'bolt', mult: 4.5, magic: true, shots: 3, color: 0x9affd0, desc: 'Três flechas que nunca erram (3× 450%).' },
+      { id: 'marcaLivre', name: 'Marca Livre', icon: '✨', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { matk: 2.2, speed: 1.4, flee: 0.15 }, color: 0xb8ffd8, desc: '30s: +120% de magia, +40% de velocidade e +15% de esquiva.' },
+      { id: 'escolhaFinal4', name: 'A Última Escolha', icon: '🌿', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 11.5, magic: true, stun: 3, color: 0x6affa0, desc: 'O que ela escolheu ser cai sobre os inimigos (1150%).' },
     ],
     mae: [
       P4('amorQueVolta', 'Amor que Volta', '♻️', 110, { hp: 0.03, def: 2, cura: 0.03 }, 'Passiva da 4ª classe: +3% de HP, +2 de defesa e curas 3% mais fortes, por nível.'),
-      { id: 'laminaDoRecomeco', name: 'Lâmina do Recomeço', icon: '⚔️', tier: 3, lv: 110, sp: 60, cd: 6, type: 'strike', mult: 3.4, hits: 3, color: 0xe0d0ff, desc: 'Três cortes de Auren (3× 340%).' },
+      { id: 'laminaDoRecomeco', name: 'Lâmina do Recomeço', icon: '⚔️', tier: 3, lv: 110, sp: 60, cd: 6, type: 'strike', mult: 4.1, hits: 3, color: 0xe0d0ff, desc: 'Três cortes de Auren (3× 410%).' },
       { id: 'abracoEterno', name: 'Abraço Eterno', icon: '🤍', tier: 3, lv: 110, sp: 70, cd: 16, type: 'heal', pct: 1.0, color: 0xfff0f0, desc: 'Cura todo o HP.' },
-      { id: 'guardiaEterna', name: 'Guardiã Eterna', icon: '🛡️', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { def: 100, atk: 1.5 }, heal: 0.4, color: 0xe8e0ff, desc: '30s: +100 de defesa, +50% de ataque e cura 40%.' },
-      { id: 'entreMundos', name: 'Entre os Mundos', icon: '🌀', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 11.5, stun: 3, color: 0xc8b0ff, desc: 'Ela abre o Entre sobre os inimigos (1150%).' },
+      { id: 'guardiaEterna', name: 'Guardiã Eterna', icon: '🛡️', tier: 3, lv: 110, sp: 80, cd: 60, type: 'buff', dur: 30, mods: { def: 100, atk: 2.4 }, heal: 0.4, color: 0xe8e0ff, desc: '30s: +100 de defesa, +140% de ataque e cura 40%.' },
+      { id: 'entreMundos', name: 'Entre os Mundos', icon: '🌀', tier: 3, lv: 120, sp: 150, cd: 30, type: 'blast', r: 10, mult: 13.8, stun: 3, color: 0xc8b0ff, desc: 'Ela abre o Entre sobre os inimigos (1380%).' },
     ],
   };
   // a 1ª habilidade de cada lista é a passiva; para chegar nas 5 são 4 ativas + 1 passiva... a 5ª ativa é o "Eco do Ciclo", igual para todos
@@ -87,6 +87,8 @@ const Renascer = (() => {
     const p = prog(); if (p && p.pronto && !c.avisou) { c.avisou = 1; banner('🔥 O GRANDE CICLO ESTÁ COMPLETO'); log('🔥 <b>O Grande Ciclo</b> está completo! Volte ao <b>Vigia Morvan</b>, na Cidadela, para renascer.', 'gold'); Audio8.sfx('level'); }
   }
   const lista = p => `${p.l.map(x => `${x.n >= KILLS ? '✅' : '▫️'} ${x.nome} <small>(Nv ${x.lv})</small> <b>${x.n}/${KILLS}</b>`).join('<br>')}<br>${p.mini >= MINI ? '✅' : '▫️'} Mini-chefes (qualquer um) <b>${p.mini}/${MINI}</b><br>${p.mvp >= MVP ? '✅' : '▫️'} MVPs de verdade (chefes do mapa e de campo) <b>${p.mvp}/${MVP}</b>`;
+  /* 🧭 31/12: cada bicho do Ciclo é um botão que leva até ele */
+  const lisT = p => [...p.l.map(x => ({ txt: `${x.nome} <small style="display:inline">Nv ${x.lv}</small>`, tem: x.n, n: KILLS, de: { kill: x.t } })), { txt: 'Mini-chefes, qualquer um', tem: p.mini, n: MINI, de: { mini: 1 } }, { txt: 'MVPs de verdade (chefes do mapa e de campo)', tem: p.mvp, n: MVP, de: { mvp: 1 } }], tarefas = p => IrAtras.linhas(lisT(p));
   // ---------------- conversa com o Vigia Morvan
   // ⚠️ aviso sério (pedido do Rone: "o Ludi ia pegar e hoje não conseguiria fazer o Kravenox"): o que muda ao renascer
   const AVISO = `<div class="ren-aviso"><b>⚠️ PENSE BEM ANTES. NÃO TEM VOLTA.</b><br>Ao renascer você:<br>
@@ -99,22 +101,24 @@ const Renascer = (() => {
     ✅ ganha para sempre +15% de HP e SP, +10% de dano, +30 pontos, aura e título;<br>
     ✅ no ${LV} de novo: a 4ª classe e 5 habilidades novas.<br>
     <small>É para quem já fez tudo no nível ${LV} e quer começar de novo, mais forte no fim. Se você ainda quer caçar chefes com a turma agora, <b>não aceite</b>.</small></div>`;
+  /* 🗣️ 31/12: o Morvan fala (voz_npc.js): a sabedoria ao oferecer, o parabéns ao terminar. A legenda é o que ele diz */
+  const voz = (f, reserva = '') => (typeof VozNpc !== 'undefined' && VozNpc.abre('morvan', f)) || reserva;
   function talk(eu) {
     if (P.renasceu) {
-      if (P.lv >= LV && (P.tier || 0) < 3) { dialog('💬 Vigia Morvan', `${eu}… você subiu de novo até o topo, mesmo com a Fonte cobrando o dobro de cada passo. Pouquíssimos conseguem.<br><br>Está na hora de despertar a <b>4ª classe: ${QUARTA[P.cls] || 'Renascido'}</b>.`, [{ label: `✨ Despertar: ${QUARTA[P.cls]}`, fn: () => quarta() }, { label: 'Agora não' }]); return true; }
+      if (P.lv >= LV && (P.tier || 0) < 3) { dialog('💬 Vigia Morvan', `${voz('par4')}${eu}… você subiu de novo até o topo, mesmo com a Fonte cobrando o dobro de cada passo. Pouquíssimos conseguem.<br><br>Está na hora de despertar a <b>4ª classe: ${QUARTA[P.cls] || 'Renascido'}</b>.`, [{ label: `✨ Despertar: ${QUARTA[P.cls]}`, fn: () => quarta() }, { label: 'Agora não' }]); return true; }
       dialog('💬 Vigia Morvan', `${eu}, você é um dos <b>Renascidos</b>. ${P.lv < LV ? `Quando chegar de novo ao <b>nível ${LV}</b>, venha: vou despertar a <b>4ª classe (${QUARTA[P.cls]})</b>, com 5 habilidades que ninguém mais tem.` : 'A 4ª classe já é sua. Poucos no Reino carregam essa marca.'}`); return true;
     }
     if ((P.tier || 0) < 2) return false;
     if (P.lv < LV) { dialog('💬 Vigia Morvan', `${eu}, existe uma provação além da 3ª classe: <b>O Grande Ciclo</b>. Ela só se abre no <b>nível ${LV}</b>. Quem completa devolve tudo à Fonte e <b>renasce</b>, mais forte do que antes.`); return true; }
     if (!C()) {
-      dialog('💬 Vigia Morvan', `${eu}, você chegou ao topo. A Fonte guarda a memória de todos… e pode devolver a sua, inteira, desde o primeiro passo.<br><br><b>🔥 O Grande Ciclo</b> é a provação mais longa do Reino:<br>${lista(prog() || { l: alvos().map(t => ({ nome: MOBDEF[t].name, lv: MOBDEF[t].lv, n: 0 })), mini: 0, mvp: 0 })}<br><br>Quando terminar, você <b>renasce no nível 1</b>: guarda a classe, os itens e as coroas; os atributos e as habilidades voltam do zero e o <b>XP passa a valer só 40%</b>. Em troca, para sempre: <b>+15% de HP e SP, +10% de dano, +${PTS} pontos de atributo</b>, nome dourado, aura e o título <b>« Renascido do Ciclo »</b>. E no nível ${LV} de novo: a <b>4ª classe</b>, com <b>5 habilidades novas</b>.`,
+      dialog('💬 Vigia Morvan', `${voz('sab3')}${eu}, você chegou ao topo. A Fonte guarda a memória de todos… e pode devolver a sua, inteira, desde o primeiro passo.<br><br><b>🔥 O Grande Ciclo</b> é a provação mais longa do Reino:<br>${lista(prog() || { l: alvos().map(t => ({ nome: MOBDEF[t].name, lv: MOBDEF[t].lv, n: 0 })), mini: 0, mvp: 0 })}<br><br>Quando terminar, você <b>renasce no nível 1</b>: guarda a classe, os itens e as coroas; os atributos e as habilidades voltam do zero e o <b>XP passa a valer só 40%</b>. Em troca, para sempre: <b>+15% de HP e SP, +10% de dano, +${PTS} pontos de atributo</b>, nome dourado, aura e o título <b>« Renascido do Ciclo »</b>. E no nível ${LV} de novo: a <b>4ª classe</b>, com <b>5 habilidades novas</b>.`,
         [{ label: '⚠️ Quero saber o que acontece se eu renascer', fn: () => { dialog('⚠️ O Grande Ciclo', `Aceitar só começa a missão (ela é longa: 4.000 bichos, 20 mini-chefes e 10 MVPs). <b>Nada muda no seu personagem agora</b> e dá para desistir quando quiser. Só no fim, quando você pedir para renascer, vem isto:<br><br>${AVISO}`, [{ label: '🔥 Entendi. Aceito O Grande Ciclo', fn: () => { P.ciclo = { k: {}, mini: 0, mvp: 0 }; log('🔥 <b>O Grande Ciclo</b> começou. Nada mudou no seu personagem: só no fim, se você quiser, vem o renascimento.', 'gold'); banner('🔥 O GRANDE CICLO'); try { save(); } catch (e) { } } }, { label: 'Não, obrigado' }]); return true; } },
          { label: '🔥 Aceito O Grande Ciclo', fn: () => { P.ciclo = { k: {}, mini: 0, mvp: 0 }; log('🔥 <b>O Grande Ciclo</b> começou. O progresso aparece no canto da tela (toque para ver tudo).', 'gold'); banner('🔥 O GRANDE CICLO'); try { save(); } catch (e) { } } }, { label: 'Agora não' }]);
       return true;
     }
     const p = prog();
-    if (!p.pronto) { dialog('💬 Vigia Morvan', `Ainda não, ${eu}. O Ciclo cobra tudo:<br><br>${lista(p)}`, [{ label: 'Continuar a provação' }, { label: '🚫 Desistir do Grande Ciclo', fn: () => { dialog('🚫 Desistir', 'Se desistir, o progresso do Grande Ciclo é apagado (nada mais muda). Pode começar de novo depois.', [{ label: 'Sim, desistir', fn: () => { P.ciclo = null; log('🚫 Você desistiu do Grande Ciclo. Nada mudou no seu personagem.', 'sys'); try { save(); } catch (e) { } } }, { label: '← Voltar', fn: () => { talk(eu); return true; } }]); return true; } }]); return true; }
-    dialog('💬 Vigia Morvan', `Você completou O Grande Ciclo, ${eu}. Agora vem a parte mais difícil: <b>soltar</b>.<br><br>Você volta ao <b>nível 1</b>, com os atributos e as habilidades do começo, e cada XP vale 40%. Fica com a classe, os itens, a casa e as coroas. Tem certeza?`,
+    if (!p.pronto) { dialog('💬 Vigia Morvan', `${voz('falta3', 'Ainda não. O Ciclo cobra tudo.<br>')}${eu}, toque no que falta para ir atrás.${tarefas(p)}`, [{ label: 'Continuar a provação' }, { label: '🚫 Desistir do Grande Ciclo', fn: () => { dialog('🚫 Desistir', 'Se desistir, o progresso do Grande Ciclo é apagado (nada mais muda). Pode começar de novo depois.', [{ label: 'Sim, desistir', fn: () => { P.ciclo = null; log('🚫 Você desistiu do Grande Ciclo. Nada mudou no seu personagem.', 'sys'); try { save(); } catch (e) { } } }, { label: '← Voltar', fn: () => { talk(eu); return true; } }]); return true; } }]); return true; }
+    dialog('💬 Vigia Morvan', `${voz('par3')}Você completou <b>O Grande Ciclo</b>, ${eu}.<br><br>Você volta ao <b>nível 1</b>, com os atributos e as habilidades do começo, e cada XP vale 40%. Fica com a classe, os itens, a casa e as coroas. Tem certeza?`,
       [{ label: '🔥 Quero renascer', fn: () => { dialog('⚠️ Última confirmação', `${AVISO}<br>O Grande Ciclo completo fica guardado: se não for agora, pode voltar outro dia.`, [{ label: 'Ainda não (guardar para depois)' }, { label: `🔥 SIM, renascer no nível 1 (não tem volta)`, fn: () => { renascer(); } }]); return true; } }, { label: 'Ainda não estou pronto' }]);
     return true;
   }
@@ -127,14 +131,16 @@ const Renascer = (() => {
       P.ptsRen = (P.ptsRen || 0) + PTS; P.statPts = ptsTotais(1, P.tier) + (P.ptsExtra || 0) + P.ptsRen; P.statV = 2;
       refreshSkills(); P.skillLv = { [SKILLS[0].id]: 1 }; P.skillPts = 0; buildHotbar();
       P.title = P.renasceu > 1 ? `Renascido do Ciclo ${['', 'I', 'II', 'III', 'IV', 'V'][Math.min(5, P.renasceu)] || P.renasceu}` : 'Renascido do Ciclo';
-      P.hp = stats.maxHp(); P.sp = stats.maxSp();
+      P.hp = stats.maxHp(); P.sp = stats.maxSp(); rebuildAvatar();   /* 3ª evolução: Espinhos Aflorados */
       log(`🔥 <b>${P.name}</b> renasceu! Nível 1, com <b>+${PTS} pontos de atributo</b> para distribuir (📊), +15% de HP e SP e +10% de dano para sempre. O XP agora vale 40%. No nível ${LV}: a 4ª classe.`, 'gold');
       if (typeof Anuncio !== 'undefined' && Anuncio.global) Anuncio.global({ ic: '🔥', cor: 'ouro', tag: 'RENASCIMENTO', titulo: `${P.name} renasceu!`, sub: 'Completou O Grande Ciclo e voltou ao nível 1, mais forte para sempre.', seg: 10 });
       try { save(); } catch (e) { }
     });
   }
+  /* 24/12: a 4ª classe agora tem missão (Provação dos Renascidos, em degraus.js); aqui ficam só os ganhos dela */
+  function desperta4() { P.tier = 3; P.ptsRen = (P.ptsRen || 0) + 10; P.statPts += 10; P.skillPts += 5; }
   function quarta() {
-    P.tier = 3; refreshSkills(); buildHotbar(); P.ptsRen = (P.ptsRen || 0) + 10; P.statPts += 10; P.skillPts += 5; P.hp = stats.maxHp(); P.sp = stats.maxSp();
+    desperta4(); refreshSkills(); buildHotbar(); P.hp = stats.maxHp(); P.sp = stats.maxSp();
     cena(() => {
       log(`🌟 <b>${P.name}</b> despertou a <b>4ª classe: ${QUARTA[P.cls]}</b>! 5 habilidades novas na árvore (📜), +10 pontos de atributo e +5 de habilidade.`, 'gold');
       if (typeof Anuncio !== 'undefined' && Anuncio.global) Anuncio.global({ ic: '🌟', cor: 'ouro', tag: '4ª CLASSE', titulo: `${P.name} virou ${QUARTA[P.cls]}!`, sub: 'Renasceu, subiu tudo de novo e despertou a 4ª classe.', seg: 10 });
@@ -199,10 +205,12 @@ const Renascer = (() => {
     Evo.target = () => {
       const c = Evo.card(); if (!c) return null;
       if (c.k === 'go' || c.k === 'done') { const n = NPCS.find(n => n.id === 'watch'); return { x: n.x, z: n.z, name: 'Vigia Morvan' }; }
+      if (c.ciclo && typeof IrAtras !== 'undefined') { IrAtras.caca(c.ciclo); return null; }
       if (c.ciclo) { const sp = SPAWNS.find(s => s.type === c.ciclo && s.area); if (sp) return { x: (sp.area[0] + sp.area[1]) / 2, z: (sp.area[2] + sp.area[3]) / 2, name: MOBDEF[c.ciclo].name }; }
-      if (c.chefes) { if (typeof MVP !== 'undefined') MVP.abrir(); return null; }
+      if (c.chefes) { const p = prog(); IrAtras.de(p.mini < MINI ? { mini: 1 } : { mvp: 1 }).ir(); return null; }   /* aqui MVP é o número 10: MVP.abrir() dava erro e o toque não fazia nada (31/12) */
       return g0();
     };
   }
-  return { talk, onKill, prog, bonus, xpMul, alvos, renascer, quarta, cena, QUARTA, get KILLS() { return KILLS; } };
+  if (typeof Evo !== 'undefined') { const d0 = Evo.diario; Evo.diario = () => d0() || (C() && !P.renasceu ? { title: 'O Grande Ciclo', txt: 'A provação mais longa do Reino. No fim, se você quiser, o Vigia Morvan devolve tudo à Fonte e você renasce.', L: lisT(prog()) } : null); }
+  return { talk, onKill, prog, metas: { mini: MINI, mvp: MVP }, bonus, xpMul, alvos, renascer, quarta, desperta4, cena, QUARTA, get KILLS() { return KILLS; } };
 })();

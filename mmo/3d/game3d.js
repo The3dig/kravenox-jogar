@@ -27,16 +27,27 @@ renderer.debug.checkShaderErrors = false;   /* 22/12: conferir erro de cada shad
 { const MAXA = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1), CT = THREE.CanvasTexture;
   try { THREE.CanvasTexture = class extends CT { constructor(...a) { super(...a); this.anisotropy = MAXA; } }; } catch (e) { } }
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.25 : 2));   /* 06/12: era 1,0 no celular (imagem borrada, Rone); o jogo ficou mais leve na v281 */
+/* 🐢 25/12: modo leve. Escolhido na Ajuda ou ligado sozinho no celular fraco (o Rone: "o nosso não roda no celular da minha filha"). Os sinais:
+   o jogo fechou enquanto abria (a marca 'entrando' só some depois de 25 s jogando ou ao sair do jogo), pouca memória ou placa de vídeo antiga */
+const MODO_LEVE = (() => {
+  try {
+    const L = localStorage, v = L.getItem('modoLeve'), caiu = L.getItem('entrando') === '1', solta = () => L.removeItem('entrando'), liga = q => { L.setItem('modoLeve', '1'); L.setItem('leveAuto', q); return true; };
+    L.setItem('entrando', '1'); addEventListener('pagehide', solta); document.addEventListener('visibilitychange', () => { if (document.hidden) solta(); }); let n = 0; const iv = setInterval(() => { if (running && ++n >= 8) { solta(); clearInterval(iv); } }, 3000);
+    if (v === '1') return true; if (!TOUCH) return false; if (caiu) return liga('caiu'); if (v === '0') return false;
+    const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), pv = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', m = navigator.deviceMemory || 8;
+    if (m <= 2 || /Mali-(4\d\d|T\d+|G31|G51|G52)|Adreno \(TM\) ([1-5]\d\d|6[01]\d)|PowerVR (SGX|Rogue G)|Vivante|Tegra/i.test(pv)) return liga('fraco');
+  } catch (e) { } return false;
+})();
 // o celular ficou sem memória de vídeo (o iPhone "perde" o desenho 3D): a imagem congelava pela metade e só o chat
 // continuava funcionando (bug da Lady Ingrid na Ponte dos Mortos). Agora o jogo avisa, salva, liga o modo leve e recarrega sozinho.
 renderer.domElement.addEventListener('webglcontextlost', e => {
-  e.preventDefault();
+  e.preventDefault(); if (window.Volta) return Volta.perdeu();   /* 31/12: espera a imagem voltar e segue de onde estava (volta.js); o resto daqui só vale enquanto o jogo ainda está abrindo */
   try { localStorage.setItem('modoLeve', '1'); } catch (er) { }
   const d = document.createElement('div'); d.id = 'perdeu3d';
   d.innerHTML = '<div><b>🔄 A imagem do jogo travou</b><br>O celular ficou sem memória de vídeo. Seu progresso está salvo.<br>Voltando em instantes, com o <b>🐢 Modo leve</b> ligado.</div>';
   document.body.appendChild(d);
   try { if (typeof save === 'function') save(); } catch (er) { }
-  setTimeout(() => location.reload(), 2500);
+  setTimeout(() => (window.recarregar || (() => location.reload()))(), 2500);
 }, false);
 // tamanho real da área visível: no iPhone (Safari e app do Claude) a moldura pode
 // crescer para caber num canvas antigo após girar a tela; por isso o canvas segue
@@ -45,7 +56,7 @@ let VW = innerWidth, VH = innerHeight;
 function measure() {
   const de = document.documentElement, vv = window.visualViewport;
   VW = Math.max(1, Math.round(Math.min(de.clientWidth || innerWidth, vv ? vv.width : 1e9, innerWidth)));
-  VH = Math.max(1, Math.round(Math.min(de.clientHeight || innerHeight, vv ? vv.height : 1e9, innerHeight)));
+  VH = Math.max(1, Math.round(Math.min(de.clientHeight || innerHeight, vv ? vv.height : 1e9, innerHeight))); if (window.Tela && Tela.cheia) VH = Tela.cheia;
 }
 measure();
 renderer.setSize(VW, VH, false);
@@ -78,10 +89,11 @@ setInterval(() => {
     c.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
   }
 }, 10e3);
-const SKY_GREEN = new THREE.Color(0xa8b6bf), SKY_DESERT = new THREE.Color(0xf2bd7c);
+const SKY_GREEN = new THREE.Color(0xc6d3d2), SKY_DESERT = new THREE.Color(0xf2bd7c);
 const SERRA_DESERTO = new THREE.Color(0xc8703c), SOL_DESERTO = new THREE.Color(1, 0.84, 0.6), CEU_DESERTO = new THREE.Color(0xffd9a8);
-const SKY_TOP_G = new THREE.Color(0x4b6684), SKY_TOP_D = new THREE.Color(0x3f86c4);
-scene.fog = new THREE.Fog(SKY_GREEN.clone(), TOUCH ? 32 : 38, TOUCH ? 125 : 165);   /* celular: névoa mais perto, menos coisa desenhada (05/12) */
+const SKY_TOP_G = new THREE.Color(0x3f7cb4), SKY_TOP_D = new THREE.Color(0x3f86c4);
+scene.fog = new THREE.Fog(SKY_GREEN.clone(), MODO_LEVE && TOUCH ? 22 : TOUCH ? 32 : 38, MODO_LEVE && TOUCH ? 78 : TOUCH ? 125 : 165);   /* celular: névoa mais perto, menos coisa desenhada (05/12) */
+const FOG_N = scene.fog.near, FOG_F = scene.fog.far, FRIO_SOL = new THREE.Color(0x8fa0c4), FRIO_CEU = new THREE.Color(0x67738f); let floFog = false;
 // céu em gradiente com sol
 const skyMat = new THREE.ShaderMaterial({
   uniforms: { top: { value: SKY_TOP_G.clone() }, horizon: { value: SKY_GREEN.clone() }, sunDir: { value: new THREE.Vector3(0.5, 0.75, 0.3).normalize() }, night: { value: 0 }, cisma: { value: 0 }, tempo: { value: 0 } },
@@ -166,14 +178,15 @@ const POST = (() => {
   const half = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: TOUCH ? 0 : 4 });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { tD: { value: rt.texture } },
+    uniforms: { tD: { value: rt.texture }, frio: { value: 1 }, onda: { value: 0 }, t: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D tD; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tD; uniform float frio, onda, t; varying vec2 vUv;
       void main(){
-        vec3 c = texture2D(tD, vUv).rgb;
+        vec2 uv = onda > .01 ? vUv + vec2(sin(vUv.y * 17. + t * 1.9), cos(vUv.x * 13. + t * 1.5)) * .0042 * onda * (1. - pow(abs(vUv - .5) * 2., vec2(6.))) : vUv;   /* debaixo d'água a vista ondula */
+        vec3 c = texture2D(tD, uv).rgb;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, 0.8);                                                     // menos saturação
-        c += vec3(-0.012, 0.0, 0.018) * (1.0 - smoothstep(0.0, 0.25, l));             // sombras frias
+        c += vec3(-0.012, 0.0, 0.018) * frio * (1.0 - smoothstep(0.0, 0.25, l));      // sombras frias (nas catacumbas quase nada: o preto virava azul)
         c += vec3(0.02, 0.01, -0.012) * smoothstep(0.35, 1.0, l);                     // luzes quentes
         c = pow(max(c, 0.0), vec3(1.08));                                             // contraste
         float v = smoothstep(0.98, 0.38, length((vUv - 0.5) * vec2(1.15, 1.0)));
@@ -185,36 +198,40 @@ const POST = (() => {
   });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false;
   const ps = new THREE.Scene(); ps.add(q); const pc = new THREE.Camera();
-  return { render() {
+  return { frio: mat.uniforms.frio, onda: mat.uniforms.onda, t: mat.uniforms.t, render() {
     const w = renderer.domElement.width, h = renderer.domElement.height;
     if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
     renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(ps, pc);
   } };
 })();
-const MODO_LEVE = (() => { try { return localStorage.getItem('modoLeve') === '1'; } catch (e) { return false; } })();   // escolhido na ajuda ❓ (TV/espelhar, aparelho que trava)
 const QUAL = { level: MODO_LEVE ? 0 : TOUCH ? 1 : 2, acc: 0, frames: 0, slow: 0, leveFeito: false };
 let drawN = 0;
-const draw = () => { if (TOUCH && (drawN++ % 3 === 0)) renderer.shadowMap.needsUpdate = true;   /* 22/12: sombra a cada 3 quadros no celular (era 2) */ return (POST && QUAL.level >= 1) ? POST.render() : renderer.render(scene, camera); };
+const draw = () => { if ((typeof Chapeus !== 'undefined' && Chapeus.quadro()) || (typeof Mascotes !== 'undefined' && Mascotes.quadro()) || (typeof Livro !== 'undefined' && Livro && Livro.quadro()) || (typeof Vitrine !== 'undefined' && Vitrine.quadro()) || (typeof GrupoTela !== 'undefined' && GrupoTela.quadro()) || (typeof Amigos !== 'undefined' && Amigos.quadro())) return; if (TOUCH && (drawN++ % 3 === 0)) renderer.shadowMap.needsUpdate = true;   /* 22/12: sombra a cada 3 quadros no celular (era 2) */ return (POST && QUAL.level >= 1) ? POST.render() : renderer.render(scene, camera); };
 /* 05/12 (Solmira travando no celular): o que está inteiro além do fim da névoa não aparece, mas era desenhado (uns 300 objetos).
    A cada meio segundo esses objetos são escondidos; céu, horizonte e brilhos sem névoa (fog: false) ficam como estão. */
 const _ncS = new THREE.Sphere(), _vpA = new THREE.Vector3(), _vpB = new THREE.Vector3(); let vpT = 0;
 /* 23/12: casa, muro ou barraca entre a câmera e o herói: troca para o material que se desmancha em volta dele. Seis vezes por
    segundo, só contas; poucas peças trocam. Folhagem já nasce com isso (upNormals) */
+let vpAb = 1;
 function verPorTras(dt) {
-  camera.updateMatrixWorld(); const H = Pintura3D.HEROI.value; _vpA.set(P.x, P.y + 1.1, P.z); _vpB.copy(_vpA).applyMatrix4(camera.matrixWorldInverse); H.set(_vpB.x, _vpB.y, _vpB.z, running && !P.dead ? 1 : 0); Pintura3D.CIMA.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+  camera.updateMatrixWorld(); const H = Pintura3D.HEROI.value; _vpA.set(P.x, P.y + 1.1, P.z); _vpB.copy(_vpA).applyMatrix4(camera.matrixWorldInverse); 
+  /* na casa, com a câmera dentro do corredor da porta, o recorte em volta do herói abre bem mais: a parede não tapa a sala */
+  let ab = P.montado ? 1.7 : 1;   /* 27/12: montado, o recorte abre mais: a copa da árvore tapava a cabeça da ave e ela parecia cortada */
+  if (inTower(P.z)) { const f = floorAt(camera.position.x, camera.position.z); if (f && f.casa && Math.max(Math.abs(camera.position.x - f.x), Math.abs(camera.position.z - f.z)) > (f.meia || 7.1) - .3) ab = 3.4; } vpAb += (ab - vpAb) * Math.min(1, dt * 9);
+  H.set(_vpB.x, _vpB.y, _vpB.z, running && !P.dead ? vpAb : 0); Pintura3D.CIMA.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
   if ((vpT -= dt) > 0) return; vpT = 0.16; const c = camera.position, dx = _vpA.x - c.x, dy = _vpA.y - c.y, dz = _vpA.z - c.z, L = dx * dx + dy * dy + dz * dz || 1, { LITM, LITC, CENARIO } = Pintura3D;
-  for (const o of CENARIO) { const g = o.geometry; if (!g.boundingSphere) continue; _ncS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const q = _ncS.center, t = Math.max(0, Math.min(1, ((q.x - c.x) * dx + (q.y - c.y) * dy + (q.z - c.z) * dz) / L)), d = Math.hypot(q.x - c.x - dx * t, q.y - c.y - dy * t, q.z - c.z - dz * t), m = d < _ncS.radius + 1.5 ? LITC : LITM; if (o.material !== m) o.material = m; }
+  for (const o of CENARIO) { const g = o.geometry; if (!g.boundingSphere || o.userData.inteiro) continue; /* inteiro: peça que nunca se recorta (os livros da Biblioteca) */ _ncS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const q = _ncS.center, t = Math.max(0, Math.min(1, ((q.x - c.x) * dx + (q.y - c.y) * dy + (q.z - c.z) * dz) / L)), d = Math.hypot(q.x - c.x - dx * t, q.y - c.y - dy * t, q.z - c.z - dz * t), m = d < _ncS.radius + 1.5 * (P.montado ? 1.7 : 1) ? LITC : LITM; if (o.material !== m) o.material = m; }
 }
 function nevoaCull() {
   if (!scene.fog || !running) return;
-  const lim = scene.fog.far + 6, cp = camera.position, px1 = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight; Pintura3D.vagas.n = 4;
+  const lim = scene.fog.far + 6, cp = camera.position, px1 = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight * (MODO_LEVE ? 2.4 : 1);   /* modo leve: as peças miúdas somem mais cedo */ Pintura3D.vagas.n = 4;
   for (const raiz of scene.children) if (raiz.visible || raiz.userData._nh) raiz.traverse(o => {   /* 22/12: pula as salas escondidas */
     if (!(o.isMesh || o.isSprite || o.isPoints) || o.isInstancedMesh || o === sky || !o.geometry) return;
     const ud = o.userData;
     /* 22/12: no celular só projeta sombra o que está perto (a sombra desenhava 400 peças a mais por quadro) */
     if (TOUCH && o.isMesh) { if (ud._cs === undefined) ud._cs = o.castShadow; if (ud._cs) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); o.castShadow = _ncS.center.distanceTo(P) - _ncS.radius < 42; } }
     /* monstro, casa e móvel do ateliê: de longe, sem as peças miúdas (pintura3d.js) */
-    if (o.material === Pintura3D.LITM || o.material === Pintura3D.LITF || o.material === Pintura3D.LITC) { _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); Pintura3D.detalhe(o, _ncS.center.distanceTo(cp) - _ncS.radius * 0.6, px1, o.matrixWorld.getMaxScaleOnAxis()); }
+    if (o.material === Pintura3D.LITM || o.material === Pintura3D.LITF || o.material === Pintura3D.LITC) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _ncS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); Pintura3D.detalhe(o, _ncS.center.distanceTo(cp) - _ncS.radius * 0.6, px1, o.matrixWorld.getMaxScaleOnAxis()); }
     if (ud._nc === undefined) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ud._nc = ms.every(m => m && m.fog !== false); }
     if (!ud._nc) return;
     if (!o.visible && !ud._nh) return;
@@ -231,7 +248,7 @@ function applyQuality() {
   FOLIAGE.forEach(im => im.castShadow = lv >= 2);
   if (lv === 0) {
     sun.castShadow = false;          // sem sombras: corta metade do trabalho da placa de vídeo
-    renderer.setPixelRatio(Math.min(devicePixelRatio, MODO_LEVE ? 0.75 : 1.0)); lastFit = ''; fitScreen();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, MODO_LEVE ? 0.85 : 1.0)); lastFit = ''; fitScreen();
     sun.shadow.mapSize.set(512, 512); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     if (window.grassIM) window.grassIM.visible = false;
   }
@@ -247,10 +264,17 @@ function watchFps(dt) {
 // ---------------------------------------------------------------- andar sozinho até a missão (toque na missão do quadro)
 const AUTO = { on: false, t: 0, side: 1, chk: 0, cx: 0, cz: 0, hp: 0, tg: null, tgT: 0 };
 function autoStart(quieto) {
-  if (!questTarget()) { if (!quieto) log('Essa missão não tem um lugar para ir agora.', 'sys'); return; }
+  /* 31/12: o destino a menos de 4 m contava como chegada ANTES de o herói andar, e o AUTO, sem destino, ia para a missão da vez: era clicar na pessoa e ele sair andando */
+  { const g = P.qGo, a = AUTO.on; AUTO.on = true; const T = questTarget(); if (g && !P.qGo) { AUTO.on = false; document.body.classList.remove('walking'); return; } AUTO.on = a; if (!T) { if (!quieto) log('Essa missão não tem um lugar para ir agora.', 'sys'); return; } }
+  if (typeof AutoCaca !== 'undefined' && AutoCaca.on && !(P.qGo && P.qGo.name === 'o ponto de caça') && !(typeof Jogadores !== 'undefined' && Jogadores.seguindo)) AutoCaca.parar('🤖 Você escolheu outro destino: caça automática parada.');   /* 01/01: a caça e a caminhada puxavam cada uma para um lado, e com a caça ligada nenhum portal deixa passar */
   Object.assign(AUTO, { on: true, chk: 0, cx: P.x, cz: P.z, hp: P.hp, tgT: 0, fuga: null, stuck: 0 }); document.body.classList.add('walking');
   if (!quieto) log('🚶 Andando sozinho até o objetivo. Mexa o joystick para parar.', 'sys');
 }
+/* 31/12 (o Rone, indo até o Vigia Morvan: "Faz o jogador parar perto dele também quando chega"): quem vai até um morador para ao lado, de
+   frente e no alcance da conversa. Antes o AUTO largava a 3 ou 4 m, de lado (a conversa abre a menos de 3), e, vindo de outro mapa, nem parava. */
+function npcDoAlvo(T) { if (!T || T.quadro || T.name === 'o ponto marcado') return null; if (T.npcN) return NPCS.find(n => n.name === T.npcN) || null; const q = T.fim || T; let b = null, bd = 1.8; for (const n of NPCS) if (!n.hidden) { const d = Math.hypot(n.x - q.x, n.z - q.z); if (d < bd) { bd = d; b = n; } } return b; }
+const alcanceNpc = n => (n.raio || 3) - .6;
+function chegouAlvo(T, msg) { const n = npcDoAlvo(T); if (n) P.face = Math.atan2(n.x - P.x, n.z - P.z); if (T === P.qGo && !T.seguir) P.qGo = null; autoStop(msg); if (n && P.falarCom === n && !dialogOpen) { P.falarCom = null; talk(n); } }
 function autoStop(msg) { if (!AUTO.on) return; AUTO.on = false; document.body.classList.remove('walking'); if (msg) log(msg, 'sys'); $('quest').dataset.h = ''; }
 // 🏰 muralha de Solmira (pedido do Rone: o AUTO ficava indo e voltando no muro): se você e o alvo estão de lados diferentes
 // do muro, passa pelo portão (leste ou oeste) que der o caminho mais curto: primeiro até a frente dele, depois atravessa
@@ -318,13 +342,18 @@ function segueDir(a, dt, dx, dz) {
   return { x: Math.sin(a), z: Math.cos(a) };
 }
 function autoDir(dt) {
+  if (typeof Nado !== 'undefined' && Nado.guiado) return Nado.auto(dt);   /* no poço o AUTO nada sozinho pela rota */
   if ((AUTO.tgT -= dt) <= 0) { AUTO.tgT = 0.4; AUTO.tg = questTarget(); }
   const T = AUTO.tg;
   if (!T) { autoStop('🚶 Objetivo concluído.'); return null; }
+  if (P.noAr) return null;   /* quem leva é o ninho.js */
   // levar um golpe não para mais a caminhada; só para se a vida ficar baixa (aí é hora de lutar ou tomar poção)
-  if (P.hp < stats.maxHp() * 0.3) { autoStop('⚠️ Vida baixa: parou de andar sozinho. Lute ou tome uma poção.'); return null; }   // (era 50%: parava demais no meio da missão)
-  const pt = portaPerto(T), W0 = autoWaypoint(pt || T), W = pt && W0.end ? { x: pt.x, z: pt.z } : W0, dx = W.x - P.x, dz = W.z - P.z, d = Math.hypot(dx, dz);
-  if (W.end && (d < (T.quadro ? 1.1 : T.name === 'o ponto marcado' ? 1.2 : 3) || (T.quadro && Math.hypot(P.x - T.quadro.x, P.z - T.quadro.z) < 2.3 && P.z > T.quadro.z))) { if (T.quadro) P.face = Math.atan2(T.quadro.x - P.x, T.quadro.z - P.z); if (T === P.qGo && !T.seguir) P.qGo = null; autoStop(T.quadro ? '' : '🚶 Você chegou.'); return null; }   // chegou
+  if (P.hp < stats.maxHp() * 0.3 && !P.falarCom) { autoStop('⚠️ Vida baixa: parou de andar sozinho. Lute ou tome uma poção.'); return null; }   // (era 50%: parava demais no meio da missão)
+  const pt = npcDoAlvo(T) ? null : portaPerto(T) /* quem mora ao lado de uma passagem (os dois da Margem) é a pessoa, não a passagem */, W0 = autoWaypoint(pt || T), W = pt && W0.end ? { x: pt.x, z: pt.z } : W0, dx = W.x - P.x, dz = W.z - P.z, d = Math.hypot(dx, dz);
+  const nA = W.end ? npcDoAlvo(T) : null;
+  if (nA) { const dn = Math.hypot(nA.x - P.x, nA.z - P.z), rA = alcanceNpc(nA); if (dn < rA + 1.6 && dn > rA) { if (AUTO.pn !== nA || dn < AUTO.pd - .12) { AUTO.pn = nA; AUTO.pd = dn; AUTO.pt = time; } } else AUTO.pn = null;
+    if (dn <= rA || (AUTO.pn === nA && time - AUTO.pt > .9)) { chegouAlvo(T, `🧭 Você chegou: <b>${nA.name}</b>.`); AUTO.pn = null; return null; } }   /* balcão ou gente no meio: não chega mais perto, então já está ao lado dele */
+  else if (W.end && (d < (T.quadro ? 1.1 : T.name === 'o ponto marcado' || T.grave /* a sacola só é pega a menos de 2,2 m: parava do lado dela */ ? 1.2 : 3) || (T.quadro && Math.hypot(P.x - T.quadro.x, P.z - T.quadro.z) < 2.3 && P.z > T.quadro.z))) { if (T.quadro) P.face = Math.atan2(T.quadro.x - P.x, T.quadro.z - P.z); if (T === P.qGo && !T.seguir) P.qGo = null; autoStop(T.quadro ? '' : '🚶 Você chegou.'); return null; }   // chegou
   let a = Math.atan2(dx, dz);
   const free = ang => !blocked(P.x + Math.sin(ang) * 1.3, P.z + Math.cos(ang) * 1.3) && !blocked(P.x + Math.sin(ang) * 0.6, P.z + Math.cos(ang) * 0.6);
   // 🧭 caminho de verdade (pedido do Rone: o AUTO travava em carroça, barraca, cerca "em qualquer lugar"):
@@ -363,7 +392,7 @@ const SUN_OFF = new THREE.Vector3(40, 34, 22);
 let LASTDAY = null;
 const DAYC = { horizon: new THREE.Color(), top: new THREE.Color(), sunC: new THREE.Color(), hemiC: new THREE.Color(), sunDir: new THREE.Vector3() };
 const C_ = h => new THREE.Color(h);
-const MEM_H_ = C_(0x0c2a34), MEM_T = C_(0x02080a), CID_H_ = C_(0x241a3a), CID_T = C_(0x06040e), VALE_H_ = C_(0x5a5a66), VALE_T = C_(0x1c161c), LUAR = C_(0x9aaad0), FLO_H = C_(0x343844), FLO_T = C_(0x0c0a12), DARK_H = C_(0x4a1830), DARK_T = C_(0x12081c), MOUNT_C = C_(0x2a3440), ASH_H = C_(0x5a4440), ASH_T = C_(0x1e1418);
+const PRAIA_H_ = C_(0xaddcf0), PRAIA_T_ = C_(0x1c70c6), PRAIA_PS = C_(0xff9c5c), PRAIA_PT = C_(0x5c4f98), MEM_H_ = C_(0x0c2a34), MEM_T = C_(0x02080a), CID_H_ = C_(0x241a3a), CID_T = C_(0x06040e), VALE_H_ = C_(0x5a5a66), VALE_T = C_(0x1c161c), LUAR = C_(0x9aaad0), FLO_H = C_(0x343844), FLO_T = C_(0x0c0a12), DARK_H = C_(0x4a1830), DARK_T = C_(0x12081c), MOUNT_C = C_(0x2a3440), ASH_H = C_(0x5a4440), ASH_T = C_(0x1e1418);
 const SUNSET_H = C_(0xd8905a), SUNSET_T = C_(0x5a5a8a), NIGHT_H = C_(0x1c2436), NIGHT_T = C_(0x060914);
 function dayCycle() {
   const forced = /noite/.test(location.hash) ? 0.0 : /tarde/.test(location.hash) ? 0.79 : /dia/.test(location.hash) ? 0.5 : null;
@@ -390,9 +419,7 @@ function rectReal(el) {
   return { left: r.left * z, top: r.top * z, width: r.width * z, height: r.height * z, right: r.right * z, bottom: r.bottom * z };
 }
 let lastFit = '';
-// 🖤 tela preta com os botões em cima (print do Rone): o iPhone tirou a placa de vídeo do jogo por falta de memória.
-// Guarda o jogo e recarrega sozinho, voltando no mesmo lugar.
-addEventListener('load', () => { const cv = document.getElementById('cv3'); if (cv) cv.addEventListener('webglcontextlost', e => { e.preventDefault(); try { if (typeof running !== 'undefined' && running) save(); } catch (er) { } setTimeout(() => location.reload(), 400); }); });
+// 🖤 tela preta com os botões em cima (o iPhone tirou a placa de vídeo do jogo): quem cuida agora é o volta.js
 function fitScreen() {
   const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && running) return;   // teclado aberto: mantém o tamanho
   measure();
@@ -413,6 +440,44 @@ function consertaDeitado() {
   const m = document.querySelector('meta[name=viewport]'); if (!m) return;
   const c = m.content.replace(/, *height=device-height/, ''); m.content = c + ', height=device-height'; setTimeout(() => { m.content = c; lastFit = ''; fitScreen(); }, 60);
 }
+/* 📱 faixa preta embaixo no iPhone (cinco prints do Rone, 25/12). Aberto pela Tela de Início, o iOS às vezes recarrega o jogo descontando da
+   altura a barra do relógio (59 pontos), que deitado nem existe. O certo é a tela inteira do aparelho (screen). Primeiro o jogo cutuca o iOS de
+   cinco jeitos para ele medir de novo; se nenhum resolver, põe um botão na própria faixa: se a pessoa consegue ver e tocar ali, dá para usar
+   aquele pedaço, e a tela toda passa a ir até o fim (fica lembrado para a próxima vez) */
+window.Tela = (() => {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches, meta = () => document.querySelector('meta[name=viewport]'), M0 = meta() ? meta().content : '', T = { cheia: 0, nota: [], get falta() { return falta(); } }; let passo = 0, ult = 0, bom = 0, faixa = null;
+  const altura = () => innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  function falta() { if (!ios || !app()) return 0; const a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName)) return 0; const largo = innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); if (Math.abs(innerWidth - largo) > 4) return 0; const f = altura() - innerHeight; return f > 8 && f < 130 ? f : 0; }
+  const mede = () => { lastFit = ''; fitScreen(); }, troca = (c, ms) => { const m = meta(); if (!m) return; m.content = c; setTimeout(() => { m.content = M0; setTimeout(mede, 60); }, ms); };
+  const CUTUCA = [
+    () => troca(M0.replace('viewport-fit=cover', 'viewport-fit=contain'), 70),
+    () => troca(M0 + ', height=' + altura(), 90),
+    () => { const m = meta(), n = document.createElement('meta'); n.name = 'viewport'; n.content = M0; if (m) m.remove(); document.head.appendChild(n); setTimeout(mede, 90); },
+    () => { const e = document.documentElement; e.style.setProperty('position', 'static', 'important'); e.style.height = altura() + 'px'; scrollTo(0, 1); setTimeout(() => { scrollTo(0, 0); e.style.removeProperty('position'); e.style.height = ''; mede(); }, 110); },
+    () => troca('width=' + innerWidth + ', initial-scale=1, maximum-scale=1, viewport-fit=cover', 130),
+  ];
+  function estica(H) { T.cheia = H; const e = document.documentElement; e.style.setProperty('--tela', (H || 0) + 'px'); e.classList.toggle('tela-cheia', !!H); if (faixa) { faixa.remove(); faixa = null; } mede(); dispatchEvent(new Event('resize')); }
+  function poeFaixa(f) {
+    if (faixa) { faixa.style.top = innerHeight + 'px'; faixa.style.height = f + 'px'; return; } document.documentElement.style.setProperty('--tela', altura() + 'px'); document.documentElement.classList.add('tela-sonda');   /* a página passa a ter a altura inteira, só para a faixa poder aparecer */
+    faixa = document.createElement('button'); faixa.id = 'tela-faixa'; faixa.type = 'button'; faixa.textContent = 'Toque aqui para usar a tela inteira'; faixa.style.top = innerHeight + 'px'; faixa.style.height = f + 'px';
+    faixa.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); try { localStorage.setItem('telaInteira', '1'); } catch (e) { } T.nota.push('faixa tocada'); document.documentElement.classList.remove('tela-sonda'); estica(altura()); }); document.body.appendChild(faixa);
+  }
+  function confere() {
+    const f = falta(); if (f) bom = 0; else { if (!bom) bom = Date.now(); if (T.cheia) estica(0); if (faixa) { faixa.remove(); faixa = null; document.documentElement.classList.remove('tela-sonda'); } if (passo && Date.now() - bom > 2000) { T.nota.push(`certo depois do jeito ${passo}`); passo = 0; } return; }
+    if (T.cheia) { if (T.cheia !== altura()) estica(altura()); return; } let ja = false; try { ja = localStorage.getItem('telaInteira') === '1'; } catch (e) { }
+    if (passo < CUTUCA.length) { if (Date.now() - ult < 650) return; ult = Date.now(); T.nota.push(`falta ${f}, jeito ${passo + 1}`); try { CUTUCA[passo](); } catch (e) { } passo++; return; }
+    if (ja) return estica(altura()); if (Date.now() - ult > 900) poeFaixa(f);
+  }
+  setInterval(confere, 350); addEventListener('orientationchange', () => { passo = 0; ult = Date.now(); }); return T;
+})();
+/* 📱 Android: a barra do sistema volta quando a pessoa puxa a cortina (para gravar a tela, por exemplo) e ficava como uma faixa branca em cima do jogo
+   (vídeos do Ludi, 25/12). O toque seguinte pede a tela inteira de novo. Desligar: localStorage.telaAndroid = '0' */
+if (/Android/.test(navigator.userAgent)) { let ult = 0; addEventListener('pointerup', () => {
+  if (document.fullscreenElement || !document.fullscreenEnabled || typeof running === 'undefined' || !running || innerWidth < innerHeight || Date.now() - ult < 8000) return; const a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName)) return;
+  let nao = false; try { nao = localStorage.getItem('telaAndroid') === '0'; } catch (e) { } if (nao || Math.min(screen.width, screen.height) - innerHeight < 10) return; ult = Date.now(); try { const r = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(() => { }); } catch (e) { }
+}, true); }
+/* recarregar o jogo: no app do iPhone uma visita nova à página (em vez do reload) evita que ele herde a medida errada */
+window.recarregar = () => { if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.href); setTimeout(() => location.reload(), 2500); } else location.reload(); };
 setInterval(consertaDeitado, 1000); addEventListener('pageshow', () => setTimeout(consertaDeitado, 300)); addEventListener('orientationchange', () => setTimeout(consertaDeitado, 500));
 addEventListener('pageshow', () => { lastFit = ''; fitScreen(); setTimeout(() => { lastFit = ''; fitScreen(); }, 600); });   // voltou/recarregou: mede de novo
 
@@ -574,7 +639,7 @@ const FGATE_V = { x: 586, z: -742 }, VALE_GATE = { x: 714, z: -742 };          /
 const VIGIL = { x: 742, z: -742 }, VPONTE = { x0: -836, z1: -872, x: 900 }, VGUARD = { x: 900, z: -868 };
 const inVale = (x, z) => z < -300 && x > 650 && x < 1000;
 // Cidade Submersa (livro I, caps. 9 e 10): ilhas de uma cidade suspensa no vazio (x > 1000), níveis 70–86
-const VGATE_C = { x: 900, z: -873 }, CGATE = { x: 1074, z: -760 };           // a queda no fim da Ponte dos Mortos e a chegada na Cidade
+const VGATE_C = { x: 900, z: -873 }, CGATE = { x: 1070.9, z: -758.4 };           // a queda no fim da Ponte dos Mortos e a chegada na Cidade
 const CREF = { x: 1084, z: -760 };
 // ilhas da cidade (centro e raio) e as pontes entre elas; o último trecho é o caminho invisível (livro I, cap. 10)
 const CILHAS = [{ x: 1084, z: -760, r: 16, n: 'Refúgio Suspenso' }, { x: 1140, z: -712, r: 19, n: 'Praça Quebrada' }, { x: 1190, z: -800, r: 17, n: 'Torres Rachadas' },
@@ -594,6 +659,7 @@ const MAR_Y = -0.35;   // altura da água do mar da Praia (praia.js e a Serpente
 // Enquanto a caça automática está ligada, nenhum portal/passagem/cratera leva para outro mapa (dá um aviso, no máximo a cada 20 s).
 let portalAvisoT = 0;
 function portalTravado() {
+  if (P.noAr) return true;
   if (typeof AutoCaca === 'undefined' || !AutoCaca.on) return false;
   if (typeof Jogadores !== 'undefined' && Jogadores.seguindo) return false;   // seguindo alguém: vai atrás pelo portal
   if (performance.now() - portalAvisoT > 20000) { portalAvisoT = performance.now(); log('🤖 A caça automática passou por um portal e <b>não entrou</b> (com o AUTO ligado, os portais ficam travados).', 'sys'); }
@@ -631,6 +697,16 @@ function pontoRampa(f, tipo, p) { const th = (tipo === 'sobe' ? RAMPA.sobe : RAM
 const inTower = z => z > 300;
 const CASA = { i: 'casa', casa: true, x: 520, z: TZ, y: 0, r: 8 };
 const CASA_SALAS = Array.from({ length: 8 }, (_, k) => ({ i: 'casa' + (k + 1), casa: true, sala: k + 1, x: 520 - 30 * (k + 1), z: TZ, y: 0, r: 8 }));   // cômodos da casa (comodos.js), a oeste da sala            // interior da casa do Sítio (fora do mapa, como a Torre)
+const CASA_SEG = { i: 'casa9', casa: true, sala: 9, x: 460, z: TZ + 30, y: 0, r: 8, meia: 4.5, portas: [] };   // o cômodo que só o Vigia conta (biblioteca.js)
+/* a casa por dentro é quadrada e cada porta tem um corredor; portas: [[lado, posição]], lado 0 norte (-z), 1 oeste (-x), 2 sul (+z), 3 leste (+x).
+   26/12: antes a área de andar (e a da câmera) era um círculo, e os cantos tinham um "vidro" a 2 metros da parede */
+CASA.portas = []; for (const f of CASA_SALAS) f.portas = [];
+function casaFora(f, x, z, r) {
+  const dx = x - f.x, dz = z - f.z, M = f.meia || 7.1, L = M - r; if (Math.abs(dx) <= L && Math.abs(dz) <= L) return false;
+  for (const [k, c] of f.portas) { const ao = k === 0 ? -dz : k === 1 ? -dx : k === 2 ? dz : dx, de = (k % 2 ? dz : dx) - c; if (ao > 0 && ao < M + 3.5 - r && Math.abs(de) < 1.16 - r * 0.9) return false; }
+  return true;
+}
+const casaTeto = (f, x, z) => Math.max(Math.abs(x - f.x), Math.abs(z - f.z)) > (f.meia || 7.1) ? 4.2 : (f.alt || (typeof ALT_CASA !== 'undefined' ? ALT_CASA : 6.2)) - 0.5;   /* o corredor é mais baixo que a sala */
 const MINA = { i: 'mina', mina: true, zona: 'minas', x: 720, z: TZ, y: 0, r: 24 };           // Mina da Forja (minas.js): caverna dos materiais de refino, fora do mapa
 const CRIPTA = { i: 'cripta', mina: true, zona: 'cripta', x: 800, z: TZ, y: 0, r: 24 };       // Cripta das Cartas (cartas.js): fragmentos e Cartas Arcanas, fora do mapa
 const MASMORRAS = {};
@@ -645,6 +721,7 @@ function floorAt(x, z) {
   if (f && Math.hypot(x - f.x, z - f.z) < f.r + 6) return f;
   if (Math.hypot(x - CASA.x, z - CASA.z) < CASA.r + 6) return CASA;
   if (Math.abs(z - TZ) < 20 && x < 500 && x > 250) for (const R of CASA_SALAS) if (Math.hypot(x - R.x, z - R.z) < R.r + 6) return R;
+  if (Math.hypot(x - CASA_SEG.x, z - CASA_SEG.z) < CASA_SEG.r + 6) return CASA_SEG;
   if (Math.hypot(x - MINA.x, z - MINA.z) < MINA.r + 6) return MINA;
   if (Math.hypot(x - CRIPTA.x, z - CRIPTA.z) < CRIPTA.r + 6) return CRIPTA;
   for (const S of TEMPLO) if (Math.abs(x - S.x) < 20 && Math.abs(z - S.z) < 20) return S;
@@ -764,11 +841,21 @@ function groundColor(x, z, y, c) {
 
 // [xa, xb, za, zb] dos trechos de rua de pedra de Solmira (portões, avenidas, praças do castelo e da catedral)
 const RUAS_PEDRA = [[VIL.x + 14, VIL.x + 54, VIL.z - 3.2, VIL.z + 3.2], [VIL.x - 54, VIL.x - 14, VIL.z - 3.2, VIL.z + 3.2],
-  [VIL.x - 4, VIL.x + 4, 14, 62], [VIL.x - 4, VIL.x + 4, -62, -14], [VIL.x - 15, VIL.x + 15, -64, -57], [VIL.x - 13, VIL.x + 13, 56, 62], [-139, -117, 63, 82]];
+  [VIL.x - 4, VIL.x + 4, 14, 62], [VIL.x - 4, VIL.x + 4, -62, -14], [VIL.x - 15, VIL.x + 15, -64, -57], [VIL.x - 13, VIL.x + 13, 56, 62], [-139, -117, 63, 82],
+  /* 24/12: ruelas dos bairros, na frente das casas (eram gramados vazios) */
+  ...[-129, -118.1, -91.9, -81.1].flatMap(x => [[x - 1.35, x + 1.35, -83, -43], [x - 1.35, x + 1.35, 43, x < VIL.x ? 63 : 66]]), ...[-52.6, 52.6].flatMap(z => [[-131, VIL.x - 4, z - 1.2, z + 1.2], [VIL.x + 4, -79, z - 1.2, z + 1.2]])];
+/* 25/12: o chão de cada mapa em pedaços (os mesmos vértices, cada pedaço com os seus triângulos): o que está atrás da câmera ou além da névoa
+   não é desenhado. Eram 43 mil triângulos por quadro, sempre */
+function fatias(m, nx, nz) {
+  m.receiveShadow = true; if (!m.geometry.index) return m; const g0 = m.geometry, ix = g0.index.array, p = g0.attributes.position, L = Array.from({ length: nx * nz }, () => []), G = new THREE.Group(); if (!g0.boundingBox) g0.computeBoundingBox(); const b = g0.boundingBox, lx = b.max.x - b.min.x || 1, lz = b.max.z - b.min.z || 1;
+  for (let k = 0; k < ix.length; k += 3) { const x = (p.getX(ix[k]) + p.getX(ix[k + 1]) + p.getX(ix[k + 2])) / 3, z = (p.getZ(ix[k]) + p.getZ(ix[k + 1]) + p.getZ(ix[k + 2])) / 3; L[Math.min(nz - 1, Math.floor((z - b.min.z) / lz * nz)) * nx + Math.min(nx - 1, Math.floor((x - b.min.x) / lx * nx))].push(ix[k], ix[k + 1], ix[k + 2]); }
+  const v = new THREE.Vector3(); for (const l of L) { if (!l.length) continue; const g = new THREE.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(l); g.boundingBox = new THREE.Box3(); for (const i of l) g.boundingBox.expandByPoint(v.fromBufferAttribute(p, i)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); const q = new THREE.Mesh(g, m.material); q.receiveShadow = true; G.add(q); }
+  G.position.copy(m.position); G.rotation.copy(m.rotation); return G;
+}
 // terreno: grama/musgo de base, com terra (estrada), areia, calçamento e rocha misturados por região
 function groundMix(x, z, y) {
   const n = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.05 + Math.sin(x * 0.31 + z * 0.17) * 0.05;
-  const t = [0.92 + n, 0.92 + n, 0.88 + n], w = [0, 0, 0, 0];   // tinta; pesos: estrada, areia, calçada, rocha
+  const ouro = smooth(0.1, 0.9, Math.sin(x * 0.045 + Math.cos(z * 0.06) * 2) * Math.cos(z * 0.05 - x * 0.02) + 0.35), t = [lerp(0.72, 1.02, ouro) + n, lerp(0.86, 0.90, ouro) + n, lerp(0.52, 0.46, ouro) + n], w = [0, 0, 0, 0];   /* 24/12: campo verde vivo com manchas douradas */   // tinta; pesos: estrada, areia, calçada, rocha
   const od = Math.hypot(x - OAS.x, z - OAS.z), borda = Math.sin(z * 0.19 + Math.sin(x * 0.3) * 1.3) * 3.4 + Math.sin(z * 0.07) * 4;   /* a areia entra na mata em línguas, sem linha reta */
   const des = smooth(42, 53, x + borda) * smooth(9.6, 12.2, od + Math.sin(x * 0.8) * Math.cos(z * 0.7) * 1.1);   /* em Kharum só a beira da água tem verde */
   w[1] = des; if (des > 0) { t[0] = lerp(t[0], 1.02 + n * 0.6, des); t[1] = lerp(t[1], 1 + n * 0.6, des); t[2] = lerp(t[2], 0.98 + n * 0.6, des); }
@@ -848,25 +935,26 @@ function groundMix(x, z, y) {
       float dA = texture2D(detailMap, vWXZ * 0.031).r;
       diffuseColor.rgb *= c * mix(0.8 + 0.4 * dA, 1.0, clamp(vW.z, 0.0, 1.0));`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += emC;');
   };
-  const t = new THREE.Mesh(geo, tm);
-  t.receiveShadow = true; scene.add(t); window.TERRAIN_MAT = tm;
+  const t = fatias(new THREE.Mesh(geo, tm), 8, 2); scene.add(t); window.TERRAIN_MAT = tm;
 })();
 
 // água
 // ---------------------------------------------------------------- cordilheiras no horizonte (silhuetas na névoa)
 const mountains = (() => {
   const P = [], C = [], I = [];
-  const ring = (cx, cz, rx, rz, n, hBase, hVar, seed) => {
-    const b = P.length / 3;
+  /* 24/12: três serras em camadas. O pé de cada uma tem a cor da névoa (some no horizonte), o alto é azulado e as pontas mais altas têm neve.
+     A cor de cada ponto multiplica a do horizonte (dayCycle), por isso vale para o dia, a tarde e a noite */
+  const ring = (cx, cz, rx, rz, n, hBase, hVar, seed, tom, neve) => {
+    const b = P.length / 3, F = [[-20, 1, 0], [0.16, 0.92, 0], [0.62, 0.35, 0], [0.86, 0, 0], [1, 0, 1]];
     for (let i = 0; i <= n; i++) {
-      const a = i / n * TAU, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz;
-      const h = hBase + hVar * (0.5 + 0.5 * Math.sin(a * 7 + seed) * Math.cos(a * 3.3 + seed * 2)) + hVar * 0.45 * Math.abs(Math.sin(a * 17 + seed));
-      P.push(x, -20, z, x, h, z); C.push(0.55, 0.55, 0.6, 1, 1, 1);
-      if (i < n) { const k = b + i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      const a = i / n * TAU, dente = Math.abs(Math.sin(a * 17 + seed)) * 0.42 + Math.abs(Math.sin(a * 41 + seed * 3)) * 0.16 + Math.abs(Math.sin(a * 83 + seed)) * 0.07, h = hBase + hVar * (0.5 + 0.5 * Math.sin(a * 7 + seed) * Math.cos(a * 3.3 + seed * 2)) + hVar * dente;
+      F.forEach(([f, nevoa, topo], k) => { const vai = k > 1 && k < 4 ? Math.sin(a * 60 + k * 2 + seed) * 0.05 : 0, y = k ? h * (f + vai) : f, r = 1 - (k > 1 ? 0.012 * k : 0), lado = 0.94 + 0.09 * Math.sin(a * 34 + k + seed), w = neve && topo && h > hBase + hVar * 0.72 ? 1 : 0; P.push(cx + Math.cos(a) * rx * r, y, cz + Math.sin(a) * rz * r); const T = [tom[0], tom[1], tom[2]].map(c => (c + (1.0 - c) * nevoa) * (nevoa > 0.9 ? 1 : lado)); C.push(...T.map(c => c + (1.16 - c) * w)); });
+      if (i < n) for (let k = 0; k < 4; k++) { const p = b + i * 5 + k, q = p + 5; I.push(p, q, p + 1, p + 1, q, q + 1); }
     }
   };
-  ring(0, 0, WX + 70, WZ + 110, 160, 22, 38, 1.3);
-  ring(0, 0, WX + 130, WZ + 170, 120, 40, 55, 4.1);
+  ring(0, 0, WX + 132, WZ + 172, 220, 40, 50, 4.1, [0.74, 0.84, 0.99], true);
+  ring(0, 0, WX + 100, WZ + 140, 200, 24, 30, 2.2, [0.62, 0.75, 0.88], false);
+  ring(0, 0, WX + 70, WZ + 110, 180, 9, 20, 1.3, [0.50, 0.63, 0.66], false);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, color: 0x7a8490 }));
   m.renderOrder = -0.5; scene.add(m); return m;
@@ -900,23 +988,11 @@ const WAVES = (() => {
 })();
 const waterMat = new THREE.MeshPhongMaterial({ color: 0x34565f, specular: 0x5a6a70, shininess: 40, transparent: true, opacity: 0.88, normalMap: WAVES, normalScale: new THREE.Vector2(0.35, 0.35) });
 {
-  const rg = new THREE.PlaneGeometry(18, WZ * 2, 1, 90); rg.rotateX(-Math.PI / 2);
-  const p = rg.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + riverX(p.getZ(i)));
-  const r = new THREE.Mesh(rg, waterMat); r.position.y = -0.6; scene.add(r);
+  /* o rio é de campos.js (24/12) */
   const pg = new THREE.CircleGeometry(9.5, 32); pg.rotateX(-Math.PI / 2);
   const pond = new THREE.Mesh(pg, waterMat); pond.position.set(OAS.x, -0.55, OAS.z); scene.add(pond);
 }
-// ponte
-{
-  const MD = PM('madeira.jpg', [3, 1], 0x8a7058), MT = PM('madeira.jpg', [0.2, 1], 0x6a5040), MR = PM('madeira.jpg', [3, 0.1], 0x6a5040), MP = PM('madeira.jpg', [0.1, 0.5], 0x6a5040);
-  for (const bz of BRIDGES) {
-    const bx = riverX(bz);
-    mesh(new THREE.BoxGeometry(12, 0.3, 5), MD, bx, 0.2, bz);
-    for (let i = -5; i <= 5; i += 1.2) mesh(new THREE.BoxGeometry(0.15, 0.32, 5.02), MT, bx + i, 0.21, bz);
-    [-2.5, 2.5].forEach(z => { mesh(new THREE.BoxGeometry(12, 0.15, 0.15), MR, bx, 1.1, bz + z); for (let i = -6; i <= 6; i += 2) mesh(new THREE.BoxGeometry(0.2, 1, 0.2), MP, bx + i, 0.6, bz + z); });
-  }
-}
+// as pontes são de campos.js (24/12)
 
 // ---------------------------------------------------------------- obstáculos (grade espacial)
 const OB = new Map(), CELL = 8;
@@ -936,7 +1012,7 @@ function pontoLivre(x, z) {
   return { x, z };
 }
 function blocked(x, z, r = 0.45) {
-  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (!f || Math.hypot(x - f.x, z - f.z) > f.r - (f.casa ? 1 : 0.5) - r || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
+  if (inTower(z)) { const f = floorAt(x, z); if (f && f.templo && typeof Templo !== 'undefined') return Templo.bloqueia(f, x, z, r); if (f && f.cata) return Catacumba.bloqueia(f, x, z, r); if (f && f.bloq && f.bloq(x - f.x, z - f.z, r)) return true;   /* bloq: o que fecha a passagem num lugar (a fortaleza do Abismo Carmesim) */ if (!f || (f.casa ? casaFora(f, x, z, r) : Math.hypot(x - f.x, z - f.z) > f.r - 0.5 - r) || (typeof Tower !== 'undefined' && Tower.selada(f, x, z))) return true; const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true; return false; }
   if (z < -300 && x >= 1400) { if (!MEM_OUT || MEM_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 1000) { if (!CID_OUT || CID_OUT(x, z, r)) return true; }
   else if (z < -300 && x > 650) { if (!VALE_OUT || VALE_OUT(x, z, r)) return true; }
@@ -959,7 +1035,7 @@ function instanced(geo, mat, list, setup) {
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;   // as cópias se espalham pelo mapa: a esfera da malha não serve para cortar
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   list.forEach((o, i) => { setup(o, p, q, s, c); m4.compose(p, q, s); im.setMatrixAt(i, m4); im.setColorAt(i, c); });
-  scene.add(im); if (list !== trees) cortavel(im, list); return im;
+  scene.add(im); cortavel(im, list); return im;
 }
 /* 23/12: cópias espalhadas pelo mapa (pedra, capim, trigo, flor): eram desenhadas as do mapa INTEIRO a cada quadro. Agora só as
    que estão dentro da névoa; refaz a lista a cada 5 m andados, junto com as árvores (refreshTrees) */
@@ -1007,7 +1083,6 @@ palms.forEach(p => addOb(p.x, p.z, 0.5));
 
 // árvores de cartões (como nos MMOs clássicos): tronco com casca real + galhos e folhas fotográficos
 const FOLIAGE = [];
-const isPine = o => (Math.sin(o.x * 12.9898 + o.z * 78.233) * 43758.5453 % 1 + 1) % 1 < 0.6;
 function cardGeo(quads) {
   // cada quad: [cx, cy, cz, yaw, pitch, w, h, ox, vertical]; u vai de ox a ox+w; normais para cima (luz uniforme, como folhagem de MMO)
   const P = [], U = [], N = [], I = [];
@@ -1025,77 +1100,25 @@ function cardGeo(quads) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
   g.computeBoundingSphere(); return g;
 }
-// pinheiro: camadas de galhos saindo do tronco, inclinados para baixo; topo em cruz
-const pineQuads = [];
-for (let L = 0; L < 10; L++) {
-  const y = 1.5 + L * 0.7, len = 3.3 - L * 0.29, n = 10 - Math.floor(L / 2);
-  for (let k = 0; k < n; k++) { const yaw = k / n * TAU + L * 0.9; pineQuads.push([0, y, 0, yaw, 0.32 + L * 0.03, len, len * 1.0, -0.1]); }
-}
-pineQuads.push([0, 8.4, 0, 0, Math.PI / 2, 2.2, 1.3, -0.6], [0, 8.4, 0, Math.PI / 2, Math.PI / 2, 2.2, 1.3, -0.6]);   // ponta: galhos em pé
-const PINE_G = cardGeo(pineQuads);
-// silhueta inteira em cartões em pé (dá volume ao pinheiro visto de longe)
-const PINE_SIL = cardGeo([0, 1, 2].map(k => [0, 4.9, 0, k * Math.PI / 3, 0, 5.4, 9.2, -2.7, true]));
-PINE_SIL.attributes.uv.array.forEach((v, i, arr) => { if (i % 2 === 0) { } });
-{ const uv = PINE_SIL.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i)); }
-// árvore de folhas: cachos de cartões em volta da copa
-const leafQuads = [];
-for (let k = 0; k < 14; k++) { const yaw = k * 2.39, r = 0.6 + (k % 3) * 0.5, y = 3.6 + Math.sin(k * 1.7) * 1.0; leafQuads.push([Math.cos(yaw) * r, y, Math.sin(yaw) * r, yaw, (k % 2 ? 0.3 : -0.25), 2.8, 2.8, -1.4, k % 3 !== 0]); }
-const LEAF_G = cardGeo(leafQuads);
 // folhagem dos dois lados recebe a mesma luz (normal sempre para cima, sem inverter no verso)
 const upNormals = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 geometryNormal = normal;'); Pintura3D.verHeroi(sh); }; return m; };
 const cardMat = (n) => upNormals(new THREE.MeshLambertMaterial({ map: photo(n), alphaTest: 0.45, side: THREE.DoubleSide, emissive: 0x0c120a }));
-const pineMat = cardMat('pinheiro.png'), leafMat = cardMat('folhas.png');
-instanced(new THREE.CylinderGeometry(0.16, 0.32, 1, 7), PM('casca.jpg', [1, 3]), trees, (o, p, q, s, c) => { const pine = isPine(o), h = pine ? 8.0 : 3.6; p.set(o.x, height(o.x, o.z) + h * o.s / 2, o.z); s.set(o.s, h * o.s, o.s); c.setHSL(0.08, 0.1, pine ? 0.55 : 0.7); });
-FOLIAGE.push(instanced(PINE_G, pineMat, trees, (o, p, q, s, c) => { const pine = isPine(o); p.set(o.x, height(o.x, o.z), o.z); s.setScalar(pine ? o.s : 0); q.setFromEuler(new THREE.Euler(0, o.x * 3.1, 0)); c.setHSL(0.28, 0.2, 0.78 + Math.sin(o.z * 1.3) * 0.08); }));
-const pineSilMat = cardMat('pinheiro_silhueta.png');
-FOLIAGE.push(instanced(PINE_SIL, pineSilMat, trees, (o, p, q, s, c) => { const pine = isPine(o); p.set(o.x, height(o.x, o.z), o.z); s.setScalar(pine ? o.s : 0); q.setFromEuler(new THREE.Euler(0, o.z * 1.7, 0)); c.setHSL(0.28, 0.2, 0.8 + Math.sin(o.x * 1.1) * 0.08); }));
-FOLIAGE.push(instanced(LEAF_G, leafMat, trees, (o, p, q, s, c) => { const pine = isPine(o); p.set(o.x, height(o.x, o.z), o.z); s.setScalar(pine ? 0 : o.s * 1.1); q.setFromEuler(new THREE.Euler(0, o.z * 2.3, 0)); c.setHSL(0.2 + Math.sin(o.x) * 0.03, 0.3, 0.8 + Math.sin(o.z * 2) * 0.06); }));
-const treeIM = scene.children.filter(o => o.isInstancedMesh && o.count === trees.length);
-const treeOrig = treeIM.map(im => trees.map((t, i) => { const m4 = new THREE.Matrix4(); im.getMatrixAt(i, m4); return m4; }));
-const treeCol = treeIM.map(im => trees.map((t, i) => { const c = new THREE.Color(); im.getColorAt(i, c); return c; }));
-// só desenha as cópias que existem (escala ≠ 0) e, do pinheiro detalhado, só as perto; longe fica a silhueta
-const treeUse = treeIM.map((im, n) => trees.map((_, i) => i).filter(i => treeOrig[n][i].elements[0] !== 0 || treeOrig[n][i].elements[5] !== 0));
-const TREE_R = TOUCH ? 75 : 120;
+/* 24/12: as árvores do Reino são do bosque.js (cinco espécies). Quem mora onde: salgueiro na beira do rio, choupo na estrada,
+   bétula dourada perto do trigo, pinheiro em manchas escuras e carvalho no resto. De perto a árvore inteira, de longe a foto dela */
+const VAR_T = { carvalho: 3, betula: 2, choupo: 1, salgueiro: 1, pinheiro: 2 };
+trees.forEach(t => {
+  const h = k => { const v = Math.sin(t.x * 12.9898 + t.z * 78.233 + k * 31.7) * 43758.5453; return v - Math.floor(v); }, rio = Math.abs(t.x - riverX(t.z)), m = Math.sin(t.x * 0.045 + 1.3) * Math.cos(t.z * 0.05 - 0.4) + 0.4 * Math.sin(t.x * 0.11 + t.z * 0.07);
+  const trigo = WHEAT.some(([wx, wz, ww, wd]) => t.x > wx - 11 && t.x < wx + ww + 11 && t.z > wz - 11 && t.z < wz + wd + 11), a = h(1);
+  const e = rio < 11 ? (a < 0.5 ? 'salgueiro' : a < 0.75 ? 'betula' : 'carvalho') : Math.abs(t.z) < 13 && t.x > -64 ? (a < 0.42 ? 'choupo' : a < 0.7 ? 'betula' : 'carvalho') : trigo ? (a < 0.4 ? 'betula' : a < 0.6 ? 'choupo' : 'carvalho') : m > 0.22 ? (a < 0.82 ? 'pinheiro' : 'betula') : m < -0.45 ? (a < 0.62 ? 'betula' : 'carvalho') : a < 0.62 ? 'carvalho' : a < 0.84 ? 'pinheiro' : 'betula';
+  t.e = e; t.v = Math.floor(h(2) * VAR_T[e]); t.k = t.s * { carvalho: 1.12, betula: 1.05, choupo: 0.98, salgueiro: 1.0, pinheiro: 1.02 }[e]; t.ry = h(3) * TAU; t.y = height(t.x, t.z);
+});
+Bosque.mata(trees);
 let treeRef = { x: 1e9, z: 1e9 };
-function refreshTrees(force) {
-  if (!force && Math.hypot(P.x - treeRef.x, P.z - treeRef.z) < 5) return;
-  treeRef = { x: P.x, z: P.z }; cortaLonge(); const nev = scene.fog.far + 9;
-  treeIM.forEach((im, n) => {
-    const cut = im.material === pineMat; let k = 0;
-    for (const i of treeUse[n]) {
-      if (treeHidden.has(i)) continue;
-      if (cut) { const t = trees[i]; if (Math.hypot(t.x - P.x, t.z - P.z) > TREE_R) continue; } else { const t = trees[i], dx = t.x - P.x, dz = t.z - P.z; if (dx * dx + dz * dz > nev * nev) continue; }
-      im.setMatrixAt(k, treeOrig[n][i]); im.setColorAt(k, treeCol[n][i]); k++;
-    }
-    im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  });
+function refreshTrees() {
+  Bosque.atualiza(P.x, P.z, scene.fog.far + 9, renderer, inTower(P.z) ? () => true : null);
+  if (Math.hypot(P.x - treeRef.x, P.z - treeRef.z) < 5) return; treeRef = { x: P.x, z: P.z }; cortaLonge();
 }
-const treeGrid = new Map();
-trees.forEach((t, i) => { const k = Math.floor(t.x / CELL) + ',' + Math.floor(t.z / CELL); if (!treeGrid.has(k)) treeGrid.set(k, []); treeGrid.get(k).push(i); });
-let treeHidden = new Set();
-const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
-function hideTreesBetween(ax, az, bx, bz, by0, by1) {
-  const now = new Set(), len = Math.hypot(bx - ax, bz - az) || 1;
-  for (let k = 0; k <= 12; k++) {
-    const x = lerp(ax, bx, k / 12), z = lerp(az, bz, k / 12);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const l = treeGrid.get((Math.floor(x / CELL) + i) + ',' + (Math.floor(z / CELL) + j)); if (!l) continue;
-      for (const ti of l) {
-        const t = trees[ti];
-        // distância do tronco ao segmento câmera→personagem
-        const u = clamp(((t.x - ax) * (bx - ax) + (t.z - az) * (bz - az)) / (len * len), 0, 1);
-        const d = Math.hypot(ax + (bx - ax) * u - t.x, az + (bz - az) * u - t.z);
-        const ly = lerp(by0, by1, u), top = height(t.x, t.z) + 4.6 * t.s;
-        if (d < 2.3 * t.s && ly < top && u > 0.04) now.add(ti);
-      }
-    }
-  }
-  let dirty = now.size !== treeHidden.size;
-  if (!dirty) for (const ti of now) if (!treeHidden.has(ti)) { dirty = true; break; }
-  treeHidden = now;
-  refreshTrees(dirty);
-}
-window.rockList = rocks; window.rockIM = instanced(new THREE.DodecahedronGeometry(0.8, 1), PM('rocha_clara.jpg', [1, 1]), rocks, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z) + o.s * 0.3, o.z); s.set(o.s * 1.2, o.s * 0.8, o.s); q.setFromEuler(new THREE.Euler(o.x, o.z, 0)); c.setHSL(0.08, 0.15, o.x > 50 ? 0.62 : 0.5); });
+window.rockList = rocks;   /* 24/12: as pedras são do ateliê (props.js) */
 // deserto: moitas de capim seco fotográfico (no lugar dos cactos)
 instanced(cardGeo([0, 1, 2].map(k => [0, 0.7, 0, k * Math.PI / 3, 0, 2.0, 1.5, -1.0, true])), cardMat('capim_seco.png'), cacti, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z), o.z); s.setScalar(o.s); q.setFromEuler(new THREE.Euler(0, o.r, 0)); c.setHSL(0.1, 0.25, 0.85); });
 // trigo
@@ -1132,7 +1155,7 @@ const windU = { value: 0 };
   };
   const wg = cardGeo([0, 1, 2].map(k => [0, 0.6, 0, k * Math.PI / 3, 0, 1.2, 1.2, -0.6, true]));
   const clumps = window.WHEAT_STALKS.filter((_, i) => i % 2 === 0);
-  window.wheat = instanced(wg, wm, clumps, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z), o.z); s.set(1, o.h, 1); q.setFromEuler(new THREE.Euler(0, o.x * 2.3 + o.z, 0)); c.setHSL(0.11, 0.3, 0.9 + rr(-0.08, 0.06)); });
+  window.wheat = instanced(wg, wm, clumps, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z), o.z); s.set(1, o.h, 1); q.setFromEuler(new THREE.Euler(0, o.x * 2.3 + o.z, 0)); c.setHSL(0.122 + rr(-0.012, 0.012), 0.62, 0.70 + rr(-0.08, 0.07)); });
   window.wheat.castShadow = false;
 }
 {
@@ -1150,11 +1173,7 @@ const windU = { value: 0 };
   for (let i = 0; i < N * 3 && list.length < N; i++) { const x = rr(-WX + 6, 44), z = rr(-WZ + 6, WZ - 6); if (grassOk(x, z)) list.push({ x, z, s: rr(0.45, 0.85), r: rr(0, TAU) }); }
   const grass = instanced(gg, gm, list, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z), o.z); s.set(o.s, o.s * rr(0.8, 1.3), o.s); q.setFromEuler(new THREE.Euler(0, o.r, 0)); c.setHSL(0.2 + rr(0, 0.05), 0.2, 0.85 + rr(-0.08, 0.08)); });
   grass.castShadow = false; window.grassIM = grass;
-  const fl = [];
-  for (let i = 0; i < 6000 && fl.length < (TOUCH ? 260 : 600); i++) { const x = rr(-WX + 6, 44), z = rr(-WZ + 6, WZ - 6); if (grassOk(x, z)) fl.push({ x, z }); }
-  const FLC = [0xcfc8b8, 0xb89a48, 0x8a6a8a, 0xa8503a];
-  const fm = instanced(new THREE.IcosahedronGeometry(0.09, 0), new THREE.MeshLambertMaterial(), fl, (o, p, q, s, c) => { p.set(o.x, height(o.x, o.z) + 0.38, o.z); s.set(1, 0.6, 1); c.set(FLC[Math.floor(rr(0, FLC.length))]); });
-  fm.castShadow = false;
+  /* as flores são de campos.js (bosque.js pinta as figuras) */
 }
 
 // palmeiras do oásis (casas3d.js): quatro desenhos que se repetem
@@ -1168,7 +1187,7 @@ function house(x, z, rot, w, d, roofC, style) {
     // casa de adobe (casas3d.js): cúpula azulejada, torre de vento ou quarto alto com varanda
     g.add(Casas3D.deserto(w, d, Math.abs(Math.round(x * 3 + z)) % 3));
   } else if (style === 'tent') {
-    // barraca de feira (casas3d.js): cada tipo com a sua mercadoria; por dentro, o fundo pintado (cenas do Gemini, pedido do Rone)
+    // barraca de feira (casas3d.js): cada tipo com a sua mercadoria; por dentro, o fundo com as nossas peças (31/12, scripts/icones/menu/barracas.py)
     const k = Math.abs(Math.round(x + z * 3)) % 3, tipo = roofC && roofC.fundo || ['frutas', 'pocoes', 'tecidos'][k], cor = typeof roofC === 'string' ? roofC : roofC && roofC.cor || ['#a83a2e', '#2e5a8a', '#8a6a2a'][k];
     const novo = !(roofC && roofC.fundo) && { pocoes: 'pocoes', tecidos: 'carrocao' }[tipo]; g.userData.tipo = tipo;
     if (novo) { g.add(Casas3D.loja(novo)); addOb(x, z, 1.9); return g; }   /* 23/12: pavilhão das poções e carroção de tecidos têm construção própria (casas3d.js, LOJA) */
@@ -1178,7 +1197,7 @@ function house(x, z, rot, w, d, roofC, style) {
     const fb = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, 1.98), bm); fb.position.set(0, 1.2, -d / 2 + 0.075); g.add(fb);
   } else {
     // casa de vila (casas3d.js): seis famílias, espelhadas ou não. A do Sítio tem varanda e a porta no meio (é por ela que se entra)
-    const h = Math.abs(Math.round(x * 7 + z * 13)), sitio = style === 'sitio', c = Casas3D.vila(w, d, sitio ? 0 : h % 6, sitio ? { sitio: true, px: 0 } : undefined); g.add(c); if (!sitio && h % 4 > 1) c.scale.x = -1;
+    const h = Math.abs(Math.round(x * 7 + z * 13)), sitio = style === 'sitio', c = Casas3D.vila(w, d, sitio ? 0 : /^praia/.test(style) ? 9 + (+style.slice(5) || 0) % 3 : h % 6, sitio ? { sitio: true, px: 0 } : undefined); g.add(c); if (!sitio && h % 4 > 1) c.scale.x = -1;
     const f = c.userData.fumaca.clone(); f.x *= c.scale.x; smokes.push(f.applyAxisAngle(new THREE.Vector3(0, 1, 0), rot).add(g.position));
   }
   addOb(x, z, Math.max(w, d) / 2 + 0.3);
@@ -1195,50 +1214,7 @@ function house(x, z, rot, w, d, roofC, style) {
 /* o chafariz fica na altura do chão mais alto embaixo dele: antes ficava no 0 e o chão da praça (um pouco mais alto)
    atravessava a água, aparecendo em quadrados dentro da bacia ("água quadrada", Rone 04/12) */
 const FONTE_Y = (() => { let m = -9; for (let r = 0; r <= 7.4; r += 0.6) for (let a = 0; a < TAU; a += 0.3) m = Math.max(m, height(VIL.x + Math.cos(a) * r, VIL.z + Math.sin(a) * r)); return m; })();
-const fountain = new THREE.Group(); fountain.position.set(VIL.x, FONTE_Y, VIL.z); scene.add(fountain);
-/* chafariz grande refeito em 04/12 (Rone: "faz ele no 3D bem grande e bonito"): bacia octogonal de pedra velha com
-   degraus e pilaretes, coluna com duas taças, quatro bicas jorrando em arco e véus de água caindo das taças */
-const V2 = (a, b) => new THREE.Vector2(a, b), pedraF = pedraVelha(0xd8d0c2, FONTE_Y), pedraFE = pedraVelha(0xa89f90, FONTE_Y);
-const ouroF = new THREE.MeshPhongMaterial({ color: 0xc89a3a, specular: 0xffe0a0, shininess: 60 });
-const FR = 6.0;   /* raio da bacia */
-{ const oct = (geo) => { geo.rotateY(Math.PI / 8); return geo; };
-  for (const [r, h, yy] of [[FR + 1.3, 1.22, -0.39], [FR + 0.8, 0.22, 0.33]]) mesh(oct(new THREE.CylinderGeometry(r, r + 0.05, h, 8)), pedraFE, 0, yy, 0, fountain, false);
-  const bac = new THREE.Mesh(oct(new THREE.LatheGeometry([V2(0, -1.0), V2(FR, -1.0), V2(FR, 0.95), V2(FR + 0.22, 1.05), V2(FR + 0.25, 1.28), V2(FR - 0.05, 1.36), V2(FR - 0.55, 1.36), V2(FR - 0.6, 1.25), V2(FR - 0.6, 0.45), V2(0, 0.45)], 8)), pedraF);
-  bac.castShadow = bac.receiveShadow = true; fountain.add(bac);
-  /* painéis em relevo nas 8 faces e pilaretes nos cantos */
-  const apot = FR * Math.cos(Math.PI / 8);
-  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, ac = a + Math.PI / 8;
-    const p = mesh(new THREE.BoxGeometry(FR * 0.62, 0.55, 0.08), pedraFE, Math.sin(a) * (apot + 0.03), 0.62, Math.cos(a) * (apot + 0.03), fountain, false); p.rotation.y = a;
-    mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.75, 8), pedraF, Math.sin(ac) * (FR + 0.05), 0.9, Math.cos(ac) * (FR + 0.05), fountain);
-    mesh(new THREE.SphereGeometry(0.27, 10, 8), pedraF, Math.sin(ac) * (FR + 0.05), 1.92, Math.cos(ac) * (FR + 0.05), fountain); }
-  mesh(new THREE.CircleGeometry(FR - 0.58, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8), waterMat, 0, 1.08, 0, fountain, false);
-  /* coluna, taça de baixo, coluna fina, taça de cima e a pinha dourada */
-  const tor = (pts, n = 28) => { const o = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([a, b]) => V2(a, b)), n), pedraF); o.castShadow = true; fountain.add(o); return o; };
-  tor([[0, 0.45], [1.5, 0.45], [1.5, 0.8], [1.1, 0.95], [0.8, 1.3], [0.62, 1.9], [0.58, 2.7], [0.75, 2.95], [0.6, 3.1], [0, 3.1]]);
-  tor([[0, 3.0], [0.5, 3.05], [1.6, 3.25], [2.5, 3.55], [2.75, 3.85], [2.68, 3.98], [2.45, 3.88], [0, 3.7]], 40);
-  mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.04, 40), waterMat, 0, 3.86, 0, fountain, false);
-  tor([[0, 3.8], [0.42, 3.8], [0.32, 4.3], [0.28, 5.0], [0.45, 5.2], [0.3, 5.3], [0, 5.3]]);
-  tor([[0, 5.2], [0.35, 5.25], [1.1, 5.45], [1.45, 5.7], [1.4, 5.82], [1.25, 5.75], [0, 5.6]], 32);
-  mesh(new THREE.CylinderGeometry(1.27, 1.27, 0.04, 32), waterMat, 0, 5.72, 0, fountain, false);
-  const pinha = new THREE.Mesh(new THREE.LatheGeometry([[0, 5.6], [0.25, 5.65], [0.3, 5.9], [0.22, 6.2], [0.1, 6.45], [0, 6.55]].map(([a, b]) => V2(a, b)), 14), ouroF); fountain.add(pinha);
-}
-/* água: textura macia de fios (sem listras duras), escorrendo */
-const AGUA_T = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
-  for (let i = 0; i < 70; i++) { const x = (i * 53) % 128 + (i % 3) * 0.5, w = 2 + (i % 4), a = 0.06 + ((i * 17) % 10) / 70; const gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, 'rgba(230,245,255,0)'); gr.addColorStop(0.5, `rgba(230,245,255,${a})`); gr.addColorStop(1, 'rgba(230,245,255,0)'); g.fillStyle = gr; g.fillRect(x - w, 0, w * 2, 128); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect((i * 29) % 128, (i * 71) % 128, 1, 6 + i % 8); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
-const aguaM = (rep, op) => { const t = AGUA_T.clone(); t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, color: 0xcfeaff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); };
-const AGUAS = [];
-{ const veu = (r1, r2, h, yTop, rep) => { const m = aguaM(rep, 0.4); const geo = new THREE.CylinderGeometry(r1, r2, h, 48, 6, true), pp = geo.attributes.position, cc = new Float32Array(pp.count * 4);
-    for (let k = 0; k < pp.count; k++) { const v = pp.getY(k) / h + 0.5; cc.set([1, 1, 1, Math.min(1, v * 2.2) * (0.35 + 0.65 * v)], k * 4); }   /* o véu nasce forte na taça e some suave embaixo (antes tinha borda dura e parecia caixa) */
-    geo.setAttribute('color', new THREE.BufferAttribute(cc, 4)); const o = new THREE.Mesh(geo, m); o.position.y = yTop - h / 2; fountain.add(o); AGUAS.push([m.map, 1.6]); };
-  veu(2.74, 3.0, 2.8, 3.92, [10, 1]); veu(1.42, 1.65, 1.85, 5.78, [6, 1]);
-  /* espuma onde o véu da taça de baixo bate na água */
-  const esp = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.35, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false }));
-  esp.position.y = 1.1; fountain.add(esp); AGUAS.push([null, 0, esp]);
-  fountain.children[0].onBeforeRender = () => { for (const [t, v, e] of AGUAS) { if (t) t.offset.y = time * v; else e.material.opacity = 0.3 + Math.sin(time * 6 + e.position.x) * 0.12; } };
-}
-addOb(VIL.x, VIL.z, FR + 1.1); decor(fountain);
+addOb(VIL.x, VIL.z, 7.1);   /* 24/12: a fonte nova (formas e água) fica em solmira_pecas.js e é posta pelo solmira.js */
 // Oásis de Kharum
 { const oasisG = new THREE.Group(); scene.add(oasisG);
   [[100, 48, '#6a7a80'], [118, 77, '#8a5a44'], [141, 64, '#6a7058'], [142, 42, '#9a7a4a'], [100, 68, null]]
@@ -1266,7 +1242,7 @@ const FX_QUARTA = { kravenox: { h: 0, s: 1.35, b: 0.95, c: 0xd02030, m: 0.3 }, t
 let L = buildAvatar(lyra, { race: 'humano', cls: 'dancarina', gender: 'f', hair: 0, skin: 0 });
 let body = L.body;
 function rebuildAvatar() {
-  L = buildAvatar(lyra, { race: P.race, cls: P.cls, gender: P.gender, hair: P.hair, skin: P.skin });
+  L = buildAvatar(lyra, { race: P.race, cls: P.cls, gender: P.gender, hair: P.hair, skin: P.skin, eu: true, fase: typeof Degraus !== 'undefined' ? Degraus.corpo() : undefined });
   body = L.body; ribbon.visible = !!L.ribbon;
   lyra.updateMatrixWorld(true); L.handR.getWorldPosition(ribPts[0]); ribPts.forEach(p => p.copy(ribPts[0]));
 }
@@ -1316,6 +1292,11 @@ const MOBDEF = {
   verme:     { name: 'Larva Encouraçada', lv: 16, hp: 640, atk: 40, def: 12, xp: 230, zeny: [25, 55], speed: 2.0, aggro: 12, respawn: 1e9, drops: [['red', 0.4], ['blue', 0.2]] },
   esfera:    { name: 'Fragmento Errante', lv: 17, hp: 560, atk: 44, def: 16, xp: 260, zeny: [30, 60], speed: 3.0, aggro: 15, respawn: 1e9, drops: [['blue', 0.3]] },
   sentinela: { name: 'Sentinela do Vazio', lv: 19, hp: 1000, atk: 52, def: 20, xp: 380, zeny: [40, 90], speed: 2.6, aggro: 16, respawn: 1e9, drops: [['red', 0.5], ['blue', 0.3]] },
+  // 24/12, do universo do Rone (esculturas do Quadros do Cisma): o autômato redondo da Cratera do Cisma e os vermes de dentes das areias (nome provisório)
+  vermeDentes: { name: 'Verme de Dentes', lv: 16, hp: 610, atk: 39, def: 11, xp: 215, zeny: [24, 52], speed: 2.3, aggro: 8, respawn: 16, drops: [['red', 0.4], ['blue', 0.12]] },
+  esferica: { name: 'Sentinela Esférica', lv: 20, hp: 1150, atk: 55, def: 24, xp: 420, zeny: [45, 95], speed: 2.4, aggro: 9, respawn: 22, drops: [['red', 0.35], ['blue', 0.25]] },
+  // livro I, cap. 21: "corpos alongados, asas de cristal, olhos vazios"; saem das nuvens na Ponte dos Céus, logo depois de Valdora
+  servoPrimeiro: { name: 'Servo do Primeiro', lv: 36, hp: 4300, atk: 121, def: 35, xp: 2300, zeny: [125, 250], speed: 3.2, aggro: 13, respawn: 24, drops: [['red', 0.45], ['blue', 0.35]] },
   // Valdora: Raízes Negras na estrada, Ecos das Cinzas, Larvas das Cinzas, Sentinelas do Vazio nas muralhas
   raizNegra: { name: 'Raiz Negra', lv: 24, hp: 2000, atk: 72, def: 22, xp: 900, zeny: [60, 120], speed: 1.8, aggro: 10, respawn: 20, drops: [['red', 0.4], ['blue', 0.2]] },
   ecoCinza:  { name: 'Eco das Cinzas', lv: 26, hp: 2100, atk: 84, def: 18, xp: 1050, zeny: [70, 140], speed: 3.0, aggro: 14, respawn: 20, drops: [['red', 0.4], ['blue', 0.25]] },
@@ -1529,7 +1510,8 @@ const NPCS = [
   { id: 'guerra', name: 'Comandante Varek', x: VIL.x + 8, z: VIL.z - 15.5, look: [0x3a3a4a, 0x8a2a2a, 'helm'] },   // Guerra de Guildas (guerra.js)
   { id: 'arena', name: 'Mestre Brakus', x: VIL.x + 15, z: VIL.z - 9, look: [0x8a3a2a, 0x3a2a1a, 'helm'] },   // na frente do portão da Arena (arena.js)
   { id: 'templo', name: 'Estudiosa Ilka', x: VIL.x + 10, z: VIL.z - 10, look: [0x4a6a8a, 0x2a2a3a, 'cap'] },   // na frente da entrada do Templo (templo.js)
-  { id: 'cartas', name: 'Cartomante Zaíra', x: VIL.x - 10.9, z: VIL.z + 9.4, look: [0x5a2a7a, 0x1a1030, 'veil'] },   // na frente da tenda dela (cartas.js)
+  { id: 'leilao', name: 'Pregoeiro Anselmo', x: VIL.x - 17.4, z: VIL.z + 6.4, raio: 4, alto: .36, look: [0x7a1828, 0x2a1a0a, 'cap'] },   // no palco do leilão (pregoeiro.js), a oeste da fonte
+  { id: 'cartas', name: 'Cartomante Zaíra', x: VIL.x - 14.6, z: VIL.z + 12.2, look: [0x5a2a7a, 0x1a1030, 'veil'] },   // 31/12: 6 m longe do Quadro de Caça (estava a 2 m; o Rone: "afasta ela um pouco do quadro")
   { id: 'warp', city: 'solmira', name: 'Guia de Viagem Lúcio', x: VIL.x - 2, z: VIL.z + 13, look: [0x3a5a8a, 0x2a1a0a, 'cap'] },
   { id: 'warp', city: 'kharum', name: 'Guia de Viagem Nadira', x: OAS.x - 20, z: OAS.z - 12, look: [0xb5651d, 0x1a1a1a, 'veil'] },
   { id: 'warp', city: 'cidadela', name: 'Guia de Viagem Bram', x: CIT.x - 12, z: CIT.z - 6, look: [0x3a3442, 0x1a1a1a, 'helm'] },
@@ -1585,6 +1567,7 @@ const NPCS = [
 const NPC_SPR = { 'Guardiã Ondina': 'senhora', 'Curandeira Iara': 'aldea', 'Mascate Tobias do Rio': 'mascate', 'Guia de Viagem Caio': 'aldeao', 'Comandante Varek': 'aldeao', 'Mestre Brakus': 'estranho', 'Estudiosa Ilka': 'bibliotecario', 'Cartomante Zaíra': 'refugiada', 'Mestra Odete': 'ancia', 'Irmã Celina': 'senhora', 'Mercador Bento': 'mascate', 'Guarda Tobias': 'aldeao', 'Curandeira Samira': 'aldea', 'Mercador Farid': 'mascate', 'Vigia Morvan': 'estranho', 'Curandeira Ilsa': 'refugiada', 'Mercador Dravo': 'refugiado', 'Anciã Zahra': 'velha', 'Ferreiro Doran': 'refugiado', 'Guia de Viagem Lúcio': 'aldeao', 'Guia de Viagem Nadira': 'aldea', 'Guia de Viagem Bram': 'estranho', 'Caçadora Ivanna': 'aldea', 'Rivas': 'mascate', 'Arauto Vex': 'estranho', 'Velha Brígida': 'velha', 'Lira': 'refugiada', 'Eremita Odila': 'velha', 'Mascate Corvo': 'mascate', 'Guia de Viagem Ione': 'aldea', 'Andarilho Teodor': 'estranho', 'Nosferatur': 'aldeao', 'Curandeira Marisa': 'senhora', 'Peixeiro Bené': 'mascate', 'Guia de Viagem Davi': 'aldeao', 'Pescador Zé do Mar': 'aldeao', 'Faroleira Rosa': 'aldea', 'Coveira Maren': 'velha', 'Curandeira Brisa': 'senhora', 'Mascate Osvaldo': 'mascate', 'Guia de Viagem Tália': 'aldea', 'Vigia Severo': 'estranho', 'Náufraga Ilene': 'refugiada', 'Curandeira Nádia': 'senhora', 'Mascate Teodoro': 'mascate', 'Guia de Viagem Elói': 'aldeao', 'Vidente Oren': 'velha', 'Skye': 'refugiada', 'Michel Temmer': 'refugiado', 'Will Sacer': 'aldeao', 'Urakin Star': 'estranho', 'Ludivicki': 'aldeao', 'Imperio': 'estranho', 'Balhulk': 'aldeao' };
 function spriteNPCs() {
   for (const n of NPCS) {
+    if (typeof Povo3D !== 'undefined' && Povo3D.tem(n)) { Povo3D.prepara(n); continue; }   /* 24/12: gente de corpo inteiro (povo3d.js) */
     const a = SpriteKit.actor({ kind: 'dir', base: 's_' + (NPC_SPR[n.name] || 'aldeao') });
     for (const c of [...n.g.children]) if (c !== n.bang && c !== n.papel) n.g.remove(c);
     n.g.add(a.root); n.spr = a; n.face0 = n.g.rotation.y; n.bangY = a.h + 0.45;
@@ -1643,7 +1626,7 @@ function npcMark(n) {
 }
 // o que cada NPC de serviço faz, em cima da cabeça (ideia do Ludi): 🧪 consumíveis e equipamentos, ❤️ cura, ⚒️ ferreiro, 🧭 viagem
 const PAPEL = { guerra: '🏰', arena: '⚔️', templo: '🏛️', cartas: '🃏', shop: '🧪', healer: '❤️', smith: '⚒️', warp: '🧭', pescador: '🎣' };
-// ícones pintados sobre a cabeça dos NPCs (folha do Gemini, pedido do Rone); o emoji fica só de reserva
+// ícones pintados sobre a cabeça dos NPCs (nossos desde 31/12, scripts/icones/menu); o emoji fica só de reserva
 const ICO_NPC = { '🧪': 'pocao', '❤️': 'coracao', '⚒️': 'bigorna', '🧭': 'mapa', '🎣': 'pesca', '🃏': 'cartas', '⚔️': 'espadas', '🏛️': 'templo', '🏰': 'castelo', '🧳': 'mala' }, ICO_NPC_T = {};
 /* 23/12: marca de missão, ícone de NPC e coluna de luz vão sumindo quando estão colados na câmera (o "!" tapava metade da tela) */
 function somePerto(m) {
@@ -1703,10 +1686,18 @@ const P = {
 };
 const CLS = () => CLASSES[P.cls] || CLASSES.dancarina;
 let SKILLS = [];
-function refreshSkills() { SKILLS = [...CLS().skills, ...((typeof TIER_SKILLS !== 'undefined' && TIER_SKILLS[P.cls]) || []), ...((typeof EXTRA_SKILLS !== 'undefined' && EXTRA_SKILLS[P.cls]) || [])].map((s, i) => ({ ...s, key: String(i + 1) })); }
+function refreshSkills() { SKILLS = [...CLS().skills, ...((typeof TIER_SKILLS !== 'undefined' && TIER_SKILLS[P.cls]) || []), ...((typeof EXTRA_SKILLS !== 'undefined' && EXTRA_SKILLS[P.cls]) || [])].map((s, i) => ({ ...s, key: String(i + 1), ...(s.mult && CLS().magic ? { magic: true } : {}) })); }   /* 26/12: golpe de mago é sempre de magia (cinco da Erya e um do Thornox batiam com o ataque físico, que neles é quase nada) */
+const SK_MAX = 10;                 // até o 10 o ganho é inteiro; no caminho os pontos (1 por nível) não dão para tudo
+/* 01/01/2027 (foto de um jogador com tudo no 10 e 34 pontos parados): os pontos que SOBRAM levam a habilidade do 11 ao 15. Só abre quando todas as que a pessoa já pode aprender estão
+   no 10: assim ninguém gasta cedo num ganho menor e a força de quem está no caminho não muda. Do 11 em diante cada nível vale uma parte do que valia: SK_ALEM.dano para dano, cura e
+   passivas; SK_ALEM.bonus para os reforços (fúria, bênção), que se multiplicam entre si. Duração, atordoar e tempo de invocação param no 10: senão um reforço ficaria ligado o tempo todo.
+   Medido no nível 300 com todos os pontos no que mais rende: de 22% a 36% mais dano (com o ganho inteiro seria de 135% a 190%). Ver o ESTADO.md */
+const SK_TOPO = 15, SK_ALEM = { dano: 0.4, bonus: 0.2 };
+const skK = (L, f = SK_ALEM.dano) => L <= SK_MAX ? L - 1 : SK_MAX - 1 + (L - SK_MAX) * f;
+function skPas(L) { return L <= SK_MAX ? L : SK_MAX + (L - SK_MAX) * SK_ALEM.dano; }
 // passivas: soma de cada bônus × nível aprendido (sempre ligado)
-function pas(k) { let v = (typeof Renascer !== 'undefined' && (k === 'hp' || k === 'sp')) ? Renascer.bonus(k) : 0; for (const s of SKILLS) if (s.type === 'passiva' && s.pas && s.pas[k] && tierOk(s)) v += s.pas[k] * ((P.skillLv && P.skillLv[s.id]) || 0); return v; }
-const tierOk = s => (s.tier || 0) <= (P.tier || 0);
+function pas(k) { let v = (typeof Renascer !== 'undefined' && (k === 'hp' || k === 'sp')) ? Renascer.bonus(k) : 0; for (const s of SKILLS) if (s.type === 'passiva' && s.pas && s.pas[k] && tierOk(s)) v += s.pas[k] * skPas((P.skillLv && P.skillLv[s.id]) || 0); return v; }
+const tierOk = s => s.fase ? typeof Degraus !== 'undefined' && Degraus.fase() >= s.fase : (s.tier || 0) <= (P.tier || 0);
 const tierName = () => (typeof TIERS !== 'undefined' && TIERS[P.cls] ? TIERS[P.cls][P.tier || 0] : className(P.cls, P.gender));
 refreshSkills();
 // bônus de buffs: multiplicativos (atk, matk, aspd, speed) e aditivos (def, crit, poison, regen)
@@ -1714,19 +1705,30 @@ function bmul(k) { let v = 1 + (['atk', 'matk', 'aspd', 'speed'].includes(k) && 
 function badd(k) { let v = ['def', 'crit', 'regen'].includes(k) && typeof pas === 'function' ? pas(k) : 0; for (const id in P.buffs) { const m = P.buffs[id].mods; if (m && m[k] !== undefined) v += m[k]; } return v; }
 const gearB = k => (typeof Vida !== 'undefined' ? Vida.gear(k) : 0) + (typeof Mascotes !== 'undefined' ? Mascotes.bonus(k) : 0);   // equipamentos + mascote que está junto
 // vantagens da guilda (guilda.js): xp, cr, desc, hp, dano, drop
-const gBon = k => (k === 'dano' && typeof Renascer !== 'undefined' ? Renascer.bonus('dano') : 0) + (typeof Vida !== 'undefined' && Vida.cartaBonus && running ? Vida.cartaBonus(k) : 0) + (typeof Guilda !== 'undefined' && running ? (Guilda.bonus()[k] || 0) : 0) + (typeof Guerra !== 'undefined' && running ? Guerra.bonus(k) : 0) + (typeof Comodos !== 'undefined' && running ? Comodos.bonus(k) : 0);   // + 🏠 Descansado (conforto da casa)   // + a Fortaleza (guilda que venceu a guerra)
+const gBon = k => (typeof Chapeus !== 'undefined' && running ? Chapeus.bonus(k) : 0) + (typeof Livro !== 'undefined' && Livro && running ? Livro.bonus(k) : 0) + (k === 'dano' && typeof Renascer !== 'undefined' ? Renascer.bonus('dano') : 0) + (typeof Poderes !== 'undefined' && running ? Poderes.v(k) : 0) + (typeof Vida !== 'undefined' && Vida.cartaBonus && running ? Vida.cartaBonus(k) : 0) + (typeof Guilda !== 'undefined' && running ? (Guilda.bonus()[k] || 0) : 0) + (typeof Guerra !== 'undefined' && running ? Guerra.bonus(k) : 0) + (typeof Comodos !== 'undefined' && running ? Comodos.bonus(k) : 0);   // + 🏠 Descansado (conforto da casa)   // + a Fortaleza (guilda que venceu a guerra)
+/* caminhos de atributos (atributos.js, medido em 26/12, no ar em 27/12): VIT só aumentava 12% da resistência e custava um terço do dano, e do nível 110
+   em diante o atributo principal valia menos que a DES, porque quase tudo vinha do equipamento. Agora cada ponto do principal dá +0,15% de dano e cada
+   ponto de VIT dá +0,5% de vida, -0,2% de dano sofrido e +0,3% de cura, por cima do que já davam. Ninguém perde nada */
+const PRINC = .0015;
 const stats = {
-  atk: () => { const c = CLS(); const main = c.dmg === 'dex' ? P.dex * 2 + P.str * 0.5 : P.str * 2 + P.dex * 0.5; return Math.round((6 + P.lv + main + P.luk * 0.3 + (c.magic ? 0 : gearB('pow'))) * bmul('atk') * (1 + gBon('dano'))); },
-  matk: () => Math.round((6 + P.lv + P.int * 3 + P.dex * 0.3 + (CLS().magic ? gearB('pow') : 0)) * bmul('matk') * (1 + gBon('dano'))),
+  atk: () => { const c = CLS(); const main = c.dmg === 'dex' ? P.dex * 2 + P.str * 0.5 : P.str * 2 + P.dex * 0.5; return Math.round((6 + P.lv + main + P.luk * 0.3 + (c.magic ? 0 : gearB('pow'))) * bmul('atk') * (1 + gBon('dano')) * (c.magic ? 1 : 1 + PRINC * P[c.dmg])); },
+  matk: () => Math.round((6 + P.lv + P.int * 3 + P.dex * 0.3 + (CLS().magic ? gearB('pow') : 0)) * bmul('matk') * (1 + gBon('dano')) * (CLS().magic ? 1 + PRINC * P.int : 1)),
   def: () => Math.floor(P.vit * 0.6) + badd('def') + gearB('def'),
-  maxHp: () => Math.round(((80 + P.vit * 13 + P.lv * 11) * CLS().hp * (1 + 0.12 * (P.tier || 0)) + gearB('hp')) * (1 + gBon('hp')) * (1 + pas('hp'))),
-  maxSp: () => Math.round(((25 + P.int * 7 + P.lv * 3) * CLS().sp + gearB('sp')) * (1 + pas('sp'))),
-  aspd: () => Math.max(0.2, CLS().aspd * (1 - P.agi * 0.009 - P.dex * 0.003)) / bmul('aspd'),
+  maxHp: () => Math.round(((80 + P.vit * 13 + P.lv * 11) * CLS().hp * (1 + 0.12 * (P.tier || 0)) + gearB('hp')) * (1 + gBon('hp')) * (1 + pas('hp')) * (1 + .005 * P.vit)),
+  /* VIT também é casca: tira 0,2% do dano sofrido por ponto, até 25%; e cura melhor quem tem corpo: +0,3% por ponto, em você e no grupo */
+  casca: () => 1 - Math.min(.25, .002 * P.vit),
+  cura: () => 1 + .003 * P.vit,
+  maxSp: () => Math.round(((25 + P.int * 7 + P.lv * 3) * CLS().sp + gearB('sp')) * (1 + pas('sp')) * (typeof Livro !== 'undefined' && Livro && running ? 1 + Livro.bonus('sp') : 1)),
+  aspd: () => Math.max(0.2, CLS().aspd * (1 - P.agi * 0.009 - P.dex * 0.003)) / bmul('aspd') * (typeof Degraus !== 'undefined' ? Degraus.aspd() : 1) * (typeof Poderes !== 'undefined' ? Poderes.aspd() : 1),
   // recarga das habilidades (pedido do Wesley: "tipo a DEX servia pra isso" no Ragnarok): DEX tira 0,3% por ponto, INT 0,1%; no máximo 40% a menos
-  cdMul: () => Math.max(0.6, 1 - P.dex * 0.003 - P.int * 0.001),
-  speed: () => 6.2 * bmul('speed') * (1 + gearB('spd')) * (typeof Montaria !== 'undefined' ? Montaria.mult() : 1),
+  cdMul: () => Math.max(0.6, 1 - P.dex * 0.003 - P.int * 0.001) * (typeof Poderes !== 'undefined' ? 1 - Poderes.v('recarga') : 1),
+  speed: () => 6.2 * bmul('speed') * (typeof Degraus !== 'undefined' ? Degraus.vel() : 1) * (1 + gearB('spd') + (typeof Poderes !== 'undefined' ? Poderes.v('vel') : 0)) * (typeof Montaria !== 'undefined' ? Montaria.mult() : 1),
   flee: () => Math.min(0.6, 0.03 + P.agi * 0.011 + P.luk * 0.003 + pas('flee')),
-  crit: () => Math.min(0.75, CLS().crit + P.luk * 0.004 + badd('crit') + gearB('crit')),
+  critBruto: () => CLS().crit + P.luk * 0.004 + badd('crit') + gearB('crit'),
+  crit: () => Math.min(0.75, stats.critBruto()),
+  /* 26/12: o crítico para em 75%, e do nível 110 em diante o equipamento já passa disso: a sobra era jogada fora (e carta de crítico não fazia nada).
+     Agora cada 1% que passa do teto vira 0,3% de dano no golpe crítico */
+  critSobra: () => Math.max(0, stats.critBruto() - 0.75) * 0.3,
 };
 // nível máximo 300 (era 200 até 11/12; o Rone subiu junto com as Fendas do Vazio). Como no Ragnarok, cada nível pesa bem mais que o anterior
 const LV_MAX = 300;
@@ -1790,6 +1792,9 @@ const SPAWNS = [
   { type: 'raizRio', n: 7, area: [1580, 1608, -774, -746] }, { type: 'soldadoMemoria', n: 8, area: [1580, 1608, -774, -746] },
   { type: 'soldadoMemoria', n: 4, area: [1660, 1680, -770, -750] }, { type: 'guardaEspinhos', n: 7, area: [1658, 1680, -772, -748] },
   { type: 'guardiaoBrancoRio', n: 1, at: { x: 1676, z: -760 } },
+  // 24/12: espécies novas (sempre no fim da lista: o número da linha é o que os aparelhos usam para dividir os bichos)
+  { type: 'vermeDentes', n: 12, area: [118, 165, -44, 34] }, { type: 'servoPrimeiro', n: 13, area: [98, 142, -792, -720] },
+  ...[[-6, -58], [-31, -52], [-10, -78], [-24, -49], [-3, -69]].map(([x, z]) => ({ type: 'esferica', n: 1, at: { x, z } })),
 ];
 // bicho comum não nasce dentro de cidade (a área da Raiz Negra cobria o Acampamento de Valdora)
 function naCidadeXZ(x, z) { const k = zoneOf(x, z), zn = ZONES[k]; if (!zn || !zn.town) return false; if (k === 'praia') return Math.hypot(x - PVILA.x, z - PVILA.z) < 24; if (k === 'kharum') return Math.hypot(x - OAS.x, z - OAS.z) < 28; return true; }   /* Kharum: a zona tem 34 m, mas as casas acabam antes; na beira o bicho achava que você estava na cidade e fugia (04/12) */   // a Praia é uma zona só: cidade é só a vila
@@ -1863,9 +1868,16 @@ function toScreen(x, y, z) {
 }
 // ✨ nome da magia em cima da cabeça de quem soltou (pedido do Rone)
 function falaMagia(x, y, z, txt) { floater(x, y, z, txt, 'magia'); }
-function floater(x, y, z, txt, cls) { if (running && naoVisto()) return;
-  const el = document.createElement('div'); el.className = 'dmg ' + (cls || ''); el.textContent = txt;
-  $('labels').appendChild(el); floaters.push({ el, x: x + rand(-0.3, 0.3), y, z, t: 0 });
+/* 25/12 (vídeo do Ludi: nome de golpe, SP, vida e dano escritos uns por cima dos outros): um nome de golpe por vez, a poção do automático não
+   escreve a cada gole, e os números do mesmo instante abrem em leque */
+const FLU = { sp: -9, heal: -9, t: -9, k: 0 };
+function floater(x, y, z, txt, cls) { if (running && naoVisto()) return; const c = cls || '';
+  if (c === 'magia') { const v = floaters.find(f => f.c === 'magia' && f.t < 0.9 && Math.hypot(f.x - x, f.z - z) < 2.5); if (v) { v.el.textContent = txt; v.x = x; v.y = y; v.z = z; v.t = 0; return; } }
+  else if ((c === 'sp' || c === 'heal') && String(txt)[0] === '+') { if (time - FLU[c] < (c === 'sp' ? 4 : 1.2)) return; FLU[c] = time; }
+  if (time - FLU.t > 0.25) FLU.k = 0; else FLU.k++; FLU.t = time; const k = FLU.k, leque = k ? ((k % 2 ? 1 : -1) * Math.ceil((k % 6) / 2)) * 0.62 : 0, yaw = typeof camS !== 'undefined' ? camS.yaw : 0;
+  if (floaters.length >= (TOUCH ? 13 : 30)) { const v = floaters.shift(); if (v) v.el.remove(); }
+  const el = document.createElement('div'); el.className = 'dmg ' + c; el.textContent = txt;
+  $('labels').appendChild(el); floaters.push({ el, c, x: x + leque * Math.cos(yaw) + rand(-0.12, 0.12), y: y + (k % 3) * 0.32, z: z - leque * Math.sin(yaw), t: 0 });
 }
 
 // ---------------------------------------------------------------- UI helpers
@@ -1885,17 +1897,17 @@ setInterval(() => {
   P.dicaSkill2 = 1; banner('💡 USE AS SUAS HABILIDADES'); log(`💡 Você tem <b>${ativas.map(sk => sk.icon + ' ' + sk.name).join(', ')}</b>, mas ainda não usou. Elas <b>não são automáticas</b>: toque no ícone na <b>barra de baixo</b> (ou tecla 1 a 8). Fazem muito mais dano que o ataque normal!`, 'gold');
 }, 20000);
 // 🎨 o emoji do começo da linha vira o ícone pintado do jogo, quando existe um (pedido do Rone, 04/12)
-// ícone pintado pequeno (folhas do Gemini em arte/ui), para usar no lugar de emoji nas janelas
+// ícone pintado pequeno (arte/ui, feitos em scripts/icones/menu), para usar no lugar de emoji nas janelas
 function uiIc(n, cls = 'ui-ic') { return `<img class="${cls}" src="${(window.GAME_BASE || '')}arte/ui/${n}.webp" alt="">`; }
-const UI_TAB = { tudo: 'inv_tudo', equip: 'inv_equip', mat: 'inv_material', carta: 'inv_cartas', uso: 'inv_usaveis', sitio: 'inv_sitio', missao: 'btn_missoes2' };
-const LOG_IC = { /* folha E (07/12) e ícones que já existiam */ '✨': 'ic_faisca', '🔥': 'ic_chama', '🎤': 'ic_trombeta', '📢': 'ic_trombeta', '⚗': 'ic_alambique', '⚠': 'ic_aviso', '🏠': 'ic_casa', '⚒': 'ic_forja', '🔨': 'ic_forja', '🚫': 'ic_proibido', '💧': 'ic_gota', '📦': 'ic_caixote', '💔': 'ic_coracao_partido', '🚪': 'ic_porta', '🗿': 'ic_estatua', '🗡': 'ic_adaga', '⚖': 'ic_balanca', '🪝': 'ic_anzol', '🌱': 'ic_broto', '🔮': 'ic_bola_cristal', '💰': 'ic_moedas', '🐦': 'ic_passaro', '📌': 'ic_alfinete', '✅': 'ic_selo', '♻': 'ic_ciclo', '🪤': 'ic_isca', '🃏': 'inv_cartas', '🐛': 'ic_verme', '🗼': 'dg_torre', '🏛': 'dg_templo', '🏪': 'btn_loja', '🤝': 'btn_trocar', '🏰': 'ic_guilda', '🤖': 'ic_engrenagem', '📅': 'btn_tarefas', '🎟': 'ic_bilhete', '👂': 'ic_orelha', '🌙': 'ic_lua', '🎁': 'ic_presente', '📨': 'ic_carta', '✉️': 'ic_carta', '🐾': 'ic_pegada', '📖': 'ic_livro', '📚': 'ic_livro', '🌍': 'ic_globo', '💬': 'btn_chat', '👥': 'btn_grupo', '🛡️': 'ic_guilda', '🏆': 'ic_trofeu', '💀': 'ic_caveira', '☠️': 'btn_kvx', '☠': 'btn_kvx', '📜': 'btn_missoes2', '🧭': 'ic_mapa', '⚙️': 'ic_engrenagem', '⚙': 'ic_engrenagem', '👑': 'btn_mvp', '🔔': 'ic_sino', '📣': 'ic_sino', '🎒': 'btn_bag', '⚔️': 'btn_pvp', '⭐': 'btn_evo', '💝': 'btn_amigos' };
+const UI_TAB = { tudo: 'inv_tudo', arma: 'inv_armas', roupa: 'inv_roupas', equip: 'inv_equip', mat: 'inv_material', carta: 'inv_cartas', uso: 'inv_usaveis', sitio: 'inv_sitio', missao: 'btn_missoes2', mascote: 'ic_pegada' };
+const LOG_IC = { /* folha E (07/12) e ícones que já existiam */ '✨': 'ic_faisca', '🔥': 'ic_chama', '🎤': 'ic_trombeta', '📢': 'ic_trombeta', '⚗': 'ic_alambique', '⚠': 'ic_aviso', '🏠': 'ic_casa', '⚒': 'ic_forja', '🔨': 'ic_forja', '🚫': 'ic_proibido', '💧': 'ic_gota', '📦': 'ic_caixote', '💔': 'ic_coracao_partido', '🚪': 'ic_porta', '🗿': 'ic_estatua', '🗡': 'ic_adaga', '⚖': 'ic_balanca', '🪝': 'ic_anzol', '🌱': 'ic_broto', '🔮': 'ic_bola_cristal', '💰': 'ic_moedas', '🐦': 'ic_passaro', '📌': 'ic_alfinete', '✅': 'ic_selo', '♻': 'ic_ciclo', '🪤': 'ic_isca', '🃏': 'inv_cartas', '🐛': 'ic_verme', '🗼': 'dg_torre', '🏛': 'dg_templo', '🏪': 'btn_loja', '🤝': 'btn_trocar', '🏰': 'ic_guilda', '🤖': 'ic_engrenagem', '📅': 'btn_tarefas', '🎟': 'ic_bilhete', '👂': 'ic_orelha', '🌙': 'ic_lua', '🎁': 'ic_presente', '📨': 'ic_carta', '✉️': 'ic_carta', '🐾': 'ic_pegada', '📖': 'ic_livro', '📚': 'ic_livro', '🌍': 'ic_globo', '💬': 'btn_chat', '👥': 'btn_grupo', '🛡️': 'ic_guilda', '🏆': 'ic_trofeu', '💀': 'ic_caveira', '☠️': 'btn_kvx', '☠': 'btn_kvx', '📜': 'btn_missoes2', '🧭': 'ic_mapa', '⚙️': 'ic_engrenagem', '⚙': 'ic_engrenagem', '👑': 'ic_coroa', '🔔': 'ic_sino', '📣': 'ic_sino', '🎒': 'btn_bag', '⚔️': 'ic_espadas', '⭐': 'btn_evo', '💝': 'btn_amigos' };
 const LOG_RE = new RegExp('^(' + Object.keys(LOG_IC).sort((a, b) => b.length - a.length).join('|') + ')\\uFE0F?\\s*');
 function log(html, cls = '') {
   html = String(html).replace(LOG_RE, (t, e) => `<img class="log-ic" src="${(window.GAME_BASE || '')}arte/ui/${LOG_IC[e]}.webp" alt="">`);
   const el = document.createElement('div'); el.className = 'line ' + cls; el.innerHTML = html;
   const c = $('chat'), noFim = !c.classList.contains('grande') || c.scrollHeight - c.scrollTop - c.clientHeight < 40; c.appendChild(el); while (c.children.length > 250) c.removeChild(c.firstChild); if (noFim) c.scrollTop = c.scrollHeight;   // aberto e lendo as antigas: não pula para o fim
 }
-function banner(txt) { const b = $('banner'); b.textContent = txt; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+function banner(txt) { const b = $('banner'); b.textContent = txt; if (typeof pintaEmojis === 'function') pintaEmojis(b); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function judge(txt, cls) { const j = $('judge'); j.textContent = txt; j.className = cls; void j.offsetWidth; j.classList.add('pop'); }
 
 // ---------------------------------------------------------------- ritmo
@@ -1918,17 +1930,24 @@ function applyRhythm(r) {
 function dmgMob(m, base, crit, magic, color) {
   if (m.dead) return 0;
   if (m.isPeer) return PvP.hit(m, base, crit);
+  if (P.visita) { floater(m.x, groundY(m.x, m.z) + 1, m.z, 'Visita', 'miss'); if (time > (dmgMob.av || 0)) { dmgMob.av = time + 8; log('👁️ Você está <b>de visita</b>: os mortos não te enxergam e os seus golpes atravessam. A caçada nas Catacumbas começa no nível 110.', 'sys'); } P.caca = null; return 0; }
   if (m.invul) { floater(m.x, groundY(m.x, m.z) + 1, m.z, 'Imune', 'miss'); return 0; }      // Verme debaixo da terra
   // 🛡️ pedido do Balhuk: puxava o bicho para fora, ele parava no limite e morria de longe sem reagir.
   // Bicho voltando para casa não toma dano (desvia), como nos MMOs: quando chega, está curado.
   if (m.state === 'return' && m.esquiva && (m.retT || 0) < 5 && !(m.nid && typeof Partilha !== 'undefined' && !Partilha.meu(m)) && m.towerFloor === undefined && !m.d.world) {   /* só nos primeiros 5 s da volta e só no bicho que este jogo controla (o da Lady ficava 'voltando' para sempre: Desviou sem parar) */ if (m.desvT && time - m.desvT < 15) m.semDano = time; m.desvT = time; if (P.caca === m) P.caca = null; if (P.alvo === m) P.alvo = null;   /* bicho desviando: o AUTO larga e procura outro (Rone 08/12: ficava parado batendo nele e gastava o offline) */ if (time - (m.evadeT || 0) > 0.6) { m.evadeT = time; floater(m.x, groundY(m.x, m.z) + 1.4, m.z, 'Desviou', 'miss'); } return 0; }
   // monstro comum bem mais fraco que você cai mais rápido (lv 62 contra lv 12: golpe 3x). Chefe, mini e chefe de campo não.
   const gapLv = !m.d.boss && !m.d.mini && !m.d.field && !m.d.alfa ? Math.max(0, P.lv - (m.d.lv || 1)) : 0;
-  let dmg = Math.max(1, Math.round(base * (1 + Math.min(2, gapLv * 0.04)) * rand(0.9, 1.1) - m.d.def * (magic ? 0.4 : 1)));
-  if (crit) dmg = Math.round(dmg * 1.8);
+  if (typeof Degraus !== 'undefined') base = Degraus.dano(m, base);   /* 👣 poderes das evoluções (degraus.js) */
+  if (typeof Poderes !== 'undefined') base = Poderes.dano(m, base);   /* ⚡ relíquias, conjuntos e cartas fundidas (poderes.js) */
+  let dmg = Math.max(1, Math.round(base * (1 + Math.min(2, gapLv * 0.04)) * rand(0.9, 1.1) - m.d.def * (magic ? 0.4 : 1) * (typeof Poderes !== 'undefined' ? 1 - Poderes.v('perfura') : 1)));
+  if (crit) dmg = Math.round(dmg * (1.8 + stats.critSobra() + (typeof Poderes !== 'undefined' ? Poderes.v('critDano') : 0)));
   if (m.d.facLado && typeof Faccoes !== 'undefined' && Faccoes.lado() === m.d.facLado) { floater(m.x, groundY(m.x, m.z) + m.model.h, m.z, 'É o seu protetor!', 'miss'); return 0; }   /* ⚔️ ninguém bate no protetor do próprio lado */
   if (m.type === 'kravenox') dmg = Math.max(1, Math.round(dmg * Kvx.escudo()));
   if (m.type === 'vermeColosso' && typeof Verme !== 'undefined') dmg = Math.max(1, Math.round(dmg * Verme.escudo()));   // o Verme tem o mesmo escudo   // Escudo do Cisma: com pouca gente na arena ele quase não sente
+  if (m.devora) dmg = Math.max(1, Math.round(dmg * Devorador.escudo()));   /* 🌑 a carapaça do Devorador */
+  /* 🪤 captura ligada (mascotes.js): o golpe para em 5% da vida, venha de onde vier (espinhos, insígnias, companheiros), para o bicho não morrer */
+  if (typeof Mascotes !== 'undefined' && Mascotes.cap) { dmg = Mascotes.segura(m, dmg); if (!(dmg > 0)) { m.flash = 0.12; m.state = 'chase'; m.lastHit = time; return 0; } }
+  if (typeof Bots !== 'undefined' && Bots.dentro) Bots.mede(dmg);   /* 🤖 os bots do grupo batem perto do que você bate */
   m.hp -= dmg; m.flash = 0.12; m.state = 'chase'; m.lastHit = time; Som.golpe(m, crit, magic);
   if (m.type === 'vermeColosso' && typeof Verme !== 'undefined') Verme.addDmg(dmg);
   if (m.type === 'kravenox') { Kvx.addDmg(dmg); if (typeof Desafios !== 'undefined') Desafios.danoKvx(dmg); }
@@ -1937,16 +1956,27 @@ function dmgMob(m, base, crit, magic, color) {
   if (typeof Ranking !== 'undefined') Ranking.dano(dmg);
   if (typeof Tarefas !== 'undefined') Tarefas.evento('dano', dmg);                // 🏆 dano da corrida (masmorras, Templo, Torre, Abismo)
   floater(m.x, groundY(m.x, m.z) + m.model.h, m.z, dmg, crit ? 'crit' : magic ? 'mag' : '');
-  const rb = pas('roubo'); if (rb > 0 && !P.dead) P.hp = Math.min(stats.maxHp(), P.hp + dmg * rb);      // passiva de roubo de vida
+  const rb = pas('roubo') + (typeof Poderes !== 'undefined' ? Poderes.v('roubo') : 0); if (rb > 0 && !P.dead) P.hp = Math.min(stats.maxHp(), P.hp + dmg * rb);      // passiva de roubo de vida
   Audio8.sfx(crit ? 'crit' : 'hit');
   _p.set(m.x, groundY(m.x, m.z) + m.model.h * 0.5, m.z);
   burst(_p.clone(), color ?? (crit ? 0xffcf40 : 0xffffff), crit ? 10 : 5, 3, 0.4);
   if (!magic && badd('poison') > 0) poison(m, stats.atk() * 0.3, 5);
+  if (typeof Degraus !== 'undefined') Degraus.golpeou(m, base, crit);
+  if (typeof Poderes !== 'undefined') Poderes.golpeou(m, dmg, crit);
   if (m.nid && typeof Partilha !== 'undefined') { Partilha.dano(m, dmg); if (m.hp <= 1 && !m.morrendo) m.morrendo = time; m.hp = Math.max(1, m.hp); return dmg; }
   if (m.hp <= 0) killMob(m);
   return dmg;
 }
-function poison(m, dps, t) { if (!m.dead) m.dot = { dps, t, acc: 0 }; }
+/* 🤖 31/12: golpe de um bot do grupo (bots.js). Não é golpe da pessoa: não rouba vida, não envenena, não dispara relíquia nem carta e não conta no recorde de dano */
+function dmgAjudante(m, base, cor) {
+  if (m.dead || m.invul || m.isPeer) return 0; const dmg = Math.max(1, Math.round(base)); m.hp -= dmg; m.flash = 0.12; m.lastHit = time; if (m.state !== 'chase') m.state = 'chase';
+  if (Math.hypot(m.x - P.x, m.z - P.z) < 24) { floater(m.x, groundY(m.x, m.z) + m.model.h, m.z, dmg, 'ajuda'); burst(new THREE.Vector3(m.x, groundY(m.x, m.z) + m.model.h * 0.5, m.z), cor ?? 0xffffff, 3, 2.4, 0.3); }
+  if (m.nid && typeof Partilha !== 'undefined') { Partilha.dano(m, dmg); if (m.hp <= 1 && !m.morrendo) m.morrendo = time; m.hp = Math.max(1, m.hp); return dmg; }
+  if (m.hp <= 0) killMob(m); return dmg;
+}
+/* 26/12: cada golpe novo zerava o relógio, e quem batia mais de uma vez por segundo nunca queimava nem envenenava ninguém.
+   Agora o relógio continua de onde estava e vale a queimadura mais forte */
+function poison(m, dps, t) { if (m.dead) return; const o = m.dot && m.dot.t > 0 ? m.dot : null; m.dot = { dps: Math.max(dps, o ? o.dps : 0), t: Math.max(t, o ? o.t : 0), acc: o ? o.acc : 0 }; }
 function killMob(m, o = {}) {
   m.dead = true; mobs = mobs.filter(o => o !== m);
   burst(new THREE.Vector3(m.x, groundY(m.x, m.z) + 0.6, m.z), m.d.boss ? 0xffcf40 : 0xffe0f0, m.d.boss ? 70 : 18, m.d.boss ? 9 : 4, 0.9);
@@ -1956,6 +1986,11 @@ function killMob(m, o = {}) {
   else if (m.model.spr) corpses.push({ g: m.model.g, spr: m.model.spr, face: m.face, t: 1.1 });
   else if (m.model.m3) corpses.push({ g: m.model.g, m3: m.model.body, t: 1.0 });
   else scene.remove(m.model.g);
+  if (typeof Degraus !== 'undefined') Degraus.caiu(m);
+  if (typeof Poderes !== 'undefined' && !o.leech && !m.d.objeto) Poderes.caiu(m);
+  if (typeof Ninho !== 'undefined' && Ninho) Ninho.caiu(m, o);   /* 🪹 o que restou das irmãs da ave */
+  if (typeof Reliquias !== 'undefined' && !o.leech && !m.d.objeto) Reliquias.caiu(m, o);   /* 🏺 cada chefe tem a sua relíquia */
+  if (typeof Arsenal !== 'undefined' && Arsenal && !o.leech && !m.d.objeto) Arsenal.caiu(m, o);   /* 🔥 Brasas Ancestrais dos chefes */
   if (o.semPremio) return;                                              // morreu na mão de outro jogador
   if (m.aoMorrer) m.aoMorrer(m);                                        /* 🧱 jogos.js: solta moedas */
   if (m.d.objeto) return;                                               /* objeto quebrado não dá XP nem conta como bicho */
@@ -1986,7 +2021,7 @@ function killMob(m, o = {}) {
   const dropMul = bmul('drop') * (m.plundered && time - m.plundered < 3 ? 1.8 : 1) * (1 + gBon('drop')) * (typeof Eventos !== 'undefined' ? Eventos.mult('drop') : 1) * (typeof Faccoes !== 'undefined' ? Faccoes.bonus() : 1);   // ⚡ Hora Dourada e ⚖️ lado vencedor
   const bc = typeof Vida !== 'undefined' && Vida.bonusCarta ? Vida.bonusCarta(m.type) : 1;          // nível de caça do bestiário: carta um pouco mais fácil
   const repartir = typeof Grupo !== 'undefined' && Grupo.repartidor && !m.d.alfa && !m.boneco ? (m.cata ? cataSorteio(m) : Grupo.repartidor(m)) : null;   // também nos monstros de evento (só do meu jogo)   // 🎁 em grupo: um item para cada, na vez de cada um
-  for (const [it, ch] of m.d.drops) if (Math.random() < ch * dropMul * (it.startsWith('carta_') ? bc : 1) * (ch < 0.05 && typeof Desafios !== 'undefined' && Desafios.falta && Desafios.falta(it) ? 2 : 1)) {
+  for (const [it, ch] of m.d.drops) if (Math.random() < ch * dropMul * (it.startsWith('carta_') ? bc * (1 + (typeof Poderes !== 'undefined' ? Poderes.v('carta') : 0)) : 1) * (ch < 0.05 && typeof Desafios !== 'undefined' && Desafios.falta && Desafios.falta(it) ? 2 : 1)) {
     const para = repartir ? repartir() : null;
     const id2 = it.startsWith('carta_') && typeof Vida !== 'undefined' && Vida.tierCarta ? Vida.tierCarta(it) : it;      // carta: Simples, Forte, Invocada ou Suprema
     if (para && para.cata) para.add(id2); else if (para) Grupo.enviar(para, id2, 1, m.d.name); else drops.push(makeDrop(id2, 1, m.x + rand(-1, 1), m.z + rand(-1, 1)));
@@ -1996,7 +2031,7 @@ function killMob(m, o = {}) {
   if (!m.nid && !m.d.alfa && !m.boneco && typeof Grupo !== 'undefined' && Grupo.avisarMorte) Grupo.avisarMorte(m);   // monstro só do meu jogo: avisa o grupo do mesmo mapa               // em grupo: XP dividido igual entre quem está perto
   const xp = Math.round(m.d.xp * mult * (nGrupo > 1 ? Grupo.parteXp(m) : (o.parte ?? 1)) * (1 + gBon('xp')) * (typeof Eventos !== 'undefined' ? Eventos.mult('xp') : 1));
   if (typeof Guilda !== 'undefined') Guilda.contribuir(xp);
-  log(`Você derrotou <b>${m.d.name}</b>! +${xp} XP${nGrupo > 1 ? ` <small>(dividido no grupo entre ${nGrupo})</small>` : o.parte != null && o.parte < 0.99 ? ` <small>(${Math.round(o.parte * 100)}% do dano)</small>` : ''}`, 'xp');
+  if (xp > 0) log(`Você derrotou <b>${m.d.name}</b>! +${xp} XP${nGrupo > 1 ? ` <small>(dividido no grupo entre ${nGrupo})</small>` : o.parte != null && o.parte < 0.99 ? ` <small>(${Math.round(o.parte * 100)}% do dano)</small>` : ''}`, 'xp');
   if (typeof Vida !== 'undefined') Vida.onKill(m);
   if (typeof Loja !== 'undefined') Loja.onKill(m); if (typeof Desafios !== 'undefined') Desafios.onKill(m);
   if (typeof Evo !== 'undefined') Evo.onKill(m);
@@ -2052,15 +2087,17 @@ function gainXp(n) {
     buildHotbar();
   }
 }
+let levouEm = -99;   /* a hora do último golpe levado: quem está apanhando não teleporta pelo mapa (quests.js, barraViagem) */
 function hurtPlayer(m, mult = 1) {
   if (P.dead || P.dashT > 0 || (P.protT && time < P.protT)) return;          // dash ou proteção de chegada (Torre)
   if (Math.random() < (m.type === 'kravenox' || m.servoKvx || m.type === 'vermeColosso' || m.servoVerme ? Math.min(0.15, stats.flee()) : m.d.perfura ? Math.min(0.3, stats.flee()) : stats.flee())) {   /* contra o Kravenox a esquiva quase não salva: fuja dos círculos */ floater(P.x, P.y + 2, P.z, 'Miss', 'miss'); Som.toca('corte', { vol: 0.4, tom: 1.25 }); return; }
   // antes era só "ataque − defesa": com equipamento refinado a defesa passava do ataque dos bichos e cada golpe tirava 1
   // (o Ludi não morria nunca). Agora a defesa corta muito, mas o golpe sempre leva pelo menos 40% do ataque.
-  const bruto = m.d.atk * mult * rand(0.85, 1.15), dmg = Math.max(1, Math.round(Math.max(bruto - stats.def(), bruto * (m.d.perfura || 0.4))));   // Abismo e Kravenox atravessam mais a defesa
-  P.hp -= dmg; P.hurtT = 0.2; P.sit = false;
-  floater(P.x, P.y + 2, P.z, dmg, 'hurt'); Audio8.sfx('ouch'); hurtFlash(dmg / stats.maxHp()); breakCast();
-  if (P.hp <= 0) { P.hp = 0; P.dead = true; P.deadT = typeof Res !== 'undefined' ? Res.espera() : 3; P.combo = 0; onDeath(); }
+  const bruto = (m.fere ? Forca.atk(m.fere * mult, m) : m.d.atk * mult) * rand(0.85, 1.15); let dmg = Math.max(1, Math.round(Math.max(bruto - stats.def(), bruto * (m.d.perfura || 0.4)) * stats.casca()));   // Abismo e Kravenox atravessam mais a defesa
+  if (typeof Poderes !== 'undefined') { dmg = Poderes.recebe(m, dmg); if (dmg <= 0) { Poderes.levou(m); return; } }
+  P.hp -= dmg; P.hurtT = 0.2; levouEm = time; P.sit = false;
+  floater(P.x, P.y + 2, P.z, dmg, 'hurt'); Audio8.sfx('ouch'); hurtFlash(dmg / stats.maxHp()); breakCast(); if (typeof Degraus !== 'undefined') Degraus.levou(m, dmg); if (typeof Poderes !== 'undefined') Poderes.levou(m);
+  if (P.hp <= 0 && !(typeof Degraus !== 'undefined' && Degraus.segura()) && !(typeof Poderes !== 'undefined' && Poderes.segura())) { P.hp = 0; P.dead = true; P.deadT = typeof Res !== 'undefined' ? Res.espera() : 3; P.combo = 0; onDeath(); }
 }
 // aviso de evolução de classe: grande no topo quando aparece; depois do toque vira um quadrinho
 // embaixo do quadro do Kravenox (e volta a ficar grande quando muda de fase: provação pronta etc.)
@@ -2070,7 +2107,7 @@ function evoCard(dt) {
   let el = $('evocard');
   if (!el) {
     el = document.createElement('div'); el.id = 'evocard'; $('hud').appendChild(el);
-    el.addEventListener('click', () => { const t = Evo.target(); if (!t) return; Audio8.sfx('click'); const c = Evo.card(); if (c) P.evoMini = c.k; P.qGo = { ...t }; log(`🧭 A seta leva até <b>${t.name}</b>.`, 'sys'); if (typeof autoStart === 'function' && !inTower(P.z)) autoStart(); $('quest').dataset.h = ''; evoT = 0; });
+    el.addEventListener('click', () => { Audio8.sfx('click'); const c = Evo.card(); if (!c) return; P.evoMini = c.k; evoT = 0; if (c.k !== 'hunt') { Degraus.ateMorvan(); return; } const t = Evo.target(); if (!t) return; P.qGo = { ...t }; log(`🧭 A seta leva até <b>${t.name}</b>.`, 'sys'); if (typeof autoStart === 'function' && !inTower(P.z)) autoStart(); $('quest').dataset.h = ''; evoT = 0; });
   }
   const c = Evo.card();
   if (!c || dialogOpen || !$('chatbox').classList.contains('hidden')) { el.classList.add('hidden'); return; }                       // não cobre as janelas de conversa
@@ -2116,15 +2153,16 @@ function railTick(dt) {
     document.body.classList.toggle('com-janela', larg > 0);
     /* tela cheia (Ficha, Bestiário...): analógico, AUTO, botões e barra não ficam desenhados por cima */
     document.body.classList.toggle('com-janela-cheia', larg > innerWidth * 0.7); }
-  P.ui = P.ui || { kvx: false, evo: false, quest: false };
+  P.ui = P.ui || { kvx: false, evo: false, quest: false }; P.ui.evo = false;
   let r = $('rail');
   if (!r) {
     r = document.createElement('div'); r.id = 'rail'; $('hud').appendChild(r);
-    r.innerHTML = '<button data-p="quest" title="Missões"><i>📜</i><b></b></button><button data-p="evo" title="Evolução de classe"><i>⭐</i><b></b></button><button data-p="amigos" title="Amigos"><i>🤝</i><b></b></button><button data-p="kvx" title="Kravenox"><i>☠️</i><b></b></button>';
+    r.innerHTML = '<button data-p="quest" title="Missões"><i>📜</i><b></b></button><button data-p="evo" title="Evolução do seu herói"><i>⭐</i><b></b></button><button data-p="amigos" title="Amigos do Reino"><i>🤝</i><b></b></button><button data-p="kvx" title="O Primeiro Silêncio"><i>☠️</i><b></b></button>';
     r.addEventListener('pointerdown', e => { const b = e.target.closest('[data-p]'); if (!b) return; e.preventDefault(); e.stopPropagation(); Audio8.sfx('click');
       const k = b.dataset.p; if (k === 'quest') { if (typeof Quests !== 'undefined') Quests.journal(); return; } if (k === 'amigos') { if (typeof Desafios !== 'undefined') Desafios.amigos(); railT = 0; return; }
+      /* 31/12 (o Rone: "Sabe o que não sei é pra que serve esse segundo botão"): só ligava um cartãozinho; agora abre a janela da evolução, na forma da vez, com o que falta */
+      if (k === 'evo') { P.ui.evo = false; if (typeof Degraus !== 'undefined') Degraus.painel(true); railT = 0; return; }
       const was = P.ui[k]; P.ui.kvx = P.ui.evo = false; P.ui[k] = !was;
-      if (k === 'evo' && P.ui.evo && typeof Evo !== 'undefined') { const c = Evo.card(); if (c) P.evoMini = c.k; }
       $('quest').dataset.h = ''; evoT = 0; railT = 0; });
   }
   const st = $('status').getBoundingClientRect();
@@ -2154,7 +2192,8 @@ function hurtFlash(k) {
 const LOOT_KINDS = ['mat', 'carta', 'colheita', 'equip'];
 function onDeath() {
   if (typeof Arena !== 'undefined' && inTower(P.z) && zoneOf(P.x, P.z) === 'arena') { Arena.morreu(); return; }
-  if (inTower(P.z) && zoneOf(P.x, P.z) === 'forte') { log('🏰 Você caiu na guerra. Sem perder nada: volta para Solmira.', 'sys'); return; }   // ⚔️ na arena não se perde nada
+  if (inTower(P.z) && zoneOf(P.x, P.z) === 'forte') { Guerra.morreu(); return; }   // ⚔️ na arena não se perde nada
+  if (P.z > 300 && MASMORRAS[zoneOf(P.x, P.z)] && MASMORRAS[zoneOf(P.x, P.z)].morreu) { MASMORRAS[zoneOf(P.x, P.z)].morreu(); return; }   /* 🔴 lugar onde cair não custa nada (carmesim.js) */
   P.mortes = (P.mortes || 0) + 1;
   const lost = Math.min(P.xp, Math.floor(xpNeed(P.lv) * 0.05));
   P.xp -= lost; P.deathXp = lost;
@@ -2207,7 +2246,7 @@ function irSacola() {
 setInterval(() => {
   let b = $('btn-sacola'); const tem = typeof P !== 'undefined' && P.graves && P.graves.length && running;
   if (!tem) { if (b) b.remove(); return; }
-  if (!b) { b = document.createElement('button'); b.id = 'btn-sacola'; b.title = 'Ir até a sua sacola'; b.onclick = () => { Audio8.sfx('click'); irSacola(); }; document.body.appendChild(b); }
+  if (!b) { b = document.createElement('button'); b.id = 'btn-sacola'; b.title = 'Ir até a sua sacola'; b.onclick = () => { Audio8.sfx('click'); irSacola(); }; ($('mapbox') || document.body).appendChild(b); }
   const n = P.graves.reduce((t, g) => t + Object.values(g.items || {}).reduce((a, c) => a + c, 0), 0); b.innerHTML = `🎒<small>${n}</small>`;
 }, 1500);
 function checkGrave() {
@@ -2215,7 +2254,8 @@ function checkGrave() {
   const i = P.graves.findIndex(gv => Math.hypot(P.x - gv.x, P.z - gv.z) < 2.2); if (i < 0) return;
   const gv = P.graves.splice(i, 1)[0], got = [];
   for (const [id, n] of Object.entries(gv.items)) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n > 1 ? n + '× ' : ''}${ITEMS[id] ? ITEMS[id].ic : ''}`); }
-  P.qGo = null; buildGraves(); buildHotbar();
+  /* a sacola era o destino: para ali (o AUTO seguia ligado e ia para a missão da vez). Passou por ela a caminho de outro lugar: continua indo */
+  const ia = P.qGo && P.qGo.grave, dest = ia ? null : P.qGo; if (ia) P.qGo = null; buildGraves(); if (dest) P.qGo = dest; else if (ia && AUTO.on) autoStop(''); buildHotbar();
   Audio8.sfx('level'); burst(new THREE.Vector3(P.x, P.y + 1, P.z), 0xffb040, 30, 4, 0.8);
   log(`🎒 Você recuperou a sacola: ${got.join(' ')} (está na mochila).`, 'gold');
 }
@@ -2238,9 +2278,11 @@ function nearestMob(r, cone = true) {
 }
 function handPos() { const v = new THREE.Vector3(); (L.orb || L.handR).getWorldPosition(v); return v; }
 function attack() {
+  if (typeof Nado !== 'undefined' && Nado.ativo) return;   /* na água o botão grande é o de mergulhar */
+  if (P.noAr) return;
   if (P.dead || dialogOpen || P.atkCd > 0) return;
   if (alvoOk() && !P.caca && Math.hypot(P.alvo.x - P.x, P.alvo.z - P.z) > CLS().range + 0.4 + (P.alvo.d.rad ?? (P.alvo.d.boss ? 1.6 : 0))) { P.caca = P.alvo; return; }   // alvo longe: vai até ele
-  if (P.montado && typeof Montaria !== 'undefined') Montaria.descer();          // montado não luta: desce e ataca
+  if (P.montado && typeof Montaria !== 'undefined') Montaria.descer(null, true);          // montado não luta: desce e ataca
   // atacar não para a caminhada até a missão: dá para ir andando e batendo (só para com vida baixa)
   const c = CLS();
   P.atkCd = stats.aspd(); P.attackAnim = 1; P.sit = false; P.atkSeq = (P.atkSeq || 0) + 1;
@@ -2249,13 +2291,13 @@ function attack() {
   if (m) P.face = Math.atan2(m.x - P.x, m.z - P.z);
   if (c.ranged) {
     if (!m) return;
-    Som.toca(c.magic ? 'tiro_magico' : 'arco', { vol: 0.85 });
+    Som.ataque(c, k > 1.3);
     const base = c.magic ? stats.matk() * 0.9 : stats.atk();
     const hit = t => dmgMob(t, base * k, Math.random() < stats.crit(), c.magic, c.proj);
     if (typeof VFX !== 'undefined') VFX.basic(c, handPos(), m, hit); else shoot(handPos(), m, c.proj, false, hit);
   } else {
     slash(k > 1.3 ? 0xffcf40 : c.colors.accent);
-    Som.toca(c.aspd > 0.82 || k > 1.3 ? 'corte_forte' : 'corte', { vol: 0.75 });
+    Som.ataque(c, k > 1.3);
     if (m && Math.hypot(m.x - P.x, m.z - P.z) < c.range + (m.d.rad ?? (m.d.boss ? 1.6 : 0))) {
       dmgMob(m, stats.atk() * k, Math.random() < stats.crit());
       if (c.hitFx === 'garra') clawFx(m);
@@ -2291,10 +2333,10 @@ function nearestN(r, n) {
   for (let i = 0; l.length && l.length < n; i++) l.push(l[i]);
   return l;
 }
-function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; setTimeout(() => { try { const s0 = SKILLS[i]; if (s0 && !P.dead && (P.cds[s0.id] || 0) > cd0 + 0.01) falaMagia(P.x, P.y + 2.9, P.z, s0.icon + ' ' + s0.name); } catch (e) { } }, 0);   /* só se a habilidade saiu mesmo (começou a recarga) */ P.usouSkill = 1;
+function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; setTimeout(() => { try { const s0 = SKILLS[i]; if (s0 && !P.dead && (P.cds[s0.id] || 0) > cd0 + 0.01) { falaMagia(P.x, P.y + 2.9, P.z, s0.icon + ' ' + s0.name); if (typeof Poderes !== 'undefined') Poderes.usou(s0.id); } } catch (e) { } }, 0);   /* só se a habilidade saiu mesmo (começou a recarga) */ P.usouSkill = 1;
   const c = CLS();
-  if (!SKILLS[i] || P.dead || dialogOpen) return;
-  if (P.montado && typeof Montaria !== 'undefined' && SKILLS[i].type !== 'passiva') Montaria.descer();
+  if (!SKILLS[i] || P.dead || dialogOpen || P.noAr) return;
+  if (P.montado && typeof Montaria !== 'undefined' && SKILLS[i].type !== 'passiva') Montaria.descer(null, true);
   if (SKILLS[i].type === 'passiva') { log(`${SKILLS[i].icon} <b>${SKILLS[i].name}</b> é passiva: já vale sozinha, não precisa usar.`, 'sys'); return; }
   const L = P.skillLv[SKILLS[i].id] || 0;
   if (!L) { log(`${SKILLS[i].name} ainda não foi aprendida. Use a árvore de habilidades (${TOUCH ? '📜' : 'K'}).`, 'bad'); return; }
@@ -2307,7 +2349,7 @@ function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; s
   const range = s.type === 'strike' ? c.range + 0.8 : (s.type === 'step' || s.type === 'charge') ? 12 : Math.max(c.range, 10);
   const tgt = targeted ? nearestMob(range) : null;
   if (targeted && !tgt) { log('Nenhum alvo ao alcance.', 'bad'); return; }
-  P.sp -= s.sp; P.cds[s.id] = s.cd * stats.cdMul(); (P.cdMax || (P.cdMax = {}))[s.id] = P.cds[s.id]; P.sit = false;
+  P.sp -= s.sp; P.cds[s.id] = s.cd * stats.cdMul(); (P.cdMax || (P.cdMax = {}))[s.id] = P.cds[s.id]; P.sit = false; const temSom = Som.magia(s);   /* o som desta habilidade (uma assinatura só) */
   if ((s.lv >= 12 || s.tier) && !['passiva', 'bolt', 'drain'].includes(s.type) && typeof VFX !== 'undefined' && VFX.supremo) VFX.supremo(s);   /* projéteis (fantasminhas da Erya, lanças) já têm o efeito deles: o círculo e a coluna em volta atrapalhavam */   // ✨ as habilidades fortes ficaram mais bonitas
   if (s.hpCost) { const c2 = Math.round(stats.maxHp() * s.hpCost); P.hp -= c2; floater(P.x, P.y + 2, P.z, c2, 'hurt'); }
   if (tgt) P.face = Math.atan2(tgt.x - P.x, tgt.z - P.z);
@@ -2326,8 +2368,8 @@ function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; s
   if (s.fury && typeof SpriteKit !== 'undefined' && SpriteKit.ready && !(typeof Cenas !== 'undefined' && Cenas.tem(s))) SpriteKit.fx('fx_explosao', { x: P.x, y: P.y + 1, z: P.z, h: 3, life: 0.5, grow: 2 });
   switch (s.type) {
     case 'strike':
-      VFX.strike(s, tgt); Som.toca('corte', { vol: 0.5 }); hitOne(tgt, base);
-      if (s.heal) healP(stats.maxHp() * s.heal);
+      VFX.strike(s, tgt); if (!temSom) Som.toca('corte', { vol: 0.5 }); hitOne(tgt, base);
+      if (s.heal) healP(stats.maxHp() * s.heal * stats.cura());
       if (s.plunder) tgt.plundered = time;
       if (s.steal) { const z = irand(5, 12) + tgt.d.lv * 2; P.zeny += z; Audio8.sfx('coin'); floater(P.x, P.y + 2, P.z, `+${z} cr`, 'zeny'); }
       break;
@@ -2335,7 +2377,7 @@ function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; s
       Audio8.sfx(s.mult >= 3 ? 'boom' : 'skill');
       VFX.nova(s);
       nearAt(P.x, P.z, s.r).forEach(m => hitOne(m, base));
-      if (s.heal) healP(stats.maxHp() * s.heal);
+      if (s.heal) healP(stats.maxHp() * s.heal * stats.cura());
       if (s.regen) addBuff(s.id + '_regen', s.regen, { regen: 0.03 }, '💚');
       break;
     case 'blast': {
@@ -2373,13 +2415,13 @@ function useSkill(i) { const cd0 = SKILLS[i] ? (P.cds[SKILLS[i].id] || 0) : 0; s
     }
     case 'buff':
       addBuff(s.id, s.dur, s.mods, s.icon); Audio8.sfx('buff'); VFX.buff(s);
-      if (s.heal) { s = { ...s, heal: s.heal * (1 + pas('cura')) }; healP(stats.maxHp() * s.heal); }
+      if (s.heal) { s = { ...s, heal: s.heal * (1 + pas('cura')) }; healP(stats.maxHp() * s.heal * stats.cura()); }
       log(`${s.icon} <b>${s.name}</b> ativo por ${s.dur}s.`, 'gold');
       if (typeof Grupo !== 'undefined') Grupo.apoio(s);              // proteção também no grupo perto
       break;
     case 'heal':
       s = { ...s, pct: s.pct * (1 + pas('cura')) };                   // passivas de cura
-      Audio8.sfx('heal'); healP(stats.maxHp() * s.pct); VFX.heal(s);
+      Audio8.sfx('heal'); healP(stats.maxHp() * s.pct * stats.cura()); VFX.heal(s);
       if (typeof Grupo !== 'undefined') Grupo.apoio(s);              // cura também no grupo perto
       break;
     case 'summon':
@@ -2476,8 +2518,8 @@ function usePotion(id) {
   const I = ITEMS[id];
   if (I.lvMin && P.lv < I.lvMin) { log(`${I.ic} <b>${I.name}</b> só pode ser usada a partir do <b>nível ${I.lvMin}</b>.`, 'bad'); Audio8.sfx('miss'); return; }
   P.inv[id]--; Audio8.sfx('pocao');
-  if (I.rec === 'hp') { const v = Math.round(stats.maxHp() * I.pct); P.hp = Math.min(stats.maxHp(), P.hp + v); floater(P.x, P.y + 2.4, P.z, '+' + v, 'heal'); }
-  else if (I.rec === 'sp') { const v = Math.round(stats.maxSp() * I.pct); P.sp = Math.min(stats.maxSp(), P.sp + v); floater(P.x, P.y + 2.4, P.z, '+' + v + ' SP', 'sp'); }
+  if (I.rec === 'hp') { const v = Math.round(stats.maxHp() * I.pct * (1 + (typeof Poderes !== 'undefined' ? Poderes.v('pocao') : 0))); P.hp = Math.min(stats.maxHp(), P.hp + v); floater(P.x, P.y + 2.4, P.z, '+' + v, 'heal'); }
+  else if (I.rec === 'sp') { const v = Math.round(stats.maxSp() * I.pct * (1 + (typeof Poderes !== 'undefined' ? Poderes.v('pocao') : 0))); P.sp = Math.min(stats.maxSp(), P.sp + v); floater(P.x, P.y + 2.4, P.z, '+' + v + ' SP', 'sp'); }
   else if (id === 'red') { P.hp = Math.min(stats.maxHp(), P.hp + 60); floater(P.x, P.y + 2.4, P.z, '+60', 'heal'); }
   else { const v = 40 + Math.round(stats.maxSp() * 0.08); P.sp = Math.min(stats.maxSp(), P.sp + v); floater(P.x, P.y + 2.4, P.z, '+' + v + ' SP', 'sp'); }
   buildHotbar();
@@ -2486,37 +2528,38 @@ function usePotion(id) {
 // ---------------------------------------------------------------- atualização
 const ZONES = {
   solmira: { name: 'Vila de Solmira', music: 'c_solmira', town: true },
-  sitio: { name: 'Sítio de Solmira', music: 'escolha' },
-  campos: { name: 'Campos Dourados', music: 'reino' },
-  areias: { name: 'Areias Rubras', music: 'alem' },
-  lair: { name: 'Cratera do Cisma', music: 'origem' },
+  sitio: { name: 'Sítio de Solmira', music: 'c_sitio' },
+  campos: { name: 'Campos Dourados', music: 'c_campos' },
+  areias: { name: 'Areias Rubras', music: 'q_alem' },
+  lair: { name: 'Cratera do Cisma', music: 'q_origem' },
   abismo: { name: 'Abismo do Cisma', music: 'm_abismo' },
-  abfundo: { name: 'Ninho do Verme Colossal', music: 'reiVazio' },
+  abfundo: { name: 'Ninho do Verme Colossal', music: 'q_reiVazio' },
   cidadela: { name: 'Cidadela do Cisma', music: 'c_cidadela', town: true },
   torre: { name: 'Torre do Cisma', music: 'm_torre' },         // épica sombria (scripts/compor_novas.py): o Rone não gostou do doom (torre_doom.mp4, guardado) nem da metal ópera (torre_opera.mp4)
-  topo: { name: 'Topo da Torre do Cisma', music: 'm_torre' },
-  casa: { name: 'Sua Casa', music: 'semNome' },
+  topo: { name: 'Topo da Torre do Cisma', music: 'm_topo' },   // 27/12: era a mesma da Torre (scripts/som/musicas6.py)
+  casa: { name: 'Sua Casa', music: 'c_casa' },
   minas: { name: 'Mina da Forja', music: 'm_mina' },
   cripta: { name: 'Cripta das Cartas', music: 'm_cripta' },
   eco: { name: 'Templo do Eco Selado', music: 'm_eco' },
   cata: { name: 'Catacumbas do Ossário', music: 'm_catacumbas' },
-  arena: { name: 'Arena de Solmira', music: 'b_arena' },
+  limiar: { name: 'Limiar', music: 'm_limiar' },
+  arena: { name: 'Arena de Duelos', music: 'b_arena' },
   forte: { name: 'Fortaleza das Bandeiras', music: 'b_bandeiras' },
   kharum: { name: 'Oásis de Kharum', music: 'c_kharum', town: true },
   acampamento: { name: 'Acampamento de Valdora', music: 'c_acampamento', town: true },
-  estrada: { name: 'Estrada de Valdora', music: 'guerra' },
+  estrada: { name: 'Estrada de Valdora', music: 'q_guerra' },
   clareira: { name: 'Clareira de Lira', music: 'c_clareira', town: true },
-  floresta: { name: 'Floresta Morta', music: 'floresta' },
+  floresta: { name: 'Floresta Morta', music: 'q_floresta' },
   templo: { name: 'Templo da Primeira Raiz', music: 'm_raiz' },
   praia: { name: 'Praia de Cômodo', music: 'c_praia', town: true },
   vigilia: { name: 'Vigília do Vale', music: 'c_vigilia', town: true },
-  vale: { name: 'Vale dos Mortos', music: 'vale' },
-  ponte: { name: 'Ponte dos Mortos', music: 'ceus' },
+  vale: { name: 'Vale dos Mortos', music: 'q_vale' },
+  ponte: { name: 'Ponte dos Mortos', music: 'm_ponte' },
   refugio: { name: 'Refúgio Suspenso', music: 'c_refugio', town: true },
-  cidade: { name: 'Cidade Submersa', music: 'submersa' },
-  margem: { name: 'Margem das Memórias', music: 'c_margem', town: true }, rio: { name: 'Rio das Memórias', music: 'entre' }, galerias: { name: 'Galerias Afogadas', music: 'aster' }, porta: { name: 'Porta dos Três Espinhos', music: 'espinhos' },
-  fundo: { name: 'O Fundo da Cidade', music: 'devorador' },
-  valdora: { name: 'Ruínas de Valdora', music: 'valdora' },
+  cidade: { name: 'Cidade Submersa', music: 'm_submersa' },
+  margem: { name: 'Margem das Memórias', music: 'c_margem', town: true }, rio: { name: 'Rio das Memórias', music: 'q_entre' }, galerias: { name: 'Galerias Afogadas', music: 'q_aster' }, porta: { name: 'Porta dos Três Espinhos', music: 'q_espinhos' },
+  fundo: { name: 'O Fundo da Cidade', music: 'm_fundo' },
+  valdora: { name: 'Ruínas de Valdora', music: 'q_valdora' },
 };
 // ❤️ vida baixa (pedido do Rone: "fico concentrado no MVP e nem vejo que estou morrendo"): borda vermelha pulsando,
 // coração batendo e aviso; quanto menos vida, mais forte
@@ -2535,7 +2578,7 @@ const btnSairDG = (() => { const b = document.createElement('button'); b.id = 'b
 function ondeDG() {
   if (!inTower(P.z) || P.dead) return null; const z = zoneOf(P.x, P.z);
   if (z === 'casa' || /^casa/.test(z) || z === 'castelo') return null;
-  if (typeof MASMORRAS !== 'undefined' && MASMORRAS[z] && MASMORRAS[z].saida) return { nome: 'a masmorra', aviso: 'A corrida desta vez não conta.', sair: () => { const s = MASMORRAS[z].saida; P.x = s.x; P.z = s.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; Audio8.sfx('warp'); } };
+  if (typeof MASMORRAS !== 'undefined' && MASMORRAS[z] && MASMORRAS[z].saida) return { nome: MASMORRAS[z].nome || 'a masmorra', aviso: MASMORRAS[z].aviso || 'A corrida desta vez não conta.', sair: () => { const s = MASMORRAS[z].saida; P.x = s.x; P.z = s.z; P.y = groundY(P.x, P.z); P.vy = 0; camS.x = P.x; camS.z = P.z; Audio8.sfx('warp'); } };
   if (typeof Tower !== 'undefined' && Tower.floor >= 100) return { nome: 'o Abismo', aviso: 'Você volta para a Cratera do Cisma.', sair: () => Tower.enter(99) };
   if (typeof Tower !== 'undefined' && Tower.floor >= 0) return { nome: 'a Torre do Cisma', aviso: 'Você sai pela porta da Torre.', sair: () => Tower.enter(-1) };
   return null;
@@ -2544,7 +2587,7 @@ let sairT = 0;
 function update(dt) {
   tickAlvo(); tickPerigo(dt);
   if ((sairT -= dt) <= 0) { sairT = 0.5; btnSairDG.classList.toggle('hidden', !ondeDG()); }
-  time += dt; windU.value = time; WAVES.offset.set(time * 0.012, time * 0.02);
+  time += dt; windU.value = time; Bosque.VENTO.value = time % 3600; WAVES.offset.set(time * 0.012, time * 0.02);
   updatePlayer(dt);
   // monstro muito longe (outro mapa): não pensa nem desenha (agora há mais monstros por mapa)
   for (const m of mobs) {
@@ -2567,16 +2610,13 @@ function update(dt) {
   if (typeof Quests !== 'undefined') Quests.update(dt);
   if ((ambAcc += dt) > 0.25) { ambAcc = 0; const zz = zoneOf(P.x, P.z); Audio8.ambient(zz === 'areias' || zz === 'kharum' ? 'deserto' : zz === 'torre' || zz === 'topo' || zz === 'cidadela' || zz === 'lair' ? 'torre' : zz === 'solmira' || zz === 'sitio' ? 'vila' : 'campo', (LASTDAY ? LASTDAY.night : 0) > 0.5); }
   if (P.moving && P.onGround && !P.dead && (stepAcc += dt * stats.speed() / 6.2) > 0.34) { stepAcc = 0; Audio8.step(P.x > 48); }
-  updateFx(dt); updateProjs(dt); updateMinions(dt); Tower.update(dt); Cisma.update(dt); if (typeof Valdora !== 'undefined') Valdora.update(dt); if (typeof Floresta !== 'undefined') Floresta.update(dt); if (typeof Praia !== 'undefined') Praia.update(dt); if (typeof Vale !== 'undefined') Vale.update(dt); if (typeof Cidade !== 'undefined') Cidade.update(dt); if (typeof Memorias !== 'undefined') Memorias.update(dt); if (typeof Solmira !== 'undefined' && Solmira.update) Solmira.update(dt); if (typeof Cidades !== 'undefined') Cidades.update(dt); if (typeof Festas !== 'undefined') Festas.update(dt); if (typeof Conversas !== 'undefined') Conversas.update(dt); Kvx.update(dt); decorTick(dt); Net.update(dt); if (typeof Partilha !== 'undefined') Partilha.update(dt); if (typeof Guilda !== 'undefined') Guilda.update(dt); if (typeof Grupo !== 'undefined') Grupo.update(dt); if (typeof Verme !== 'undefined') Verme.update(dt); if (typeof Mascotes !== 'undefined') Mascotes.update(dt); if (typeof Presenca !== 'undefined') Presenca.update(dt); if (typeof Jornada !== 'undefined') Jornada.update(dt); Net.tickMyBubble(dt);
+  updateFx(dt); updateProjs(dt); updateMinions(dt); Tower.update(dt); Cisma.update(dt); Campos.update(dt); if (typeof Valdora !== 'undefined') Valdora.update(dt); if (typeof Floresta !== 'undefined') Floresta.update(dt); if (typeof Praia !== 'undefined') Praia.update(dt); if (typeof Vale !== 'undefined') Vale.update(dt); if (typeof Cidade !== 'undefined') Cidade.update(dt); if (typeof Memorias !== 'undefined') Memorias.update(dt); if (typeof Solmira !== 'undefined' && Solmira.update) Solmira.update(dt); if (typeof Cidades !== 'undefined') Cidades.update(dt); if (typeof Festas !== 'undefined') Festas.update(dt); if (typeof Conversas !== 'undefined') Conversas.update(dt); Kvx.update(dt); decorTick(dt); Net.update(dt); if (typeof Partilha !== 'undefined') Partilha.update(dt); if (typeof Guilda !== 'undefined') Guilda.update(dt); if (typeof Grupo !== 'undefined') Grupo.update(dt); if (typeof Verme !== 'undefined') Verme.update(dt); if (typeof Mascotes !== 'undefined') Mascotes.update(dt); if (typeof Presenca !== 'undefined') Presenca.update(dt); if (typeof Jornada !== 'undefined') Jornada.update(dt); Net.tickMyBubble(dt);
   for (const c of corpses) { c.t -= dt; if (c.inst) c.inst.update(dt); else if (c.spr) c.spr.update(dt, { dead: true, face: c.face, fade: Math.min(1, c.t * 1.5) }); else if (c.m3) { c.m3.rotation.z = Math.min(Math.PI / 2, c.m3.rotation.z + dt * 6); } if (c.t < 0.5) c.g.position.y -= dt * 2; if (c.t <= 0) scene.remove(c.g); }
   corpses = corpses.filter(c => c.t > 0);
   for (const n of NPCS) if (n.inst) n.inst.update(dt); else if (n.spr) n.spr.update(dt, { face: Math.hypot(P.x - n.x, P.z - n.z) < 7 ? Math.atan2(P.x - n.x, P.z - n.z) : n.face0 });
+  if (typeof CeuVivo !== 'undefined' && CeuVivo) CeuVivo.update(dt);   /* 🐉 dragões, grifos, águias e gárgulas de enfeite */
+  if (typeof Povo3D !== 'undefined') Povo3D.update(dt); if (typeof Placas !== 'undefined') Placas.update(dt);   /* 🪧 o que cada um faz */
   for (const c of clouds) { c.position.x += dt * 1.2; if (c.position.x > WX + 20) c.position.x = -WX - 20; }
-  if (Math.random() < dt * 30) { // água do chafariz
-    const m = new THREE.Mesh(fxGeo.dot, new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true }));
-    m.position.set(VIL.x, FONTE_Y + 6.4, VIL.z); scene.add(m);
-    fx.push({ m, v: new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 2.8), rand(-1.2, 1.2)), life: 0.75, max: 0.75, kind: 'dot' });
-  }
   if (Math.random() < dt * 2 && smokes.length) {
     const s = smokes[irand(0, smokes.length - 1)];
     if (Math.hypot(s.x - P.x, s.z - P.z) < 60) {
@@ -2588,11 +2628,11 @@ function update(dt) {
   // o NPC desenhado fica sempre de frente para a tela (deita junto com a câmera); o ícone sobe na mesma direção,
   // senão a cabeça e a bolinha se desencontravam quando a câmera inclina ou o jogador anda em volta (pedido do Rone)
   NPC_UP.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
-  for (const n of NPCS) { const yb = (n.bangY || 2.3) + 0.35 + (n.papel ? 0.75 : 0) + Math.sin(time * 3) * 0.15, yp = (n.bangY || 2.3) + 0.25;
+  for (const n of NPCS) { const yb = (n.bangY || 2.3) + 0.35 + (n.papel ? (n.placaAlt || .5) + .25 : 0) + Math.sin(time * 3) * 0.15, yp = (n.bangY || 2.3) + (n.placaG ? .02 : 0.25);
     if (n.spr) { npcAcima(n, n.bang, yb); if (n.papel) npcAcima(n, n.papel, yp); }
     else { n.bang.position.set(0, yb, 0); if (n.papel) n.papel.position.set(0, yp, 0); }
     npcMark(n); }
-  const z = zoneOf(P.x, P.z);
+  let z = zoneOf(P.x, P.z); if (z === 'cata' && typeof Catacumba !== 'undefined' && (Catacumba.andarEm(P.x, P.z) || {}).lim) z = 'limiar';   /* a ilha tem o nome e a música dela */
   if (z !== zone) {
     zone = z; Audio8.play(Musica.de(z)); if (ARTE_CIDADE[z]) cartazCidade(z); else banner(ZONES[z].name); $('zonename').textContent = ZONES[z].name;
     log(`Você entrou em <b>${ZONES[z].name}</b>.`, 'sys');
@@ -2602,7 +2642,7 @@ function update(dt) {
   // ciclo de dia e noite (30 min por dia; dia mais longo que a noite)
   const DAY = LASTDAY = dayCycle();
   Pintura3D.NOITE.value = inTower(P.z) ? 1 : DAY.night;   /* vitrais das casas acendem de noite (e dentro das salas) */
-  sky.material.uniforms.sunDir.value.copy(DAY.sunDir); sky.material.uniforms.night.value = DAY.night;
+  sky.material.uniforms.sunDir.value.copy(DAY.sunDir); Bosque.SOL.value.copy(DAY.sunDir); sky.material.uniforms.night.value = DAY.night;
   sun.intensity = DAY.sunI; sun.color.copy(DAY.sunC); hemi.intensity = DAY.hemiI; hemi.color.copy(DAY.hemiC);
   // nos mapas de fora (Valdora, Floresta, Praia) a noite tem luar: antes o chão ficava preto e só sobravam vultos
   if (inVal(P.z) && DAY.night > 0) { hemi.intensity = Math.max(hemi.intensity, 0.42 + 0.85 * DAY.night); hemi.color.lerp(LUAR, 0.6 * DAY.night); sun.intensity = Math.max(sun.intensity, 0.55 * DAY.night); sun.color.lerp(LUAR, DAY.night); }
@@ -2616,11 +2656,19 @@ function update(dt) {
   if (inCidade(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(CID_H_, 0.95); skyMat.uniforms.top.value.lerp(CID_T, 0.95); }
   if (inMem(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(MEM_H_, 0.97); skyMat.uniforms.top.value.lerp(MEM_T, 0.97); }
   else if (inVale(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(VALE_H_, 0.9); skyMat.uniforms.top.value.lerp(VALE_T, 0.9); }
-  else if (inFlo(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(FLO_H, 0.9); skyMat.uniforms.top.value.lerp(FLO_T, 0.9); }
+  else if (inFlo(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(FLO_H, 0.97); skyMat.uniforms.top.value.lerp(FLO_T, 0.97); }
+  else if (inPraia(P.x, P.z)) { const kd = (1 - DAY.night) * Math.min(1, DAY.light * 1.1); skyMat.uniforms.horizon.value.lerp(PRAIA_H_, 0.85 * kd); skyMat.uniforms.top.value.lerp(PRAIA_T_, 0.95 * kd); if (DAY.dusk > 0) { skyMat.uniforms.horizon.value.lerp(PRAIA_PS, 0.78 * DAY.dusk); skyMat.uniforms.top.value.lerp(PRAIA_PT, 0.62 * DAY.dusk); } }   /* 24/12: céu azul de praia */
   else if (inVal(P.z) && !inPraia(P.x, P.z)) { skyMat.uniforms.horizon.value.lerp(ASH_H, 0.85); skyMat.uniforms.top.value.lerp(ASH_T, 0.85); }
   skyMat.uniforms.cisma.value = inVale(P.x, P.z) ? 1 : inFlo(P.x, P.z) ? 0.6 : inTower(P.z) || inVal(P.z) ? 0 : 0.8 * dark; skyMat.uniforms.tempo.value = time;   /* a cicatriz no céu, vista também da Floresta Morta */
+  /* 🌑 25/12 (o Rone: "era um mapa meio que sombrio e não está mais"): a Floresta Morta vive num fim de tarde sem sol. Luz fraca e fria, névoa fechada;
+     na Clareira de Lira clareia um pouco. De noite escurece menos, para o celular não ficar preto */
+  { const k = inFlo(P.x, P.z) && typeof Floresta !== 'undefined' && Floresta.escuro ? Floresta.escuro(P.x, P.z) : 0, n = 1 - 0.55 * DAY.night;
+    if (k > 0) { floFog = true; sun.intensity *= 1 - 0.68 * k * n; sun.color.lerp(FRIO_SOL, 0.8 * k); hemi.intensity *= 1 - 0.4 * k * n; hemi.color.lerp(FRIO_CEU, 0.75 * k); scene.fog.near = lerp(FOG_N, 8, k); scene.fog.far = lerp(FOG_F, TOUCH ? 74 : 92, k); }
+    else if (floFog) { floFog = false; scene.fog.near = FOG_N; scene.fog.far = FOG_F; } }
+  if (typeof Biblioteca !== 'undefined') Biblioteca.luz(hemi, sun);
+  if (typeof Devorador !== 'undefined') Devorador.ceu(skyMat.uniforms, hemi, sun);   /* 🌑 Noite Vermelha */
   if (typeof Props !== 'undefined' && Props.setNight) Props.setNight(DAY.night);
-  mountains.material.color.copy(skyMat.uniforms.horizon.value).multiplyScalar(0.5 + 0.44 * des * (1 - dark)).lerp(MOUNT_C, 0.25 * (1 - des)).lerp(SERRA_DESERTO, 0.16 * des * (1 - dark) * (1 - DAY.night)); mountains.scale.y = 1 - 0.6 * des * (1 - dark);   /* no deserto o fundo é serra avermelhada na poeira, não um paredão marrom */
+  mountains.material.color.copy(skyMat.uniforms.horizon.value).multiplyScalar(1 - 0.45 * dark).lerp(MOUNT_C, 0.10 * (1 - des)).lerp(SERRA_DESERTO, 0.16 * des * (1 - dark) * (1 - DAY.night)); mountains.scale.y = 1 - 0.6 * des * (1 - dark);   /* no deserto o fundo é serra avermelhada na poeira, não um paredão marrom */
   updateFireflies(dt, DAY.night * (1 - dark));
   scene.fog.color.copy(skyMat.uniforms.horizon.value);
   if (typeof SpriteKit !== 'undefined') SpriteKit.setLight((1 - 0.3 * dark) * (0.62 + 0.38 * DAY.light));
@@ -2631,7 +2679,8 @@ function updatePlayer(dt) {
     P.deadT -= dt;
     if (P.deadT <= 0) {
       P.dead = false; P.hp = Math.round(stats.maxHp() * 0.5); P.sp = Math.round(stats.maxSp() * 0.5);
-      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   /* nas terras do fundo, volta para a cidade de lá */
+      const h = P.voltaCastelo && typeof Castelo !== 'undefined' ? Castelo.volta() : P.voltaForte && typeof Guerra !== 'undefined' ? Guerra.volta() : P.voltaArena && typeof Arena !== 'undefined' ? Arena.volta() : typeof Carmesim !== 'undefined' && Carmesim && Carmesim.dentro() ? Carmesim.volta() : inMem(P.x, P.z) ? { x: MREF.x + 3, z: MREF.z + 7 } : inCidade(P.x, P.z) ? { x: CREF.x + 3, z: CREF.z + 7 } : homePos();   /* nas terras do fundo, volta para a cidade de lá */
+      if (P.voltaForte) { P.voltaForte = false; P.hp = stats.maxHp(); P.sp = stats.maxSp(); }
       if (P.voltaCastelo) { P.voltaCastelo = false; P.hp = stats.maxHp(); P.sp = stats.maxSp(); }   /* 22/12: esta linha estava dentro do comentário: quem morria no Duelo uma vez voltava sempre para o castelo */
       P.x = h.x; P.z = h.z; P.y = groundY(P.x, P.z);
     }
@@ -2641,7 +2690,7 @@ function updatePlayer(dt) {
   for (const k in P.buffs) { P.buffs[k].t -= dt; if (P.buffs[k].t <= 0) delete P.buffs[k]; }
   P.cast = Math.max(0, P.cast - dt * 2.5);
   P.atkCd -= dt; P.attackAnim = Math.max(0, P.attackAnim - dt * 4); P.dance = Math.max(0, P.dance - dt * 1.5);
-  P.hurtT = Math.max(0, P.hurtT - dt); P.dashCd -= dt;
+  P.hurtT = Math.max(0, P.hurtT - dt); P.dashCd -= dt; if (typeof Degraus !== 'undefined') Degraus.update(dt); if (typeof Poderes !== 'undefined') Poderes.update(dt);
 
   P.regenT += dt;
   if (P.regenT >= (P.sit ? 1 : 3)) {
@@ -2664,8 +2713,9 @@ function updatePlayer(dt) {
   let vx = 0, vz = 0;
   if ((ix || iz) && AUTO.on) autoStop('');
   if ((ix || iz) && P.caca) P.caca = null;
-  if ((ix || iz) && P.falarCom) P.falarCom = null;
-  if (P.falarCom && !dialogOpen && Math.hypot(P.falarCom.x - P.x, P.falarCom.z - P.z) < 3.2) { const n = P.falarCom; P.falarCom = null; if (AUTO.on) autoStop(''); talk(n); }
+  if ((ix || iz) && (P.falarCom || P.falarPovo)) P.falarCom = P.falarPovo = null;
+  if (P.falarPovo && !dialogOpen) { const o = P.falarPovo; if (Math.hypot(o.x - P.x, o.z - P.z) < 3 || (!AUTO.on && !P.qGo && Math.hypot(o.x - P.x, o.z - P.z) < 6)) { P.qGo = null; if (AUTO.on) autoStop(''); falaPovo(o); } }
+  if (P.falarCom && !dialogOpen && Math.hypot(P.falarCom.x - P.x, P.falarCom.z - P.z) < (P.falarCom.raio || 3) - .3) { const n = P.falarCom; P.falarCom = null; if (AUTO.on) autoStop(''); talk(n); }
   if (!ix && !iz && P.caca && !dialogOpen) {                       // PC: monstro clicado — vai até ele e ataca até cair
     const m = P.caca, d = Math.hypot(m.x - P.x, m.z - P.z);
     const limite = typeof AutoCaca !== 'undefined' && AutoCaca.on ? 140 : 45;   // na caça automática o raio pode ser grande (antes largava o bicho a 45 m, escolhia de novo e ficava parado)
@@ -2706,29 +2756,32 @@ function updatePlayer(dt) {
     vx *= sp; vz *= sp; P.moving = true;
   }
   if (P.dashT > 0) { P.dashT -= dt; vx = Math.sin(P.face) * 17; vz = Math.cos(P.face) * 17; if (Math.random() < 0.6) burst(new THREE.Vector3(P.x, P.y + 0.3, P.z), 0xffffff, 1, 1, 0.3); }
+  if (typeof Nado !== 'undefined' && Nado.ativo) { const v = Math.hypot(vx, vz); if (v > 5.2) { vx *= 5.2 / v; vz *= 5.2 / v; } P.dashT = 0; }   /* nadar é mais devagar que correr */
   const nx = P.x + vx * dt, nz = P.z + vz * dt;
   // já está DENTRO de um lugar bloqueado (beira do rio, empurrão de bicho): deixa sair andando para qualquer lado
   // (antes recusava todo passo e o AUTO da Lady Ingrid travou na margem do rio nos Campos Dourados)
-  if (!P.dead && blocked(P.x, P.z) && (!inTower(P.z) || zoneOf(P.x, P.z) === 'casa')) {   /* em casa também: o móvel novo pode cair em cima de você */ const f = pontoLivre(P.x, P.z); if (f) { P.x += (f.x - P.x) * Math.min(1, dt * 8); P.z += (f.z - P.z) * Math.min(1, dt * 8); } }
+  const alto = typeof Ninho !== 'undefined' && Ninho && Ninho.ar(dt, vx, vz);
+  if (alto) { /* quem manda é o ninho.js */ } else if (!P.dead && blocked(P.x, P.z) && (!inTower(P.z) || zoneOf(P.x, P.z) === 'casa' || (typeof Catacumba !== 'undefined' && Catacumba.atual >= 0 && P.y > -0.5))) {   /* em casa também: o móvel novo pode cair em cima de você */ const f = pontoLivre(P.x, P.z); if (f) { P.x += (f.x - P.x) * Math.min(1, dt * 8); P.z += (f.z - P.z) * Math.min(1, dt * 8); } }
   else { if (!blocked(nx, P.z)) P.x = nx; if (!blocked(P.x, nz)) P.z = nz; }
   const gy = pisoY(P.x, P.z);
+  if (alto) { } else if (typeof Nado !== 'undefined' && Nado.passo(dt, vx, vz)) { /* água funda: quem manda é o nado (nado.js) */ } else {
   P.vy -= 20 * dt; P.y += P.vy * dt;
-  if (P.y <= gy) { P.y = gy; P.vy = 0; P.onGround = true; } else P.onGround = P.y - gy < 0.05;
+  if (P.y <= gy) { P.y = gy; P.vy = 0; P.onGround = true; } else P.onGround = P.y - gy < 0.05; }
   if (Object.keys(P.buffs).length && Math.random() < 0.2) burst(new THREE.Vector3(P.x, P.y + rand(0.3, 1.5), P.z), CLS().colors.accent, 1, 0.8, 0.5);
 
-  for (const d of drops) if (d.t > DROP_ESPERA && Math.hypot(d.x - P.x, d.z - P.z) < 1.3) {
+  for (const d of drops) if (!P.noAr && d.t > DROP_ESPERA && Math.hypot(d.x - P.x, d.z - P.z) < 1.3) {
     d.taken = true; scene.remove(d.m);
     if (d.id === 'zeny') { P.zeny += d.n; Audio8.sfx('coin'); floater(d.x, P.y + 1.5, d.z, `+${d.n} cr`, 'zeny'); }
-    else { P.inv[d.id] = (P.inv[d.id] || 0) + d.n; Audio8.sfx((ITEMS[d.id].rar || 0) >= 3 || /^carta_/.test(d.id) ? 'raro' : 'pick'); floater(P.x, P.y + 2.2 + (pegouN++ % 3) * 0.45, P.z, `+${ITEMS[d.id].ic || '📦'} ${ITEMS[d.id].name}`, 'item'); if (!(typeof Vida !== 'undefined' && Vida.pickMsg(d.id, d.n))) log(`Você pegou <b>${ITEMS[d.id].name}</b>.`, 'item'); buildHotbar(); }
+    else { P.inv[d.id] = (P.inv[d.id] || 0) + d.n; if (typeof d.id === 'string' && d.id.startsWith('mestre_') && typeof CartasPoder !== 'undefined' && CartasPoder) CartasPoder.ganhou(d.id); Audio8.sfx((ITEMS[d.id].rar || 0) >= 3 || /^carta_/.test(d.id) ? 'raro' : 'pick'); floater(P.x, P.y + 2.2 + (pegouN++ % 3) * 0.45, P.z, `+${ITEMS[d.id].ic || '📦'} ${ITEMS[d.id].name}`, 'item'); if (!(typeof Vida !== 'undefined' && Vida.pickMsg(d.id, d.n))) log(`Você pegou <b>${ITEMS[d.id].name}</b>.`, 'item'); buildHotbar(); }
   }
   drops = drops.filter(d => !d.taken);
   checkGrave();
 
   nearNpc = null;
-  for (const n of NPCS) if (Math.hypot(n.x - P.x, n.z - P.z) < 3) nearNpc = n;
+  if (!P.noAr) for (const n of NPCS) if (Math.hypot(n.x - P.x, n.z - P.z) < (n.raio || 3)) nearNpc = n;
   // quadro de caça mais perto que o NPC: fica com o quadro (antes o NPC do lado "roubava" o toque)
   if (nearNpc && typeof Quests !== 'undefined' && Quests.quadroPerto && Quests.quadroPerto() < Math.hypot(nearNpc.x - P.x, nearNpc.z - P.z)) nearNpc = null;
-  const pr = $('prompt');
+  const pr = $('prompt'); if (!pr.dataset.on) { pr.dataset.on = 1; pr.style.pointerEvents = 'auto'; pr.style.cursor = 'pointer'; pr.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (dialogOpen || P.dead) return; if (nearNpc) talk(nearNpc); else if (nearUse) nearUse.fn(); }); }   /* o aviso "Falar com" também é botão: antes tapava o clique */
   nearUse = !nearNpc ? ((typeof Livros !== 'undefined' && Livros.nearest()) || (typeof Ranking !== 'undefined' && Ranking.nearest()) || (typeof Eventos !== 'undefined' && Eventos.nearest()) || (typeof Praia !== 'undefined' && Praia.nearest()) || (typeof Memorias !== 'undefined' && Memorias.nearest()) || (typeof Tower !== 'undefined' && Tower.nearest && Tower.nearest()) || (typeof Casa !== 'undefined' && Casa.nearest()) || (typeof Comodos !== 'undefined' && Comodos.nearest()) || (typeof Castelo !== 'undefined' && Castelo.nearest()) || (typeof Vida !== 'undefined' && Vida.nearest()) || (typeof Mascotes !== 'undefined' && Mascotes.nearest()) || (typeof Quests !== 'undefined' && Quests.nearest()) || null) : null;
   if (nearNpc && !dialogOpen) { pr.innerHTML = typeof Controle !== 'undefined' && Controle.ligado ? `🎮 <b>[A]</b> Falar com ${nearNpc.name}` : TOUCH ? `Toque 💬 para falar com ${nearNpc.name}` : `<b>[F]</b> Falar com ${nearNpc.name}`; pr.classList.remove('hidden'); }
   else if (nearUse && !dialogOpen) { pr.innerHTML = typeof Controle !== 'undefined' && Controle.ligado ? `🎮 <b>[A]</b> ${nearUse.label}` : TOUCH ? `Toque 💬: ${nearUse.label}` : `<b>[F]</b> ${nearUse.label}`; pr.classList.remove('hidden'); }
@@ -2785,7 +2838,7 @@ function updateMob(m, dt) {
   }
   if (m.dot) {
     m.dot.t -= dt; m.dot.acc += dt;
-    if (m.dot.acc >= 1) { m.dot.acc = 0; const d = Math.max(1, Math.round(m.dot.dps)); if (m.nid && typeof Partilha !== 'undefined') { Partilha.dano(m, d); m.hp = Math.max(1, m.hp - d); } else m.hp -= d; floater(m.x, groundY(m.x, m.z) + m.model.h, m.z, d, 'poison'); burst(new THREE.Vector3(m.x, groundY(m.x, m.z) + 0.6, m.z), 0x7dff4a, 4, 1.5, 0.5); if (m.hp <= 0) { killMob(m); return; } }
+    if (m.dot.acc >= 1) { m.dot.acc = 0; let d = Math.max(1, Math.round(m.dot.dps)); if (typeof Mascotes !== 'undefined' && Mascotes.cap) d = Mascotes.segura(m, d); if (d > 0) { if (m.nid && typeof Partilha !== 'undefined') { Partilha.dano(m, d); m.hp = Math.max(1, m.hp - d); } else m.hp -= d; floater(m.x, groundY(m.x, m.z) + m.model.h, m.z, d, 'poison'); burst(new THREE.Vector3(m.x, groundY(m.x, m.z) + 0.6, m.z), 0x7dff4a, 4, 1.5, 0.5); if (m.hp <= 0) { killMob(m); return; } } }
     if (m.dot && m.dot.t <= 0) m.dot = null;
   }
   m.flash = Math.max(0, m.flash - dt); m.atkCd -= dt; m.moving = false; m.swing = Math.max(0, (m.swing || 0) - dt * 2);
@@ -2798,7 +2851,7 @@ function updateMob(m, dt) {
   if (m.type === 'kravenox') Kvx.ai(m, dt);
   else if (m.type === 'vermeColosso' && typeof Verme !== 'undefined') Verme.ai(m, dt);
   // chefe e mini-chefe que ficam presos (ex.: Primeiro Guardião na entrada da ponte) pulam até o jogador em vez de parar de atacar
-  if ((m.d.boss || m.d.mini || time - (m.lastHit || -99) < 6) && !m.d.world && !m.invul && !m.morrendo && !P.dead && m.type !== 'kravenox' && m.type !== 'vermeColosso' && !(m.nid && typeof Partilha !== 'undefined' && !Partilha.meu(m)) && !(typeof naCidadeXZ === 'function' && naCidadeXZ(P.x, P.z))) {   // comum apanhando e preso também salta (pedido do Balhuk)
+  if ((m.d.boss || m.d.mini || time - (m.lastHit || -99) < 6) && !m.d.world && !m.invul && !m.morrendo && !P.dead && !m.aj && m.type !== 'kravenox' && m.type !== 'vermeColosso' && !(m.nid && typeof Partilha !== 'undefined' && !Partilha.meu(m)) && !(typeof naCidadeXZ === 'function' && naCidadeXZ(P.x, P.z))) {   // comum apanhando e preso também salta (pedido do Balhuk)
     const dP = Math.hypot(m.x - P.x, m.z - P.z);
     // "preso" = a cada 1 s, não chegou nem meio metro mais perto (empurrão dos vizinhos não conta)
     if (!(m.state === 'chase' && !(m.stun > 0) && dP < 25 && dP > (m.d.rad || 1.6) + 3.5)) { m.presoT = 0; m.chkD = dP; m.chkT = 0; }
@@ -2816,8 +2869,8 @@ function updateMob(m, dt) {
   else if (m.stun > 0) m.stun -= dt;
   else {
     const dP = Math.hypot(m.x - P.x, m.z - P.z);
-    if (m.state !== 'chase' && m.state !== 'return' && m.d.aggro && dP < m.d.aggro && !P.dead) { m.state = 'chase'; Som.bicho(m, 'ataca'); }   /* voltando para casa não volta a perseguir: antes ia e voltava no mesmo quadro, ficava parado com 'Desviou' sem fim (Rone 08/12) */
-    const reach = m.d.boss ? 4.2 : 1.6;
+    if (m.state !== 'chase' && m.state !== 'return' && m.d.aggro && dP < m.d.aggro && !P.dead && !P.visita && !P.noAr) { m.state = 'chase'; Som.bicho(m, 'ataca'); }   /* voltando para casa não volta a perseguir: antes ia e voltava no mesmo quadro, ficava parado com 'Desviou' sem fim (Rone 08/12) */
+    const reach = (m.d.boss ? 4.2 : 1.6) + (m.esc ? m.d.rad : 0), aj = typeof Bots !== 'undefined' && Bots.dentro && m.state === 'chase' ? Bots.alvoDe(m) : null;   /* 🤖 este está atrás de um bot do grupo */ if (!aj) m.aj = null;
     if (m.state === 'chase') {
       // longe demais de casa: volta (e se cura um pouco). Na Torre o salão é fechado: ninguém foge, ninguém se cura.
       // Também não se cura se acabou de apanhar (antes o chefe que saltava longe voltava a encher a vida a cada golpe).
@@ -2825,6 +2878,7 @@ function updateMob(m, dt) {
       const naCidade = m.towerFloor === undefined && !m.invasor && (naCidadeXZ(P.x, P.z) || naCidadeXZ(m.x, m.z));   // ...mas nunca entra em cidade
       const longeCasa = m.towerFloor === undefined && !brigando && Math.hypot(m.x - m.sx, m.z - m.sz) > (m.d.field ? 70 : 32);
       if (P.dead || naCidade || longeCasa) { m.state = 'return'; if (time - (m.voltaT || -99) > 12) { m.voltaT = time; m.retT = 0; } m.esquiva = longeCasa;   /* o tempo da volta não zera a cada ida e vinda */   /* só desvia quem foi puxado longe de casa (o abuso do Balhuk); na beira da cidade ficava 'Desviou' sem parar e travava o AUTO (pedido do Rone, 04/12) */ if (time - (m.lastHit || -99) > 6) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.25); if (m.nid && typeof Partilha !== 'undefined') Partilha.cura(m); } }
+      else if (aj) { if (Math.hypot(m.x - aj.x, m.z - aj.z) > reach) stepMob(m, aj.x, aj.z, m.d.speed * 1.3, dt); else { m.face = Math.atan2(aj.x - m.x, aj.z - m.z); if (m.atkCd <= 0) { m.atkCd = 1.6; m.swing = 1; Som.bicho(m, 'ataca'); Bots.apanha(aj, m); } } }
       else if (dP > reach) stepMob(m, P.x, P.z, m.d.speed * 1.3, dt);
       else {
         m.face = Math.atan2(P.x - m.x, P.z - m.z);
@@ -2856,8 +2910,8 @@ function updateMob(m, dt) {
   g.rotation.y += df * Math.min(1, dt * 8);
   if (m.stun <= 0 || m.model.spr) m.model.anim(m, time); else g.rotation.z = Math.sin(time * 8) * 0.1;
   if (m.stun <= 0) g.rotation.z = 0;
-  const em = m.flash > 0 ? 0xffffff : 0x000000;
-  for (const mt of m.model.mats) mt.emissive.setHex(m.flash > 0 ? em : (mt.userData.em || 0));   // brilho próprio (ex.: Kravenox) volta depois do golpe
+  if (m.flash > 0 && !(m.fT > time)) { m.fT = time + 0.3; m.fA = time + 0.08; }   /* 25/12: pisca a cada golpe, sem ficar aceso o tempo todo */
+  const aceso = m.fA > time; for (const mt of m.model.mats) mt.emissive.setHex(aceso ? 0xffffff : (mt.userData.em || 0));   // brilho próprio (ex.: Kravenox) volta depois do golpe
 }
 // andar suave de quem vem pela rede (outros jogadores e bichos de outro dono). Pedido do Rone: "andam muito mal".
 // Antes corria até o ponto novo e freava (aos trancos, ~7 vezes por segundo); agora anda em velocidade constante,
@@ -2931,7 +2985,8 @@ function animateSprite(dt) {
   lyra.position.set(P.x, P.y, P.z); lyra.rotation.y = P.face;
   const mont = !!P.montado && typeof Montaria !== 'undefined';
   if (mont) Montaria.update(dt); else if (typeof Montaria !== 'undefined') Montaria.update(dt);
-  L.sprite.update(dt, { face: P.face, moving: P.moving && P.onGround && !mont, jump: mont ? Montaria.SELA : 0, atk: Math.max(P.attackAnim, P.cast), dead: P.dead, flash: P.hurtT > 0, fury: !!P.buffs.furia, sit: P.sit || mont, dourado: typeof Cos !== 'undefined' && Cos.nivelIrmandade ? Cos.nivelIrmandade() : 0, traje: typeof Loja !== 'undefined' && Loja.meu() ? Loja.brilhoDe(Loja.meu()) : typeof Trajes !== 'undefined' ? Trajes.cor() : 0, trajeK: typeof Loja !== 'undefined' && Loja.meu() ? 0.24 : typeof Trajes !== 'undefined' ? Trajes.forca() : 0, skin: (typeof Loja !== 'undefined' && Loja.fxDe(Loja.meu())) || ((P.tier || 0) >= 3 ? FX_QUARTA[P.cls] || FX_QUARTA.erya : null), gy: (running ? groundY(P.x, P.z) : P.y) - P.y });
+  const nd = typeof Nado !== 'undefined' && Nado.ativo;
+  L.sprite.update(dt, { nada: nd ? Nado.S.ang : undefined, vel: stats.speed(), face: P.face, moving: nd ? Nado.S.mexe : P.moving && P.onGround && !mont, jump: mont ? Montaria.altura(Montaria.minha) : P.flutua || 0, plana: P.planaT > 0, atk: Math.max(P.attackAnim, P.cast), gorro: typeof Chapeus !== 'undefined' ? Chapeus.visual() : null, dead: P.dead, flash: P.hurtT > 0, fury: !!P.buffs.furia, sit: P.sit || mont, gesto: typeof Gestos !== 'undefined' && !mont ? Gestos.meu() : null, dourado: typeof Cos !== 'undefined' && Cos.nivelIrmandade ? Cos.nivelIrmandade() : 0, traje: typeof Loja !== 'undefined' && Loja.meu() ? Loja.brilhoDe(Loja.meu()) : typeof Trajes !== 'undefined' ? Trajes.cor() : 0, trajeK: typeof Loja !== 'undefined' && Loja.meu() ? 0.24 : typeof Trajes !== 'undefined' ? Trajes.forca() : 0, skin: (typeof Loja !== 'undefined' && Loja.fxDe(Loja.meu())) || ((P.tier || 0) >= 3 && !L.sprite.forma3d ? FX_QUARTA[P.cls] || FX_QUARTA.erya : null), gy: (running ? groundY(P.x, P.z) : P.y) - P.y });
   lyra.visible = true;
 }
 function animateModel(dt) {
@@ -2970,36 +3025,41 @@ function brilhoArco(m, base = 0.45, vel = 2) {
 }
 let TREMOR = 0;                                                   // tremor da tela (golpes grandes)
 function updateCamera(dt) {
-  if (window.VR_ATIVO && typeof VR !== 'undefined') { VR.cameraVR(); return; }   // 🥽 câmera maquete
-  if (typeof Ferraria !== 'undefined' && Ferraria.filmando()) return;             /* o refino é filmado na bigorna */
+  if (window.VR_ATIVO && typeof VR !== 'undefined') { TREMOR = Math.max(0, TREMOR - dt); VR.cameraVR(); return; }   // 🥽 câmera maquete
+  if (typeof Ferraria !== 'undefined' && Ferraria.filmando()) { TREMOR = Math.max(0, TREMOR - dt); return; }   /* o refino é filmado na bigorna. O tremor do golpe acaba aqui também: até a 482 ele só diminuía na câmera normal, e a tela tremia a cena inteira */
   const big = inTower(P.z) && (Tower.floor === TOP || Tower.floor === AB_FUNDO);                   // topo da torre: câmera para o gigante
   camS.pitch = clamp(camS.pitch, -0.45, 1.25);   /* dá para olhar de baixo para cima (antes parava em 0,08) */
   camS.dist = clamp(camS.dist, big ? 10 : 3, big ? 40 : TOUCH ? 22 : 32);   /* 22/12: o limite estava dentro do comentário: a roda do mouse passava por dentro do herói ou ia até sumir */
   // a câmera nunca gira sozinha: só quem joga vira a câmera (antes ela se alinhava nas escadarias da Torre e trocava a direção do joystick)
-  const tx = P.x, ty = P.y + (big ? 4.5 : 1.3), tz = P.z;
-  camS.x = lerp(camS.x, tx, Math.min(1, dt * 10)); camS.y = lerp(camS.y, ty, Math.min(1, dt * 10)); camS.z = lerp(camS.z, tz, Math.min(1, dt * 10));
+  /* 25/12: chefe colossal (mais de 8 m) em luta: a câmera recua e sobe aos poucos, para caber o bicho e o herói */
+  if ((camS.colT = (camS.colT || 0) - dt) <= 0) { camS.colT = 0.4; camS.colA = !big && mobs.some(m => !m.dead && m.state === 'chase' && ((m.model && m.model.h) || 0) * (m.esc || 1) > 8 && Math.hypot(m.x - P.x, m.z - P.z) < 26) ? 1 : 0; }
+  camS.col = lerp(camS.col || 0, camS.colA || 0, Math.min(1, dt * 1.2)); const alt10 = typeof Ninho !== 'undefined' && Ninho ? Ninho.N.k : 0, longe = camS.dist * (1 + 0.95 * camS.col + 0.55 * alt10);
+  const tx = P.x, ty = P.y + (big ? 4.5 : 1.3) + 3 * camS.col + 1.4 * alt10, tz = P.z;
+  camS.x = lerp(camS.x, tx, Math.min(1, dt * 10)); camS.y = lerp(camS.y, ty + (camS.sobe || 0), Math.min(1, dt * 10));   /* sobe: a cena da evolução baixa a mira para o herói ficar mais alto na tela */ camS.z = lerp(camS.z, tz, Math.min(1, dt * 10));
   // aproxima a câmera quando uma árvore/casa fica entre ela e o personagem
   const dx = Math.sin(camS.yaw) * Math.cos(camS.pitch), dy = Math.sin(camS.pitch), dz = Math.cos(camS.yaw) * Math.cos(camS.pitch);
-  let want = camS.dist; const templo = P.z < -813 && P.z > -870 && inFlo(P.x, P.z) && typeof Floresta !== 'undefined' && Floresta.out;   /* no Templo da Primeira Raiz a câmera não atravessa a parede */
+  let want = longe; const templo = P.z < -813 && P.z > -870 && inFlo(P.x, P.z) && typeof Floresta !== 'undefined' && Floresta.out;   /* no Templo da Primeira Raiz a câmera não atravessa a parede */
   for (let k = 1; k <= 16; k++) {
-    const d = camS.dist * k / 16, x = camS.x + dx * d, z = camS.z + dz * d, y = camS.y + dy * d;
-    if (templo && z < -813.5 && (templo(x, z, 0.12) || y > (Math.hypot(x - FHALL.x, z - FHALL.z) < 14.5 ? 11 : 4.6))) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }
+    const d = longe * k / 16, x = camS.x + dx * d, z = camS.z + dz * d, y = camS.y + dy * d;
+    if (templo && z < -813.5 && (templo(x, z, 0.12) || y > (Math.hypot(x - FHALL.x, z - FHALL.z) < 14.5 ? 11 : 4.6))) { want = Math.max(1.6, longe * (k - 1) / 16); break; }
     const l = OB.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
-    if (l && y < groundY(x, z) + 5 && !(inTower(P.z) && zoneOf(P.x, P.z) === 'castelo') && l.some(o => o.r > 2 && Math.hypot(x - o.x, z - o.z) < o.r + 0.8)) { want = Math.max(2.2, camS.dist * (k - 1) / 16); break; }
-    if (inTower(camS.z) && zoneOf(camS.x, camS.z) !== 'castelo') { const fc = floorAt(x, z); if (!fc || (!fc.lim && Math.hypot(x - fc.x, z - fc.z) > fc.r - (fc.casa ? 1 : 0.4)) || (fc.casa && typeof ALT_CASA !== 'undefined' && y > (fc.y || 0) + ALT_CASA - 0.5)) {   // na casa a câmera fica embaixo do teto
-      want = Math.max(1.4, camS.dist * (k - 1) / 16); break; } }
-    if (typeof Castelo !== 'undefined' && Castelo.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }
-    if (z > 1500 && typeof Catacumba !== 'undefined' && Catacumba.camFora(x, z, y)) { want = Math.max(1.6, camS.dist * (k - 1) / 16); break; }   // 💀 nas Catacumbas a câmera não entra na parede nem no teto   // 🏰 dentro do castelo a câmera não atravessa parede nem teto   // só a parede da Torre aproxima a câmera (corrimão e pilar não)
+    if (l && y < groundY(x, z) + 5 && !(inTower(P.z) && zoneOf(P.x, P.z) === 'castelo') && l.some(o => o.r > 2 && Math.hypot(x - o.x, z - o.z) < o.r + 0.8)) { want = Math.max(2.2, longe * (k - 1) / 16); break; }
+    if (inTower(camS.z) && zoneOf(camS.x, camS.z) !== 'castelo') { const fc = floorAt(x, z); if (!fc || (fc.casa ? casaFora(fc, x, z, 0.15) || y > (fc.y || 0) + casaTeto(fc, x, z) : !fc.cata && Math.hypot(x - fc.x, z - fc.z) > fc.r - 0.4)) {   // na casa a câmera fica embaixo do teto
+      want = Math.max(1.4, longe * (k - 1) / 16); break; } }
+    if (typeof Castelo !== 'undefined' && Castelo.camFora(x, z, y)) { want = Math.max(1.6, longe * (k - 1) / 16); break; }
+    if (z > 640 && z < 960 && x > 3600 && typeof Carmesim !== 'undefined' && Carmesim && Carmesim.S.camFora && Carmesim.S.camFora(x, z, y)) { want = Math.max(2.4, longe * (k - 1) / 16); break; }   /* na invasão da fortaleza a câmera não entra no muro (carmesim_invasao.js) */
+    if (z > 1500 && typeof Catacumba !== 'undefined' && Catacumba.camFora(x, z, y)) { want = Math.max(1.6, longe * (k - 1) / 16); break; }   // 💀 nas Catacumbas a câmera não entra na parede nem no teto   // 🏰 dentro do castelo a câmera não atravessa parede nem teto   // só a parede da Torre aproxima a câmera (corrimão e pilar não)
   }
   camS.cur = lerp(camS.cur ?? want, want, Math.min(1, dt * (want < (camS.cur ?? want) ? 20 : 2.5)));
   const cx = camS.x + dx * camS.cur, cz = camS.z + dz * camS.cur;
   let cy = camS.y + dy * camS.cur;
   cy = Math.max(cy, (inTower(cz) ? groundY(camS.x, camS.z) : height(cx, cz)) + 0.6);
+  if (typeof Nado !== 'undefined' && Nado.ativo) cy = Nado.camera(cy);
   camera.position.set(cx, cy, cz);
   camera.lookAt(camS.x, camS.y, camS.z);
   verPorTras(dt);
   if (TREMOR > 0) { TREMOR = Math.max(0, TREMOR - dt); const k = Math.min(1, TREMOR) * 0.5; camera.position.x += rand(-k, k); camera.position.y += rand(-k, k); camera.position.z += rand(-k, k); }   // tremor dos golpes grandes do Kravenox
-  hideTreesBetween(cx, cz, camS.x, camS.z, cy, camS.y);
+  refreshTrees();   /* folha e galho na frente do herói somem no próprio material (verHeroi) */
   sun.position.set(P.x + SUN_OFF.x, P.y + SUN_OFF.y, P.z + SUN_OFF.z); sun.target.position.set(P.x, P.y, P.z);
 }
 
@@ -3027,18 +3087,18 @@ function updateLabels() {
   $('pname').style.transform = `translate(${ps.x | 0}px,${ps.y | 0}px) translate(-50%,-100%)`;
   // o seu nome igual ao dos outros (pedido da Lady Ingrid): [guilda] nome, nível, classe e título
   { const G = typeof Guilda !== 'undefined' && Guilda.pres ? Guilda.pres() : {}, el = $('pname'), cor = el.querySelector('span') ? el.querySelector('span').style.color : '';
-    const tit = P.title ? ` · « ${P.title} »` : '', h = [G.gt, P.name, P.lv, tierName(), tit, cor].join('|');
-    if (el.dataset.meu !== h) { el.dataset.meu = h; el.innerHTML = `<span style="${cor ? 'color:' + cor : ''}">${G.gt ? `<em class="gtag aliada">[${G.gt}]</em> ` : ''}${P.name}</span> <span class="lv">Nv ${P.lv}</span><small>${tierName()}${tit}</small>`; } }
+    const tt = typeof Cos !== 'undefined' ? Cos.titulo() : P.title ? `« ${P.title} »` : '', tit = tt ? ' · ' + tt : '', rk = typeof Livro !== 'undefined' && Livro ? Livro.selo(Livro.rank()) : '', h = [rk, G.gt, P.name, P.lv, tierName(), tit, cor].join('|');
+    if (el.dataset.meu !== h) { el.dataset.meu = h; el.innerHTML = `<span style="${cor ? 'color:' + cor : ''}">${G.gt ? `<em class="gtag aliada">[${G.gt}]</em> ` : ''}${rk}<span class="nr-n">${P.name}</span></span> <span class="lv">Nv ${P.lv}</span><small>${tierName()}${tit}</small>`; } if (typeof NomesRaros !== 'undefined') NomesRaros.noMeu(); }
 }
 function updateHUD() {
-  $('btn-stat').classList.toggle('badge', P.statPts > 0); $('btn-skill').classList.toggle('badge', P.skillPts > 0);
+  const pontoLivre = typeof Atributos !== 'undefined' ? Atributos.falta() : P.statPts > 0; $('btn-stat').classList.toggle('badge', pontoLivre); $('btn-skill').classList.toggle('badge', P.skillPts > 0);
   const mh = stats.maxHp(), ms = stats.maxSp(), need = xpNeed(P.lv);
   $('st-name').textContent = P.name;
   $('st-lv').textContent = `${tierName()} · Nv ${P.lv}`;
   $('hpbar').style.width = (P.hp / mh * 100) + '%'; $('spbar').style.width = (P.sp / ms * 100) + '%'; $('xpbar').style.width = (P.xp / need * 100) + '%';
   $('hptxt').textContent = `${Math.ceil(P.hp)} / ${mh}`; $('sptxt').textContent = `${Math.floor(P.sp)} / ${ms}`; $('xptxt').textContent = `${(P.xp / need * 100).toFixed(1)}%`;
   $('zeny').textContent = P.zeny.toLocaleString('pt-BR');
-  $('btn-stat').classList.toggle('alert', P.statPts > 0);
+  $('btn-stat').classList.toggle('alert', pontoLivre);
   $('btn-skill').classList.toggle('alert', SKILLS.some((s, i) => canLearn(i)));
   if (!$('skillwin').classList.contains('hidden')) renderSkills();
   document.querySelectorAll('.slot[data-skill]').forEach(el => {
@@ -3059,11 +3119,11 @@ function updateHUD() {
   const qt = questTarget(), qd = qt ? Math.round(Math.hypot(qt.x - P.x, qt.z - P.z)) : 0;
   const qh = q ? `<div class="wt">📜 Missão</div><div class="wb">${q.txt}<br><b>${Math.min(P.qcount, q.n)} / ${q.n}</b>${P.qcount >= q.n ? ' — fale com a Mestra Odete' : ''}${qt && qd > 5 ? `<br><span class="qd">📍 ${qd} m · siga a seta dourada</span>` : ''}</div>` : '';
   const ui = P.ui || {};
-  const qh2 = (ui.quest && typeof Evo !== 'undefined' && Evo.active ? Evo.html() : '') + (typeof Quests !== 'undefined' ? Quests.html(!ui.quest) : qh) || `<div class="wt">📜 Missões</div><div class="wb">Todas concluídas!</div>`;
+  const qh2 = (typeof Quests !== 'undefined' ? Quests.html(!ui.quest) : qh) || `<div class="wt">📜 Missões</div><div class="wb">Todas concluídas!</div>`;
   const dsf = (typeof Grupo !== 'undefined' ? Grupo.html() : '') + (typeof Desafios !== 'undefined' && Desafios.painel ? Desafios.painel() : '');                // etapa dos amigos/desafios que você está caçando
   const qh3 = dsf ? (qh2.endsWith('</div></div>') ? qh2.slice(0, -6) + dsf + '</div>' : qh2 + `<div class="wb">${dsf}</div>`) : qh2;
   if ($('quest').dataset.h !== qh3) { $('quest').innerHTML = qh3; $('quest').dataset.h = qh3; }
-  if (!$('quest').dataset.on) { $('quest').dataset.on = 1; $('quest').addEventListener('pointerdown', e => { if (e.target.closest('[data-grupo]') && typeof Grupo !== 'undefined') { Grupo.painel(); return; } if (e.target.closest('[data-dsf]') && typeof Desafios !== 'undefined') { Desafios.abrirFoco(); return; } if (e.target.closest('[data-qgo]')) { if (AUTO.on) autoStop('🚶 Parou.'); else autoStart(); $('quest').dataset.h = ''; return; } if (e.target.closest('.wt, .qmore') && typeof Quests !== 'undefined') { Audio8.sfx('click'); Quests.journal(); return; } const t = e.target.closest('[data-q]'); if (t && typeof Quests !== 'undefined') { const same = P.qFocus === t.dataset.q; if (same && AUTO.on) autoStop('🚶 Parou.'); else { if (!same) Quests.follow(t.dataset.q); else Audio8.sfx('click'); P.qFocus = t.dataset.q; autoStart(); } $('quest').dataset.h = ''; } }); }
+  if (!$('quest').dataset.on) { $('quest').dataset.on = 1; $('quest').addEventListener('pointerdown', e => { if (e.target.closest('[data-grupo]') && typeof Grupo !== 'undefined') { Grupo.painel(); return; } { const ev = e.target.closest('[data-evo]'); if (ev && typeof Quests !== 'undefined') { Quests.evoVai(ev.dataset.evo); $('quest').dataset.h = ''; return; } } if (e.target.closest('[data-dsf]') && typeof Desafios !== 'undefined') { Desafios.abrirFoco(); return; } if (e.target.closest('[data-qgo]')) { if (AUTO.on) autoStop('🚶 Parou.'); else autoStart(); $('quest').dataset.h = ''; return; } if (e.target.closest('.wt, .qmore') && typeof Quests !== 'undefined') { Audio8.sfx('click'); Quests.journal(); return; } const t = e.target.closest('[data-q]'); if (t && typeof Quests !== 'undefined') { const same = P.qFocus === t.dataset.q; if (same && AUTO.on) autoStop('🚶 Parou.'); else Quests.quadroVai(t.dataset.q); $('quest').dataset.h = ''; } }); }
   if (!$('statwin').classList.contains('hidden')) renderStats();
 }
 // indicador de ritmo
@@ -3095,36 +3155,18 @@ function drawBeat() {
 // minimapa
 const mm = $('minimap'), mg = mm.getContext('2d');
 mm.addEventListener('click', e => { e.stopPropagation(); Audio8.sfx('click'); fecharJanelas('bigmap'); BigMap.show(); });
-const mmBase = document.createElement('canvas'); mmBase.width = mm.width; mmBase.height = mm.height;
-{
-  const x = mmBase.getContext('2d'), c = new THREE.Color();
-  for (let j = 0; j < mm.height; j++) for (let i = 0; i < mm.width; i++) {
-    const wx = (i / mm.width) * WX * 2 - WX, wz = (j / mm.height) * WZ * 2 - WZ;
-    const y = height(wx, wz);
-    groundColor(wx, wz, y, c); if (isWater(wx, wz)) c.set(0x3f94e0);
-    x.fillStyle = '#' + c.getHexString(); x.fillRect(i, j, 1, 1);
-  }
-}
+/* o desenho do minimapa está em mapas.js (fotos de cima de cada mapa e a planta dos andares) */
 // ---------------------------------------------------------------- mapa grande (toque no minimapa)
 const BigMap = (() => {
-  let open = false, base = null, box = null, cv = null, g = null, view = null, vm = null;   // vm: lugar aberto no mapa (null = onde a pessoa está)   // view: null = reino inteiro; senão a cidade aberta
+  let open = false, box = null, cv = null, g = null, fundoEl = null, euEl = null, view = null, vm = null;   // vm: lugar aberto no mapa (null = onde a pessoa está)   // view: null = reino inteiro; senão a cidade aberta
   const PLACES = [[VIL, 'Vila de Solmira'], [FARM, 'Sítio'], [OAS, 'Oásis de Kharum'], [CIT, 'Cidadela do Cisma'], [TOWER, 'Torre do Cisma'], [LAIR, 'Cratera do Cisma ↓ Abismo'], [RUIN, 'Ruínas'], [VGATE_R, 'Passagem do Norte ↑']];
   const CITIES = [{ c: VIL, z: 'solmira', n: 'Vila de Solmira', R: 32 }, { c: OAS, z: 'kharum', n: 'Oásis de Kharum', R: 36 }, { c: CIT, z: 'cidadela', n: 'Cidadela do Cisma', R: 34 }, { c: FARM, z: 'sitio', n: 'Sítio de Solmira', R: 24 }];
-  const ICON = { guerra: '🏰', arena: '⚔️', templo: '🏛️', cartas: '🃏', master: '📘', healer: '✚', shop: '🛒', guard: '🛡️', watch: '👁️', elder: '🧓', farm: '🌾', smith: '⚒️', warp: '🧭' };
-  function build() {
-    if (base) return;
-    const W = WX * 2, H = WZ * 2; base = document.createElement('canvas'); base.width = W; base.height = H;
-    const x = base.getContext('2d'), img = x.createImageData(W, H), c = new THREE.Color();
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const wx = i - WX + 0.5, wz = j - WZ + 0.5; groundColor(wx, wz, height(wx, wz), c); if (isWater(wx, wz)) c.set(0x3f94e0);
-      if (onBridge(wx, wz)) c.set(0x8a6a48);
-      const o = (j * W + i) * 4; img.data[o] = c.r * 255; img.data[o + 1] = c.g * 255; img.data[o + 2] = c.b * 255; img.data[o + 3] = 255;
-    }
-    x.putImageData(img, 0, 0);
-  }
   // área mostrada (em coordenadas do mundo)
   const area = () => { if (view) return { x0: view.c.x - view.R * 1.6, z0: view.c.z - view.R, w: view.R * 3.2, h: view.R * 2 }; const M = vmMap(); return { x0: M.x0, z0: M.z0, w: M.w, h: M.h }; };
-  const vmMap = () => (vm && mapaReg(vm)) || curMap();
+  /* o Limiar também tem mapa (25/12): a ilha com as portas das masmorras e, na lista ao lado, para onde ir */
+  const noLim = () => { const f = inTower(P.z) && floorAt(P.x, P.z); return !!(f && f.lim) && typeof Central !== 'undefined' && !!Central; };
+  const vistaLimiar = () => { const L = Catacumba.LIM; return { limiar: true, n: 'Limiar', z: 'limiar', c: { x: L.x + 8, z: L.z - 4 }, R: 154, M: { x0: L.x - 185, z0: L.z - 155, w: 345, h: 590 } }; };
+  const vmMap = () => (view && view.M) || (vm && mapaReg(vm)) || curMap();
   const places = () => vmMap().places || PLACES, cities = () => vmMap().cities || CITIES;
   const npcsOf = v => NPCS.filter(n => !n.hidden && Math.hypot(n.x - v.c.x, n.z - v.c.z) < v.R * 1.5);
   // ---------------- Mapa do Mundo: todos os lugares, os níveis, as passagens e "você está aqui"
@@ -3133,7 +3175,7 @@ const BigMap = (() => {
     { id: 'cidade', n: 'Cidade Submersa', lv: 'Nv 70–86', x: 0.76, y: 0.02, w: 0.22, h: 0.4, cor: '#2a2040', cid: ['Refúgio Suspenso', 'Jardim de Cristais', 'O Fundo', '⬆ luz → Vale'], M: () => typeof Cidade !== 'undefined' && Cidade.map },
     { id: 'memorias', n: 'Rio das Memórias', lv: 'Nv 86–110', x: 0.8, y: 0.02, w: 0.19, h: 0.4, cor: '#0c3a46', cid: ['Margem das Memórias', 'Galerias Afogadas', 'Porta dos Três Espinhos', '⬆ luz → Cidade'], M: () => typeof Memorias !== 'undefined' && Memorias.map },
     { id: 'praia', n: 'Praia de Cômodo', lv: 'Nv 18–34 na beira do mar', x: 0.02, y: 0.52, w: 0.2, h: 0.36, cor: '#c8b478', cid: ['Vila de Cômodo · Farol', 'Píer (pesca)', '🚪 leste → Reino'], M: () => typeof Praia !== 'undefined' && Praia.map },
-    { id: 'reino', n: 'Reino Quebrado', lv: 'Nv 1–22', x: 0.27, y: 0.5, w: 0.44, h: 0.48, cor: '#6a8a4a', cid: ['Solmira · Sítio · Campos Dourados', 'Areias Rubras · Oásis de Kharum', 'Cidadela do Cisma · Cratera', '🚪 norte (Areias) → Valdora', '🚪 sul (Cratera) → Praia'], M: () => Object.assign({}, REINO_MAP, { base }) },
+    { id: 'reino', n: 'Reino Quebrado', lv: 'Nv 1–22', x: 0.27, y: 0.5, w: 0.44, h: 0.48, cor: '#6a8a4a', cid: ['Solmira · Sítio · Campos Dourados', 'Areias Rubras · Oásis de Kharum', 'Cidadela do Cisma · Cratera', '🚪 norte (Areias) → Valdora', '🚪 sul (Cratera) → Praia'], M: () => Object.assign({}, REINO_MAP) },
     { id: 'torre', n: 'Torre do Cisma', lv: 'Nv 18–150 · 90 andares', x: 0.77, y: 0.54, w: 0.21, h: 0.34, cor: '#5a3a7a', cid: ['Primeiro Silêncio no topo', '(sábado, 20h)', '🚪 porta na Cidadela'] },
     { id: 'valdora', n: 'Terras de Valdora', lv: 'Nv 24–40', x: 0.02, y: 0.02, w: 0.23, h: 0.4, cor: '#7a5a4a', cid: ['Acampamento · Ruínas', '🚪 sul → Reino', '🚪 leste → Floresta'], M: () => typeof Valdora !== 'undefined' && Valdora.map },
     { id: 'floresta', n: 'Floresta Morta', lv: 'Nv 40–55', x: 0.27, y: 0.02, w: 0.23, h: 0.4, cor: '#3e3e52', cid: ['Clareira de Lira', 'Templo da Primeira Raiz', '🚪 oeste → Valdora', '🚪 leste → Vale'], M: () => typeof Floresta !== 'undefined' && Floresta.map },
@@ -3154,37 +3196,20 @@ const BigMap = (() => {
   }
   // ---------------- o mapa de verdade: cada lugar desenhado do jeito que é, um do lado do outro
   // (as terras do norte ficam longe do Reino no mundo; aqui elas encostam, para caber na tela)
-  const mapaReg = id => { const M = id === 'reino' ? Object.assign({}, REINO_MAP, { base }) : (REG.find(r => r.id === id) || {}).M?.(); if (M && M.pintar) M.pintar(); return M || null; };
+  const mapaReg = id => { const M = id === 'reino' ? Object.assign({}, REINO_MAP) : (REG.find(r => r.id === id) || {}).M?.(); return M || null; };
   // quadros do mapa (fração da tela 16:9): em cima as terras do norte, embaixo Praia, Reino e Torre
   // 🗺️ o mapa do mundo, versão 2 (pedido do Rone: "pode ficar melhor"): um CONTINENTE só, com as regiões como territórios
   // que dividem fronteiras irregulares, litoral com água rasa, montanhas com luz e sombra, florestas, dunas, túmulos, rio e
   // estradas. A Cidade Submersa é um arquipélago flutuando no vazio, a leste; o Rio das Memórias fica num recorte redondo,
   // "sob a Cidade". A Torre aparece dentro do Reino, onde ela fica. Tocar num território abre o mapa dele.
-  const hsh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = hsh(ix, iy), b = hsh(ix + 1, iy), c = hsh(ix, iy + 1), d = hsh(ix + 1, iy + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-  const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.1 + 3, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3 + 7) * 0.15;
-  const TERR = [
-    { id: 'praia', x: 0.125, y: 0.64, w: 0.7, cor: [218, 200, 146] }, { id: 'reino', x: 0.37, y: 0.67, w: 1.3, cor: [166, 178, 102] },
-    { id: 'valdora', x: 0.235, y: 0.29, w: 0.98, cor: [196, 158, 110] }, { id: 'floresta', x: 0.43, y: 0.27, w: 0.92, cor: [112, 126, 90] },
-    { id: 'vale', x: 0.6, y: 0.3, w: 0.86, cor: [150, 146, 160] },
-  ];
-  const ARQ = { cx: 0.84, cy: 0.3, ilhas: [[0.79, 0.24, 0.032], [0.855, 0.2, 0.036], [0.83, 0.34, 0.04], [0.9, 0.3, 0.03], [0.88, 0.41, 0.034]] };
-  const INSET = { cx: 0.865, cy: 0.75, r: 0.2 };        // r em fração da ALTURA
-  const terraV = (fx, fy) => { const dx = (fx - 0.37) / 0.35, dy = (fy - 0.52) / 0.43; return 1 - dx * dx - dy * dy + (fbm(fx * 5, fy * 5) - 0.5) * 0.95 - Math.max(0, (fx - 0.64) * 14); };
-  function terrDe(fx, fy) { const wx = fx + (fbm(fx * 6 + 9, fy * 6) - 0.5) * 0.08, wy = fy + (fbm(fx * 6, fy * 6 + 5) - 0.5) * 0.08; let b = 0, bd = 1e9; TERR.forEach((t, i) => { const d = Math.hypot((wx - t.x) * 1.78, wy - t.y) / t.w; if (d < bd) { bd = d; b = i; } }); return b; }
-  let GRADE = null;                                          // territórios calculados (meia resolução)
-  function grade(W, H) {
-    if (GRADE && GRADE.W === W && GRADE.H === H) return GRADE;
-    const gw = Math.round(W / 2), gh = Math.round(H / 2), reg = new Int8Array(gw * gh), tv = new Float32Array(gw * gh), caixa = TERR.map(() => [1, 1, 0, 0]);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const fx = i / gw, fy = j / gh, t = terraV(fx, fy), k = j * gw + i; tv[k] = t;
-      if (t > 0) { const r = terrDe(fx, fy); reg[k] = r; const c = caixa[r]; if (fx < c[0]) c[0] = fx; if (fy < c[1]) c[1] = fy; if (fx > c[2]) c[2] = fx; if (fy > c[3]) c[3] = fy; } else reg[k] = -1; }
-    return (GRADE = { W, H, gw, gh, reg, tv, caixa });
-  }
+  const TERR = ['praia', 'reino', 'valdora', 'floresta', 'vale'], ARQ = { cx: 0.84, cy: 0.3 }, INSET = { cx: 0.865, cy: 0.75, r: 0.2 };        // r em fração da ALTURA
+  /* 25/12: o desenho vem pronto (arte/mapas/mundo.webp) e a grade dos territórios também (mundo_dados.js): scripts/mapa_mundo.py */
+  let GRADE = null; const grade = () => GRADE || (GRADE = (() => { const D = MUNDO_DADOS, reg = new Int8Array(D.gw * D.gh); let k = 0; for (const c of D.grade.split(' ')) { const n = parseInt(c.slice(1), 36); reg.fill(c[0] === '.' ? -1 : +c[0], k, k + n); k += n; } return { gw: D.gw, gh: D.gh, reg, caixa: D.caixa }; })());
   function layout(W = 16, H = 9) {
-    const Gd = grade(Math.max(W, 64) === W ? W : 1600, Math.max(W, 64) === W ? H : 900), L = {};
-    TERR.forEach((t, i) => { const [x0, y0, x1, y1] = Gd.caixa[i]; L[t.id] = { id: t.id, x: x0 * W, y: y0 * H, w: (x1 - x0) * W, h: (y1 - y0) * H, cx: (x0 + x1) / 2 * W, cy: (y0 + y1) / 2 * H, rx: (x1 - x0) / 2 * W, ry: (y1 - y0) / 2 * H, M: mapaReg(t.id) }; });
-    L.cidade = { id: 'cidade', x: 0.76 * W, y: 0.15 * H, w: 0.17 * W, h: 0.31 * H, cx: ARQ.cx * W, cy: ARQ.cy * H, rx: 0.085 * W, ry: 0.15 * H, M: mapaReg('cidade') };
-    const ir = INSET.r * H; L.memorias = { id: 'memorias', x: INSET.cx * W - ir, y: INSET.cy * H - ir, w: ir * 2, h: ir * 2, cx: INSET.cx * W, cy: INSET.cy * H, rx: ir * 0.72, ry: ir * 0.55, M: mapaReg('memorias') };
+    const Gd = grade(), L = {};
+    TERR.forEach((id, i) => { const [x0, y0, x1, y1] = Gd.caixa[i]; L[id] = { id, x: x0 * W, y: y0 * H, w: (x1 - x0) * W, h: (y1 - y0) * H, cx: (x0 + x1) / 2 * W, cy: (y0 + y1) / 2 * H, rx: (x1 - x0) / 2 * W, ry: (y1 - y0) / 2 * H, M: mapaReg(id) }; });
+    L.cidade = { id: 'cidade', x: 0.76 * W, y: 0.15 * H, w: 0.17 * W, h: 0.31 * H, cx: ARQ.cx * W, cy: ARQ.cy * H, rx: 0.135 * W, ry: 0.225 * H, M: mapaReg('cidade') };
+    const ir = INSET.r * H; L.memorias = { id: 'memorias', x: INSET.cx * W - ir, y: INSET.cy * H - ir, w: ir * 2, h: ir * 2, cx: INSET.cx * W, cy: INSET.cy * H, rx: ir, ry: ir * 0.8, M: mapaReg('memorias') };
     const tp = ptQ(L.reino, Tower.door.x, Tower.door.z); L.torre = { id: 'torre', x: tp[0] - 0.02 * W, y: tp[1] - 0.06 * H, w: 0.04 * W, h: 0.08 * H, cx: tp[0], cy: tp[1], rx: 0.02 * W, ry: 0.04 * H, M: null };
     return L;
   }
@@ -3194,151 +3219,94 @@ const BigMap = (() => {
     if (Math.hypot((fx - INSET.cx) * 16 / 9, fy - INSET.cy) < INSET.r) return 'memorias';
     if (fx > 0.75 && fx < 0.95 && fy > 0.13 && fy < 0.48) return 'cidade';
     const L = layout(1600, 900), tp = L.torre; if (Math.hypot(fx * 1600 - tp.cx, fy * 900 - tp.cy) < 40) return 'torre';
-    const Gd = GRADE || grade(1600, 900), i = Math.min(Gd.gw - 1, Math.max(0, Math.floor(fx * Gd.gw))), j = Math.min(Gd.gh - 1, Math.max(0, Math.floor(fy * Gd.gh))), r = Gd.reg[j * Gd.gw + i];
-    return r >= 0 ? TERR[r].id : null;
+    const Gd = grade(), i = Math.min(Gd.gw - 1, Math.max(0, Math.floor(fx * Gd.gw))), j = Math.min(Gd.gh - 1, Math.max(0, Math.floor(fy * Gd.gh))), r = Gd.reg[j * Gd.gw + i];
+    return r >= 0 ? TERR[r] : null;
   }
   const regPt = (x, z) => { const r = inTower(z) ? 'torre' : mapaDe(x, z); return r; };
   function cliqueMundo(fx, fy) {
     const id = regiaoEm(fx, fy); if (!id) return; const T = { id };
     Audio8.sfx('click'); const aqui = regDe();
-    if (T.id === 'torre') { if (aqui === 'torre') { log('Você já está na Torre do Cisma.', 'sys'); return; } if (aqui === 'reino') go(Tower.door.x, Tower.door.z + 5, 'a porta da Torre do Cisma'); else { const w = rota(aqui, 'torre'); go(w.x, w.z, `${w.name}, caminho para a Torre do Cisma`, { reg: 'torre', regN: 'Torre do Cisma' }); } return; }
+    if (T.id === 'torre') { if (aqui === 'torre') { log(/^(torre|topo)$/.test(zoneOf(P.x, P.z)) ? 'Você já está na Torre do Cisma.' : 'Você está num lugar fechado: saia primeiro pelo portal.', 'sys'); return; } if (aqui === 'reino') go(Tower.door.x, Tower.door.z + 5, 'a porta da Torre do Cisma'); else { const w = rota(aqui, 'torre'); go(w.x, w.z, `${w.name}, caminho para a Torre do Cisma`, { reg: 'torre', regN: 'Torre do Cisma' }); } return; }
     show(null, T.id === aqui ? null : T.id);
   }
-  // ---------------- desenho (a parte que não muda fica guardada numa imagem)
-  let fundoMundo = null, textosMundo = [];
-  const semente = n => { let x = n * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; };
-  function desenharFundo(W, H, semTexto) {
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const gg = c.getContext('2d'), f = Math.max(14, W / 60), Gd = grade(W, H), L = layout(W, H), rn = semente(7);
-    // 🔍 os textos não vão para o desenho: ficam guardados (em fração do tamanho) e são escritos por cima a cada quadro,
-    // na resolução da tela, para continuarem nítidos com o mapa ampliado
-    const txts = []; if (semTexto) textosMundo = txts;
-    const grava = op => function (t, x, y) { const m = gg.getTransform(), q = m.transformPoint(new DOMPoint(x, y)), fs = /(\d+(?:\.\d+)?)px/.exec(gg.font);
-      txts.push({ op, t, x: q.x / W, y: q.y / H, font: gg.font.replace(/(\d+(?:\.\d+)?)px/, '§px'), fs: fs ? +fs[1] / W : 0.01, fill: gg.fillStyle, stroke: gg.strokeStyle, lw: gg.lineWidth / W, lj: gg.lineJoin, al: gg.textAlign }); };
-    if (semTexto) { gg.fillText = grava('f'); gg.strokeText = grava('s'); }   // a mesa do castelo usa o desenho com os nomes
-    // 1) o chão: mar, vazio do leste e os territórios, pintados ponto a ponto (meia resolução)
-    const img = gg.createImageData(Gd.gw, Gd.gh), d = img.data;
-    for (let j = 0; j < Gd.gh; j++) for (let i = 0; i < Gd.gw; i++) {
-      const k = j * Gd.gw + i, o = k * 4, fx = i / Gd.gw, fy = j / Gd.gh, t = Gd.tv[k], r = Gd.reg[k], pap = (fbm(fx * 40, fy * 40) - 0.5) * 18;
-      let R, G, B;
-      if (r < 0) {
-        const raso = Math.max(0, Math.min(1, 1 + t * 4)), vaz = Math.max(0, Math.min(1, (fx - 0.66) / 0.1));
-        R = 70 + raso * 70; G = 108 + raso * 66; B = 138 + raso * 40;                       // mar: fundo azul, raso claro
-        if (raso > 0.92) { R += 10; G += 10; B += 8; }
-        R = R * (1 - vaz) + 22 * vaz; G = G * (1 - vaz) + 18 * vaz; B = B * (1 - vaz) + 38 * vaz;   // a leste vira o vazio
-      } else {
-        const T0 = TERR[r].cor, sombra = (fbm(fx * 16, fy * 16) - 0.5) * 0.5 + (fbm(fx * 40 + 3, fy * 40) - 0.5) * 0.15, praia = t < 0.07 ? (0.07 - t) / 0.07 : 0;
-        R = T0[0] * (1 + sombra) * (1 - praia) + 226 * praia; G = T0[1] * (1 + sombra) * (1 - praia) + 206 * praia; B = T0[2] * (1 + sombra) * (1 - praia) + 150 * praia;
-        const viz = [Gd.reg[k + 1], Gd.reg[k - 1], Gd.reg[k + Gd.gw], Gd.reg[k - Gd.gw]];
-        if (viz.some(v => v === -1)) { R = 74; G = 54; B = 34; }                                   // litoral
-        else if (viz.some(v => v >= 0 && v !== r) && (i + j) % 3 !== 0) { R *= 0.55; G *= 0.5; B *= 0.48; }   // fronteira tracejada
-      }
-      d[o] = R + pap; d[o + 1] = G + pap; d[o + 2] = B + pap * 0.8; d[o + 3] = 255;
-    }
-    const tmp = document.createElement('canvas'); tmp.width = Gd.gw; tmp.height = Gd.gh; tmp.getContext('2d').putImageData(img, 0, 0);
-    gg.imageSmoothingEnabled = true; gg.drawImage(tmp, 0, 0, W, H);
-    // ondas no mar e estrelas no vazio
-    gg.strokeStyle = 'rgba(235,245,250,.45)'; gg.lineWidth = Math.max(1, W / 1000);
-    for (let n = 0; n < 160; n++) { const fx = rn() * 0.7, fy = rn(); const i = Math.floor(fx * Gd.gw), j = Math.floor(fy * Gd.gh); if (Gd.reg[j * Gd.gw + i] !== -1 || Gd.tv[j * Gd.gw + i] > -0.08) continue; const x = fx * W, y = fy * H; gg.beginPath(); gg.arc(x, y, f * 0.35, Math.PI * 1.15, Math.PI * 1.85); gg.stroke(); gg.beginPath(); gg.arc(x + f * 0.55, y, f * 0.35, Math.PI * 1.15, Math.PI * 1.85); gg.stroke(); }
-    for (let n = 0; n < 260; n++) { const x = (0.7 + rn() * 0.3) * W, y = rn() * H; gg.fillStyle = `rgba(255,250,220,${0.3 + rn() * 0.7})`; const s = rn() < 0.1 ? 2.5 : 1.3; gg.fillRect(x, y, s, s); }
-    // 2) rio do Reino (nasce nos morros de Valdora e corre para o mar do sul)
-    { const R0 = L.reino; gg.strokeStyle = '#5a8ab0'; gg.lineCap = 'round'; gg.lineWidth = Math.max(2.5, f * 0.2); gg.beginPath(); gg.moveTo(R0.cx - R0.rx * 0.15, R0.y + R0.h * 0.05); gg.bezierCurveTo(R0.cx + R0.rx * 0.2, R0.cy - R0.ry * 0.2, R0.cx - R0.rx * 0.25, R0.cy + R0.ry * 0.4, R0.cx + R0.rx * 0.05, R0.y + R0.h * 1.08); gg.stroke();
-      gg.strokeStyle = 'rgba(200,230,250,.5)'; gg.lineWidth = Math.max(1, f * 0.06); gg.stroke(); }
-    // 3) desenhos de cada território
-    const dentro = (x, y, id) => { const i = Math.floor(x / W * Gd.gw), j = Math.floor(y / H * Gd.gh); if (i < 0 || j < 0 || i >= Gd.gw || j >= Gd.gh) return false; const k = j * Gd.gw + i; return Gd.reg[k] >= 0 && TERR[Gd.reg[k]].id === id && Gd.tv[k] > 0.12; };
-    const longeDoNome = (x, y, T) => Math.hypot((x - T.cx) / (f * 5), (y - T.cy) / (f * 1.6)) > 1;
-    const pinheiro = (x, y, s, cor) => { gg.fillStyle = 'rgba(40,30,15,.25)'; gg.beginPath(); gg.ellipse(x + s * 0.15, y + s * 0.05, s * 0.35, s * 0.1, 0, 0, TAU); gg.fill(); for (let k = 0; k < 3; k++) { const yy = y - s * (0.25 + k * 0.28), ww = s * (0.42 - k * 0.1); gg.fillStyle = k % 2 ? cor : shade(cor, -18); gg.beginPath(); gg.moveTo(x, yy - s * 0.42); gg.lineTo(x + ww, yy); gg.lineTo(x - ww, yy); gg.closePath(); gg.fill(); } gg.fillStyle = '#4a2e14'; gg.fillRect(x - s * 0.05, y - s * 0.25, s * 0.1, s * 0.25); };
-    const arvore = (x, y, s, cor) => { gg.fillStyle = 'rgba(40,30,15,.25)'; gg.beginPath(); gg.ellipse(x + s * 0.15, y + s * 0.05, s * 0.4, s * 0.12, 0, 0, TAU); gg.fill(); gg.fillStyle = '#4a2e14'; gg.fillRect(x - s * 0.06, y - s * 0.4, s * 0.12, s * 0.4); gg.fillStyle = cor; gg.beginPath(); gg.arc(x, y - s * 0.62, s * 0.36, 0, TAU); gg.fill(); gg.fillStyle = shade(cor, 22); gg.beginPath(); gg.arc(x - s * 0.1, y - s * 0.72, s * 0.17, 0, TAU); gg.fill(); };
-    const montanha = (x, y, s) => { const h = s * (0.9 + rn() * 0.4); gg.fillStyle = '#b39470'; gg.beginPath(); gg.moveTo(x - s * 0.75, y); gg.lineTo(x - s * 0.05, y - h); gg.lineTo(x + s * 0.12, y); gg.closePath(); gg.fill(); gg.fillStyle = '#7a5e42'; gg.beginPath(); gg.moveTo(x - s * 0.05, y - h); gg.lineTo(x + s * 0.75, y); gg.lineTo(x + s * 0.12, y); gg.closePath(); gg.fill();
-      gg.fillStyle = '#f4efe4'; gg.beginPath(); gg.moveTo(x - s * 0.05, y - h); gg.lineTo(x - s * 0.24, y - h * 0.72); gg.lineTo(x - s * 0.05, y - h * 0.78); gg.lineTo(x + s * 0.12, y - h * 0.7); gg.closePath(); gg.fill(); gg.strokeStyle = '#4a3018'; gg.lineWidth = 1.2; gg.beginPath(); gg.moveTo(x - s * 0.75, y); gg.lineTo(x - s * 0.05, y - h); gg.lineTo(x + s * 0.75, y); gg.stroke(); };
-    const duna = (x, y, s) => { gg.strokeStyle = 'rgba(140,90,40,.8)'; gg.lineWidth = 1.5; gg.beginPath(); gg.moveTo(x - s * 0.6, y); gg.quadraticCurveTo(x - s * 0.1, y - s * 0.4, x + s * 0.6, y); gg.stroke(); gg.strokeStyle = 'rgba(140,90,40,.4)'; gg.beginPath(); gg.moveTo(x - s * 0.3, y + s * 0.15); gg.quadraticCurveTo(x + s * 0.1, y - s * 0.1, x + s * 0.5, y + s * 0.15); gg.stroke(); };
-    const tumulo = (x, y, s) => { gg.fillStyle = '#d8d4dc'; gg.beginPath(); gg.moveTo(x - s * 0.16, y); gg.lineTo(x - s * 0.16, y - s * 0.3); gg.arc(x, y - s * 0.3, s * 0.16, Math.PI, 0); gg.lineTo(x + s * 0.16, y); gg.closePath(); gg.fill(); gg.strokeStyle = '#5a5060'; gg.lineWidth = 1; gg.stroke(); };
-    const palmeira = (x, y, s) => { gg.strokeStyle = '#6a4a24'; gg.lineWidth = s * 0.08; gg.beginPath(); gg.moveTo(x, y); gg.quadraticCurveTo(x + s * 0.15, y - s * 0.4, x + s * 0.05, y - s * 0.75); gg.stroke(); gg.strokeStyle = '#3a7a2a'; gg.lineWidth = s * 0.09; for (const a of [-2.6, -2, -1.1, -0.5]) { gg.beginPath(); gg.moveTo(x + s * 0.05, y - s * 0.75); gg.quadraticCurveTo(x + s * 0.05 + Math.cos(a) * s * 0.3, y - s * 0.75 + Math.sin(a) * s * 0.3 - s * 0.1, x + s * 0.05 + Math.cos(a) * s * 0.45, y - s * 0.75 + Math.sin(a) * s * 0.2 + s * 0.15); gg.stroke(); } };
-    const espalhar = (id, n, fn) => { const T = L[id]; const pts = []; for (let k = 0; k < n * 8 && pts.length < n; k++) { const x = T.x + rn() * T.w, y = T.y + rn() * T.h; if (dentro(x, y, id) && longeDoNome(x, y, T)) pts.push([x, y]); } pts.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => fn(x, y)); };
-    espalhar('valdora', 22, (x, y) => montanha(x, y, f * (0.9 + rn() * 0.6)));
-    espalhar('floresta', 70, (x, y) => pinheiro(x, y, f * (0.7 + rn() * 0.4), rn() < 0.5 ? '#2e3a2a' : '#3a4834'));
-    espalhar('vale', 34, (x, y) => tumulo(x, y, f * 0.7));
-    espalhar('praia', 12, (x, y) => palmeira(x, y, f * 0.9));
-    espalhar('reino', 60, (x, y) => { const T = L.reino; if (x > T.cx + T.rx * 0.15 && y < T.cy + T.ry * 0.1) duna(x, y, f * 0.9); else arvore(x, y, f * (0.6 + rn() * 0.3), rn() < 0.5 ? '#4a7a2e' : '#5a8a36'); });
-    { const T = L.vale; gg.fillStyle = 'rgba(245,245,250,.28)'; for (let k = 0; k < 7; k++) { gg.beginPath(); gg.ellipse(T.cx + (rn() - 0.5) * T.w * 0.8, T.cy + (rn() - 0.5) * T.h * 0.8, f * 1.8, f * 0.45, 0, 0, TAU); gg.fill(); } }
-    // 4) estradas entre as passagens
-    const PAS = [[VGATE_R, 'reino', VGATE_V, 'valdora'], [RGATE_P, 'reino', PGATE, 'praia'], [VGATE_VF, 'valdora', FGATE, 'floresta'], [FGATE_V, 'floresta', VALE_GATE, 'vale'], [VGATE_C, 'vale', CGATE, 'cidade']];
-    gg.save(); gg.setLineDash([f * 0.35, f * 0.25]); gg.strokeStyle = 'rgba(110,40,25,.9)'; gg.lineWidth = Math.max(2, W / 520); gg.lineCap = 'round';
-    const pontas = []; for (const [a, ra, b, rb] of PAS) { const A = ptQ(L[ra], a.x, a.z), B2 = ptQ(L[rb], b.x, b.z); pontas.push(A, B2); const mx = (A[0] + B2[0]) / 2 + (B2[1] - A[1]) * 0.15, my = (A[1] + B2[1]) / 2 - (B2[0] - A[0]) * 0.15; gg.beginPath(); gg.moveTo(A[0], A[1]); gg.quadraticCurveTo(mx, my, B2[0], B2[1]); gg.stroke(); }
-    gg.restore();
-    // 5) a Cidade Submersa: ilhas flutuando no vazio, ligadas por pontes
-    { gg.strokeStyle = 'rgba(200,180,255,.7)'; gg.lineWidth = Math.max(1.5, W / 900); const I = ARQ.ilhas.map(([x, y, r]) => [x * W, y * H, r * W]);
-      for (const [a, b] of [[0, 1], [0, 2], [2, 3], [2, 4], [1, 3]]) { gg.beginPath(); gg.moveTo(I[a][0], I[a][1]); gg.lineTo(I[b][0], I[b][1]); gg.stroke(); }
-      I.forEach(([x, y, r], k) => { const rr = semente(40 + k); gg.fillStyle = '#2a2236'; gg.beginPath(); gg.moveTo(x - r, y); gg.quadraticCurveTo(x, y + r * 1.9, x + r, y); gg.closePath(); gg.fill();
-        gg.beginPath(); for (let q = 0; q <= 24; q++) { const a = q / 24 * TAU, w = 1 + (rr() - 0.5) * 0.25; gg.lineTo(x + Math.cos(a) * r * w, y + Math.sin(a) * r * 0.42 * w); } gg.closePath(); gg.fillStyle = '#8a7aa8'; gg.fill(); gg.strokeStyle = '#3a2a4a'; gg.lineWidth = 1.5; gg.stroke();
-        for (let q = 0; q < 3; q++) { const cx2 = x + (rr() - 0.5) * r, cy2 = y - r * 0.1; gg.fillStyle = q % 2 ? '#c8a8ff' : '#ffd890'; gg.beginPath(); gg.moveTo(cx2, cy2 - r * 0.5); gg.lineTo(cx2 + r * 0.1, cy2); gg.lineTo(cx2 - r * 0.1, cy2); gg.closePath(); gg.fill(); } });
-      pontas.push([I[0][0], I[0][1]]); }
-    // 6) o Rio das Memórias: recorte redondo "sob a Cidade"
-    { const x = INSET.cx * W, y = INSET.cy * H, r = INSET.r * H, I2 = ARQ.ilhas[4];
-      gg.save(); gg.setLineDash([f * 0.2, f * 0.25]); gg.strokeStyle = 'rgba(160,230,255,.8)'; gg.lineWidth = 2; gg.beginPath(); gg.moveTo(I2[0] * W, I2[1] * H + f * 0.5); gg.lineTo(x, y - r); gg.stroke(); gg.restore();
-      gg.save(); gg.beginPath(); gg.arc(x, y, r, 0, TAU); gg.clip();
-      const cg = gg.createRadialGradient(x, y, r * 0.1, x, y, r); cg.addColorStop(0, '#16303a'); cg.addColorStop(1, '#05090c'); gg.fillStyle = cg; gg.fillRect(x - r, y - r, r * 2, r * 2);
-      gg.fillStyle = '#0e4a58'; gg.beginPath(); gg.ellipse(x, y + r * 0.1, r * 0.72, r * 0.42, 0, 0, TAU); gg.fill();
-      const rr = semente(99); for (let q = 0; q < 90; q++) { const a = rr() * TAU, dd = Math.sqrt(rr()); gg.fillStyle = `rgba(${170 + rr() * 80 | 0},240,255,${0.4 + rr() * 0.6})`; gg.beginPath(); gg.arc(x + Math.cos(a) * r * 0.7 * dd, y + r * 0.1 + Math.sin(a) * r * 0.4 * dd, 0.8 + rr() * 1.8, 0, TAU); gg.fill(); }
-      gg.fillStyle = '#5a6a72'; for (const [a, b] of [[-0.55, 0.05], [0.1, -0.25], [0.6, 0.12]]) { gg.beginPath(); gg.ellipse(x + a * r, y + b * r, r * 0.14, r * 0.07, 0, 0, TAU); gg.fill(); }
-      gg.fillStyle = '#efe0b8'; gg.fillRect(x + r * 0.62, y - r * 0.12, r * 0.12, r * 0.22); gg.fillStyle = '#ffe9a8'; gg.font = `${Math.round(r * 0.1)}px sans-serif`; gg.textAlign = 'center'; gg.fillText('✶', x + r * 0.68, y + r * 0.02);
-      gg.restore();
-      gg.strokeStyle = '#4a3018'; gg.lineWidth = Math.max(3, W / 350); gg.beginPath(); gg.arc(x, y, r, 0, TAU); gg.stroke(); gg.strokeStyle = '#c8a060'; gg.lineWidth = Math.max(1.5, W / 900); gg.beginPath(); gg.arc(x, y, r - Math.max(4, W / 300), 0, TAU); gg.stroke(); }
-    // 7) passagens, cidades e a Torre
-    for (const [x, y] of pontas) { gg.fillStyle = '#f2e4c0'; gg.strokeStyle = '#4a3018'; gg.lineWidth = 1.5; gg.beginPath(); gg.arc(x, y, f * 0.3, 0, TAU); gg.fill(); gg.stroke(); gg.fillStyle = '#6a2a1a'; gg.fillRect(x - f * 0.1, y - f * 0.14, f * 0.2, f * 0.26); }
-    const vila = (x, y, s) => { for (const [dx, dy, k] of [[-0.35, 0.05, 0.8], [0.3, 0.1, 0.75], [0, -0.1, 1]]) { const xx = x + dx * s, yy = y + dy * s, w = s * 0.32 * k; gg.fillStyle = '#e8d8b8'; gg.fillRect(xx - w / 2, yy - w * 0.7, w, w * 0.7); gg.fillStyle = '#a83a28'; gg.beginPath(); gg.moveTo(xx - w * 0.6, yy - w * 0.7); gg.lineTo(xx, yy - w * 1.25); gg.lineTo(xx + w * 0.6, yy - w * 0.7); gg.closePath(); gg.fill(); gg.strokeStyle = '#3a2010'; gg.lineWidth = 1; gg.strokeRect(xx - w / 2, yy - w * 0.7, w, w * 0.7); } };
-    const caixas = [];                                         // nomes que já foram escritos (para não encavalar)
-    const nome = (txt, x, y, tam, cor = '#2a1808', escuro = false) => { gg.font = `700 ${Math.round(tam)}px Georgia, serif`; gg.textAlign = 'center'; const w = gg.measureText(txt).width;
-      for (let k = 0; k < 4 && caixas.some(c => Math.abs(c[0] - x) < (c[2] + w) / 2 + tam * 0.8 && Math.abs(c[1] - y) < tam * 1.1); k++) y += tam * 1.1;
-      caixas.push([x, y, w]); gg.lineWidth = Math.max(3, tam * 0.3); gg.strokeStyle = escuro ? 'rgba(12,8,24,.95)' : 'rgba(246,234,204,.92)'; gg.lineJoin = 'round'; gg.strokeText(txt, x, y); gg.fillStyle = cor; gg.fillText(txt, x, y); };
-    for (const id of ['reino', 'praia', 'valdora', 'floresta', 'vale', 'cidade', 'memorias']) { const T = L[id]; if (!T.M) continue; const cs = T.M.cities || (id === 'reino' ? CITIES : []);
-      for (const c of cs) { const [x, y] = ptQ(T, c.c.x, c.c.z); vila(x, y, f * 1.1); nome(c.n, x, y + f * 0.85, f * 0.55, id === 'cidade' || id === 'memorias' ? '#f4e8c8' : '#2a1808', id === 'cidade' || id === 'memorias'); } }
-    { const T = L.torre, x = T.cx, y = T.cy, s = f * 2.2; gg.fillStyle = '#2a1a3a'; gg.beginPath(); gg.moveTo(x - s * 0.22, y); gg.lineTo(x - s * 0.14, y - s); gg.lineTo(x + s * 0.14, y - s); gg.lineTo(x + s * 0.22, y); gg.closePath(); gg.fill(); gg.fillStyle = '#4a2a6a'; gg.fillRect(x - s * 0.2, y - s * 1.05, s * 0.4, s * 0.1); gg.fillStyle = '#c080ff'; gg.beginPath(); gg.arc(x, y - s * 1.2, s * 0.1, 0, TAU); gg.fill(); nome('Torre do Cisma', x, y + f * 0.8, f * 0.55, '#3a1a5a'); }
-    // 8) nomes dos territórios (letra de mapa antigo) e o nível
-    const rotulo = (id, x, y) => { const rg = REG.find(r => r.id === id); if (!rg) return; const lv = id === 'praia' ? 'Nv 18–34' : rg.lv; const tt = rg.n.toUpperCase(); nome(tt, x, y, f * 0.9, id === 'cidade' || id === 'memorias' ? '#ffe9a8' : '#3a1a08', id === 'cidade' || id === 'memorias'); gg.font = `italic 700 ${Math.round(f * 0.5)}px Georgia, serif`; gg.lineWidth = 3; gg.strokeStyle = id === 'cidade' || id === 'memorias' ? 'rgba(20,14,34,.9)' : 'rgba(246,234,204,.92)'; gg.strokeText(lv, x, y + f * 0.7); gg.fillStyle = '#8a2a2a'; if (id === 'cidade' || id === 'memorias') gg.fillStyle = '#ffd0e0'; gg.fillText(lv, x, y + f * 0.7); };
-    for (const t of TERR) { const T = L[t.id]; rotulo(t.id, T.cx, T.cy - T.ry * 0.05); }
-    { const ys = ARQ.cy * H - 0.17 * H; gg.save(); gg.font = `700 ${Math.round(f * 0.9)}px Georgia, serif`; gg.restore(); gg.fillStyle = 'rgba(20,14,34,.0)'; rotulo('cidade', ARQ.cx * W, ys); }
-    rotulo('memorias', INSET.cx * W, INSET.cy * H - INSET.r * H * 0.55);
-    { gg.font = `italic ${Math.round(f * 0.45)}px Georgia, serif`; gg.fillStyle = 'rgba(200,230,240,.85)'; gg.textAlign = 'center'; gg.fillText('(sob a Cidade Submersa)', INSET.cx * W, INSET.cy * H + INSET.r * H * 0.72); }
-    // 9) rosa dos ventos, título e moldura
-    { const x = W * 0.66, y = H * 0.86, R = f * 1.7; gg.save(); gg.translate(x, y); for (let k = 0; k < 8; k++) { gg.rotate(Math.PI / 4); const lr = k % 2 ? R * 0.6 : R; gg.fillStyle = '#6a4020'; gg.beginPath(); gg.moveTo(0, -lr); gg.lineTo(R * 0.13, 0); gg.lineTo(0, 0); gg.closePath(); gg.fill(); gg.fillStyle = '#e8d4a8'; gg.beginPath(); gg.moveTo(0, -lr); gg.lineTo(-R * 0.13, 0); gg.lineTo(0, 0); gg.closePath(); gg.fill(); }
-      gg.strokeStyle = '#6a4020'; gg.lineWidth = 1.5; gg.beginPath(); gg.arc(0, 0, R * 0.45, 0, TAU); gg.stroke(); gg.font = `700 ${Math.round(f * 0.6)}px Georgia, serif`; gg.fillStyle = '#4a2a10'; gg.textAlign = 'center'; gg.fillText('N', 0, -R - f * 0.15); gg.restore(); }
-    { gg.font = `700 ${Math.round(f * 0.95)}px Georgia, serif`; const x = W * 0.02, y = H * 0.03, w = gg.measureText('REINO QUEBRADO').width + f * 1.6, h = f * 2; gg.fillStyle = 'rgba(244,230,196,.95)'; gg.strokeStyle = '#5a3818'; gg.lineWidth = 2; gg.fillRect(x, y, w, h); gg.strokeRect(x, y, w, h); gg.strokeRect(x + 4, y + 4, w - 8, h - 8);
-      gg.font = `700 ${Math.round(f * 0.95)}px Georgia, serif`; gg.fillStyle = '#3a1a08'; gg.textAlign = 'center'; gg.fillText('REINO QUEBRADO', x + w / 2, y + h * 0.62); }
-    gg.strokeStyle = '#4a2e14'; gg.lineWidth = Math.max(4, W / 260); gg.strokeRect(3, 3, W - 6, H - 6); gg.strokeStyle = '#b8945a'; gg.lineWidth = Math.max(1.5, W / 900); gg.strokeRect(10, 10, W - 20, H - 20);
-    return c;
+  /* 31/12 (o Rone: "não tá legal ainda", "lento", "cortados", "muito confuso"): o desenho do lugar é uma folha pronta que só desliza e cresce (a placa de
+     vídeo faz isso sozinha) e os nomes ficam numa segunda folha, do tamanho da janela do mapa. Por isso arrastar ficou leve, a letra não cresce junto e
+     nenhum nome sai cortado na beirada nem em cima do outro. */
+  const PAS = [[VGATE_R, 'reino', VGATE_V, 'valdora'], [RGATE_P, 'reino', PGATE, 'praia'], [VGATE_VF, 'valdora', FGATE, 'floresta'], [FGATE_V, 'floresta', VALE_GATE, 'vale'], [VGATE_C, 'vale', CGATE, 'cidade'], [MGATE_C, 'cidade', MGATE, 'memorias']];
+  /* as letras já contornadas ficam guardadas prontas: escrever de novo a cada quadro do arrasto era o que mais pesava */
+  const F_N = '800 §px Cinzel, Georgia, serif', F_L = '800 §px Nunito, sans-serif', LET = new Map(); let esc = 1;
+  const medir = (t, fs, fonte = F_N) => letreiro(t, fs, '#fff', fonte).w;
+  function letreiro(t, fs, cor, fonte) {
+    fs = Math.round(fs * 2) / 2; const k = t + '|' + fs + '|' + cor + '|' + fonte + '|' + esc; let L = LET.get(k); if (L) return L; if (LET.size > 260) LET.clear();
+    const c = document.createElement('canvas'), x = c.getContext('2d'), fo = fonte.replace('§', fs * esc), b = Math.max(2.4, fs * .26) * esc; x.font = fo; const w = x.measureText(t).width; c.width = Math.ceil(w + b * 2 + 2); c.height = Math.ceil(fs * esc * 1.5 + b);
+    x.font = fo; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = b; x.strokeStyle = 'rgba(20,10,26,.9)'; const by = fs * esc * 1.12 + b / 2; x.strokeText(t, c.width / 2, by); x.fillStyle = cor; x.fillText(t, c.width / 2, by); L = { c, w: w / esc, by: by / esc }; LET.set(k, L); return L;
   }
-  const shade = (hex, d) => { const n = parseInt(hex.slice(1), 16), cl = v => Math.max(0, Math.min(255, v)); return `rgb(${cl((n >> 16) + d)},${cl(((n >> 8) & 255) + d)},${cl((n & 255) + d)})`; };
-  function drawMundo() {
-    const W = cv.width, H = cv.height, aqui = regDe(), t = performance.now() / 1000, f = Math.max(14, W / 60);
-    if (!fundoMundo) fundoMundo = desenharFundo(1600, 900, true);   // tamanho fixo e ampliado (na tela Retina do iMac desenhava 3.600 px ponto a ponto e demorava a abrir)
-    g.imageSmoothingEnabled = true; g.drawImage(fundoMundo, 0, 0, W, H);
-    for (const o of textosMundo) { g.font = o.font.replace('§', Math.max(1, Math.round(o.fs * W))); g.textAlign = o.al; g.lineJoin = o.lj;   // nomes nítidos em qualquer zoom
-      if (o.op === 's') { g.strokeStyle = o.stroke; g.lineWidth = o.lw * W; g.strokeText(o.t, o.x * W, o.y * H); } else { g.fillStyle = o.fill; g.fillText(o.t, o.x * W, o.y * H); } }
-    const L = layout(W, H), T = L[aqui];
-    const pxy = aqui === 'torre' ? [L.torre.cx, L.torre.cy] : T ? ptQ(T, P.x, P.z) : null;
-    if (pxy) { const [px, py] = pxy, pul = 1 + Math.sin(t * 5) * 0.25; g.fillStyle = 'rgba(220,40,90,.3)'; g.beginPath(); g.arc(px, py, f * 1.1 * pul, 0, TAU); g.fill(); g.fillStyle = '#e0306a'; g.beginPath(); g.arc(px, py, f * 0.4, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
-      g.font = `800 ${Math.round(f * 0.7)}px Nunito, sans-serif`; g.textAlign = 'center'; const tw = g.measureText('📍 VOCÊ').width / 2 + 6, ly = Math.min(H - 8, py + f * 1.8); g.fillStyle = 'rgba(224,48,106,.95)'; g.fillRect(px - tw, ly - f * 0.78, tw * 2, f * 1.0); g.fillStyle = '#fff'; g.fillText('📍 VOCÊ', px, ly); }
+  const letra = (t, x, y, fs, cor, fonte = F_N) => { const L = letreiro(t, fs, cor, fonte), W = L.c.width / esc; g.drawImage(L.c, Math.round((x - W / 2) * esc) / esc, Math.round((y - L.by) * esc) / esc, W, L.c.height / esc); };
+  /* quem já ocupou lugar na folha dos nomes: [x, y do meio, largura, altura] */
+  let usados = []; const cabe = (x, y, w, h) => !usados.some(o => Math.abs(o[0] - x) < (o[2] + w) / 2 && Math.abs(o[1] - y) < (o[3] + h) / 2), ocupa = (x, y, w, h) => usados.push([x, y, w, h]);
+  const nivel = lv => { const m = String(lv).match(/(\d+)\D+(\d+)/); return !m ? 0 : P.lv < +m[1] - 3 ? 2 : P.lv > +m[2] + 6 ? 1 : 0; }, COR_NV = ['#ffd75e', '#a9d98c', '#ff8f7c'];   /* 0 na sua faixa, 1 mais fácil, 2 perigoso */
+  /* até onde a missão (ou o "ir até lá") leva: as passagens do caminho ficam acesas */
+  let trajT = 0, traj = null; function trajeto(aqui) {
+    const t = performance.now(); if (t - trajT < 600) return traj; trajT = t; traj = null; try {
+      const q = P.qGo || (typeof Quests !== 'undefined' && Quests.target && Quests.target()); if (!q || inTower(P.z)) return null; const fim = q.fim || q, la = q.reg || (inTower(fim.z) ? null : mapaDe(fim.x, fim.z)); if (!la) return null;
+      const pas = new Set(), ant = { [aqui]: null }, fila = [aqui]; while (fila.length) { const r = fila.shift(); if (r === la) break; PAS.forEach(([, a, , b], i) => { const n = a === r ? b : b === r ? a : null; if (n && !(n in ant)) { ant[n] = [r, i]; fila.push(n); } }); } for (let r = la; ant[r]; r = ant[r][0]) pas.add(ant[r][1]);
+      traj = { pas, la, x: q.fim || !q.reg ? fim.x : null, z: fim.z };
+    } catch (e) { } return traj;
+  }
+  // ---------------- Mapa do Mundo: por cima da imagem pronta, os nomes, os brasões, as passagens e você
+  function nomesMundo() {
+    const W = tam.w, H = tam.h, w2 = W * zoom, h2 = H * zoom, aqui = regDe(), f = Math.max(11.5, W / 66) * Math.min(1.3, 1 + (zoom - 1) * .12), L = layout(w2, h2), pt = (T, x, z) => { const q = ptQ(T, x, z); return [q[0] + mx, q[1] + my]; }, vis = (x, y, m) => x > -m && y > -m && x < W + m && y < H + m;
+    const tj = trajeto(aqui);
+    /* passagens: discretas; só o caminho da missão fica aceso */
+    PAS.forEach(([a, ra, b, rb], i) => { const A = pt(L[ra], a.x, a.z), B = pt(L[rb], b.x, b.z), cx = (A[0] + B[0]) / 2 + (B[1] - A[1]) * .14, cy = (A[1] + B[1]) / 2 - (B[0] - A[0]) * .14, on = tj && tj.pas.has(i); g.save(); g.lineCap = 'round'; g.setLineDash(on ? [f * .5, f * .45] : [.1, f * .5]); g.beginPath(); g.moveTo(A[0], A[1]); g.quadraticCurveTo(cx, cy, B[0], B[1]); if (on) { g.lineWidth = f * .3; g.strokeStyle = 'rgba(30,12,0,.7)'; g.stroke(); } g.lineWidth = f * (on ? .17 : .13); g.strokeStyle = on ? '#ffdc5a' : 'rgba(214,240,255,.5)'; g.stroke(); g.restore(); for (const q of [A, B]) if (vis(q[0], q[1], f)) Mapas.portal(g, q[0], q[1], f * (on ? .36 : .27)); });
+    /* você */
+    const zn = zoneOf(P.x, P.z), naTorre = /^(torre|topo|abismo|abfundo)$/.test(zn), T = L[aqui], eu = aqui === 'torre' ? (naTorre ? [L.torre.cx + mx, L.torre.cy + my - f * 1.7] : null) : T ? pt(T, P.x, P.z) : null;
+    /* brasões primeiro (todos, para nenhum nome cair em cima de um), depois os nomes */
+    const br = []; for (const T of Object.values(L)) for (const c of (T.id === 'reino' ? CITIES : (T.M && T.M.cities) || [])) { const [x, y] = pt(T, c.c.x, c.c.z); br.push({ c, x, y, reg: T.id }); }
+    const r = f * 1.02; for (const b of br) { const s = Mapas.img(brasao(b.c.z)); if (s && vis(b.x, b.y, r)) g.drawImage(s, b.x - r, b.y - r, r * 2, r * 2); ocupa(b.x, b.y, r * 2, r * 2); } brasoes = br;
+    const tor = [L.torre.cx + mx, L.torre.cy + my - f * 1.7]; if (vis(tor[0], tor[1], f)) Mapas.icone(g, 'ui/dg_torre', tor[0], tor[1], f * .85, '#c89aff'); ocupa(tor[0], tor[1], f * 1.9, f * 1.9);
+    if (eu) { ocupa(eu[0], eu[1], f * 1.3, f * 1.3); marca(eu[0], eu[1], f); } else marca();
+    const fs = Math.max(9.5, f * .64); for (const b of br) { const nm = curto(b.c), w = medir(nm, fs), L4 = [[b.x, b.y + r + fs * .62], [b.x, b.y - r - fs * .55], [b.x + r + w / 2 + 3, b.y], [b.x - r - w / 2 - 3, b.y]], inteiro = q => q[0] - w / 2 > 8 && q[0] + w / 2 < W - 8 && q[1] > fs * .7 + 6 && q[1] < H - fs * .7 - 6, q = L4.find(q => inteiro(q) && cabe(q[0], q[1], w + 2, fs)); if (!q || !vis(b.x, b.y, r * .5)) continue; ocupa(q[0], q[1], w + 4, fs * 1.15); letra(nm, q[0], q[1] + fs * .36, fs, '#fff4d8'); }
+    /* o nome da terra e o nível dela, sempre inteiros e dentro do pedaço da terra que está à vista */
+    const fn = f * 1.1, fl = Math.max(10, f * .74), ALTO = { cidade: -.92, memorias: -.62, reino: .68, praia: .42, valdora: -.02, floresta: .34, vale: .2 }, LADO = { reino: 1.2, praia: .6 };
+    for (const id of [...TERR, 'cidade', 'memorias']) { const T = L[id], R = REG.find(q => q.id === id), w = Math.max(medir(R.n, fn), 40), h = fn * 1.05 + fl * 1.45, x0 = Math.max(4, T.cx + mx - T.rx), x1 = Math.min(W - 4, T.cx + mx + T.rx), y0 = Math.max(4, T.cy + my - T.ry * 1.02), y1 = Math.min(H - 4, T.cy + my + T.ry); if (x1 - x0 < w * .62 || y1 - y0 < h) continue;
+      const px = T.cx + mx + (LADO[id] || 0) * f, py = T.cy + my + T.ry * ALTO[id], dx = x => Math.max(w / 2 + 13, Math.min(W - w / 2 - 13, x)), dy = y => Math.max(h / 2 + 10, Math.min(H - h / 2 - 9, y)); let ach = null; for (let a = 0; a < 6 && !ach; a++) for (let k = 0; k < (a ? 10 : 1); k++) { const an = k / 10 * TAU, x = dx(px + Math.cos(an) * a * f * 1.5), y = dy(py + Math.sin(an) * a * f * 1.1); if (x > x0 && x < x1 && y > y0 && y < y1 && cabe(x, y, w + 8, h + fn * .3)) { ach = [x, y]; break; } } if (!ach) continue;
+      const [x, y] = ach, lv = R.lv.replace(/ na beira do mar$/, ''), cr = COR_NV[nivel(lv)], wl = medir(lv, fl, F_L) + fl * 1.1, yl = y + h / 2 - fl * .72; ocupa(x, y, w + 6, h); letra(R.n, x, y - h / 2 + fn * .86, fn, '#ffe6a8'); g.beginPath(); g.roundRect(x - wl / 2, yl - fl * .68, wl, fl * 1.36, fl * .68); g.fillStyle = 'rgba(18,10,26,.82)'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = cr; g.stroke(); letra(lv, x, yl + fl * .35, fl, cr, F_L); }
+    if (tj && tj.x !== null && tj.x !== undefined && L[tj.la]) { const q = pt(L[tj.la], tj.x, tj.z); if (vis(q[0], q[1], f)) Mapas.estrela(g, q[0], q[1], f * .5); }
+    if (!eu) letra(`Você está em: ${noLim() ? 'Limiar' : (ZONES[zn] || {}).name || 'lugar fechado'} (fora deste mapa)`, W * .36, H - f * .9, f * .86, '#ffd0e4', F_L);
+  }
+  let brasoes = [];
+  /* o VOCÊ é uma pecinha à parte, que pulsa sozinha: o mapa não precisa ser redesenhado por causa dela. A placa vai para o lado que estiver livre */
+  function marca(x, y, f) {
+    euEl.classList.toggle('so', view !== 'mundo');
+    if (x === undefined || x < -f || y < -f || x > tam.w + f || y > tam.h + f) { euEl.style.display = 'none'; return; }
+    const fs = f * .72, w = fs * 3.7, h = fs * 1.35, D = f * 1.45, L = [[0, D], [0, -D], [D + w / 2 - f * .6, 0], [-D - w / 2 + f * .6, 0], [0, D * 2.2], [0, -D * 2.2]].filter(q => x + q[0] - w / 2 > 3 && x + q[0] + w / 2 < tam.w - 3 && y + q[1] - h / 2 > 3 && y + q[1] + h / 2 < tam.h - 3), q = L.find(q => cabe(x + q[0], y + q[1], w, h)) || L[0] || [0, D];
+    ocupa(x + q[0], y + q[1], w + 4, h + 2); euEl.style.display = ''; euEl.style.transform = `translate(${x}px,${y}px)`; euEl.style.setProperty('--f', f + 'px'); const b = euEl.lastChild; b.style.transform = `translate(-50%,-50%) translate(${q[0]}px,${q[1]}px)`;
   }
   function show(city, reg) {
     if (reg !== undefined || city === 'mundo') vm = reg || null;
-    const mundo = city === 'mundo' || (inTower(P.z) && !vm);
-    build();
+    if (city === 'mundo' && reg === undefined && show.abrindo && noLim()) city = vistaLimiar();   /* quem está no Limiar vê primeiro a ilha */
+    const lim = city && city.limiar, mundo = !lim && (city === 'mundo' || (inTower(P.z) && !vm));
     if (!box) {
       box = document.createElement('div'); box.id = 'bigmap';
-      box.innerHTML = '<div class="bm-in"><div class="bm-t"><button class="bm-back">← Reino</button><span class="bm-n">🗺️ Mapa do Reino</span><span class="bm-zoom"><button class="bm-zm" title="Diminuir">➖</button><button class="bm-zp" title="Ampliar">➕</button></span><button class="bm-x" title="Fechar">✕</button></div><div class="bm-body"><div class="bm-cv"><canvas></canvas></div><div class="bm-list"></div></div><div class="bm-leg"></div></div>';
-      $('hud').appendChild(box); cv = box.querySelector('canvas'); g = cv.getContext('2d'); prepararZoom();
+      box.innerHTML = '<div class="bm-in"><div class="bm-t"><button class="bm-back">← Reino</button><span class="bm-n">Mapa do Reino</span><span class="bm-zoom"><button class="bm-zm" title="Diminuir">−</button><button class="bm-zp" title="Ampliar">+</button></span><button class="bm-x" title="Fechar">✕</button></div><div class="bm-body"><div class="bm-cv"><canvas class="bm-fundo"></canvas><canvas class="bm-nomes"></canvas><div class="bm-eu"><i></i><b>VOCÊ</b></div></div><div class="bm-list"></div></div><div class="bm-leg"></div></div>';
+      $('hud').appendChild(box); fundoEl = box.querySelector('.bm-fundo'); cv = box.querySelector('.bm-nomes'); euEl = box.querySelector('.bm-eu'); g = cv.getContext('2d'); prepararZoom();
       box.addEventListener('click', e => {
         if (e.target.closest('.bm-zp')) { Audio8.sfx('click'); zoomBotao(1.5); return; }
         if (e.target.closest('.bm-zm')) { Audio8.sfx('click'); zoomBotao(1 / 1.5); return; }
         if (e.target.closest('.bm-x') || e.target === box) { Audio8.sfx('click'); hide(); return; }
-        if (e.target.closest('.bm-back')) { Audio8.sfx('click'); if (view && view !== 'mundo') show(null); else show('mundo'); return; }
+        if (e.target.closest('.bm-back')) { Audio8.sfx('click'); if (view && view !== 'mundo' && !view.limiar) show(null); else show('mundo'); return; }
+        const pt = e.target.closest('[data-porta]'); if (pt) { irPorta(Central.portas()[+pt.dataset.porta]); return; }
         const it = e.target.closest('[data-npc]'); if (it) { const n = NPCS[+it.dataset.npc]; go(n.x, n.z, n.name); return; }
       });
-      cv.addEventListener('click', e => {
+      wrap.addEventListener('click', e => {
+        if (e.target.closest('.bm-cartao')) return;
         if (arrastou) { arrastou = false; return; }                              // foi arrasto ou pinça no mapa ampliado, não clique
-        if (view === 'mundo') { const r = rectReal(cv); cliqueMundo((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return; }
-        const r = rectReal(cv), A = area(), wx = A.x0 + (e.clientX - r.left) / r.width * A.w, wz = A.z0 + (e.clientY - r.top) / r.height * A.h;
+        const { r, k } = escala(), ox = (e.clientX - r.left) / k, oy = (e.clientY - r.top) / k, fx = (ox - mx) / (tam.w * zoom), fy = (oy - my) / (tam.h * zoom);
+        if (view === 'mundo') { const raio = Math.max(17, tam.w / 58), b = brasoes.map(b => [Math.hypot(b.x - ox, b.y - oy), b]).sort((a, b) => a[0] - b[0])[0]; if (b && b[0] < raio) { cartao(b[1]); return; } cartao(null); cliqueMundo(fx, fy); return; }
+        const A = area(), wx = A.x0 + fx * A.w, wz = A.z0 + fy * A.h;
         if (!view) { const c = cities().find(c => Math.hypot(wx - c.c.x, wz - c.c.z) < 14); if (c) { Audio8.sfx('click'); show(c); return; } }
+        if (view && view.limiar) { const d = Central.portas().find(d => Math.hypot(d.x - wx, d.z - wz) < 15); irPorta(d || { px: wx, pz: wz, nome: 'o ponto marcado' }); return; }
         if (view) { const n = npcsOf(view).find(n => Math.hypot(n.x - wx, n.z - wz) < 2.5); if (n) { go(n.x, n.z, n.name); return; } }
         const aqui = regDe(), la = vm || aqui;
         if (la !== aqui && la !== 'torre') {                                  // ponto em outro mapa: vai passagem por passagem
@@ -3350,22 +3318,23 @@ const BigMap = (() => {
       });
     }
     if (mundo) return showMundo();
-    cv.style.margin = '';
-    view = city || null;
+    cartao(null); view = city || null;
     box.querySelector('.bm-back').style.display = '';
     const rvm = vm && REG.find(r => r.id === vm);
-    box.querySelector('.bm-n').textContent = view ? '🏘️ ' + view.n : rvm ? '🗺️ ' + rvm.n : inCidade(P.x, P.z) ? '🗺️ Cidade Submersa' : inVale(P.x, P.z) ? '🗺️ Vale dos Mortos' : inFlo(P.x, P.z) ? '🗺️ Floresta Morta' : inPraia(P.x, P.z) ? '🗺️ Praia de Cômodo' : inVal(P.z) ? '🗺️ Terras de Valdora' : '🗺️ Mapa do Reino';
-    box.querySelector('.bm-back').textContent = !view ? '🌍 Mundo' : rvm ? '← ' + rvm.n : inCidade(P.x, P.z) ? '← Cidade' : inVale(P.x, P.z) ? '← Vale' : inFlo(P.x, P.z) ? '← Floresta' : inPraia(P.x, P.z) ? '← Praia' : inVal(P.z) ? '← Valdora' : '← Reino';
-    const list = box.querySelector('.bm-list');
-    if (view) { list.style.display = ''; list.innerHTML = '<h4>Moradores</h4>' + npcsOf(view).map(n => `<div class="bm-npc" data-npc="${NPCS.indexOf(n)}"><span>${ICON[n.id] || '•'}</span><b>${n.name}</b><em>ir ›</em></div>`).join('') || '<i>Ninguém aqui.</i>'; }
+    titulo(view ? view.n : (REG.find(r => r.id === (vm || regDe())) || { n: 'Mapa do Reino' }).n, 'arte/' + (lim ? 'ui/ic_porta' : view ? brasao(view.z) : 'ui/ic_mapa'));
+    box.querySelector('.bm-back').innerHTML = !view || lim ? `<img src="${window.GAME_BASE || ''}arte/ui/ic_globo.webp" alt="">Mundo` : '← ' + (REG.find(r => r.id === (vm || regDe())) || { n: 'Voltar' }).n;
+    const list = box.querySelector('.bm-list'); list.dataset.mundo = '';
+    if (lim) { list.style.display = ''; list.innerHTML = '<h4>Para onde você quer ir?</h4>' + Central.portas().map((d, i) => `<div class="bm-npc" data-porta="${i}"><img src="${window.GAME_BASE || ''}arte/${d.ic}.webp" alt=""><b>${d.nome}<small style="color:${d.css}">${d.lv}</small></b><em>ir ›</em></div>`).join(''); }
+    else if (view) { list.style.display = ''; list.innerHTML = Placas.lista(npcsOf(view)) || '<i>Ninguém aqui.</i>'; list.scrollTop = 0; }
     else list.style.display = 'none';
-    box.querySelector('.bm-leg').innerHTML = view ? '<span>Toque num morador (lista ou mapa) e o personagem vai sozinho até ele.</span>' : '<span>👆 toque num ponto: o personagem vai sozinho até lá (mesmo em outro mapa) · toque numa cidade: abre o mapa dela · 🤏 pinça ou ➕ amplia, arraste para mover</span><span>☠ chefe</span><span>★ chefe de campo</span><span>📍 você</span>';
-    const A = area(), listW = view ? Math.min(220, innerWidth * 0.3) : 0;
-    const r = Math.min((innerWidth - 40 - listW) / A.w, (innerHeight - 100) / A.h);
-    tam = { w: Math.round(A.w * r), h: Math.round(A.h * r), rf: devicePixelRatio > 1 ? 1.5 : 1 }; zoom = 1;
+    box.querySelector('.bm-leg').innerHTML = view ? '<span>Toque num morador (na lista ou no mapa) e o seu herói vai sozinho até ele.</span>' : '<span>Toque num ponto: o seu herói vai sozinho até lá, mesmo em outro mapa. Toque numa cidade para abrir o mapa dela. Pinça ou + amplia; arraste para mover.</span>';
+    const A = area(), listW = view ? larguraLista() : 0, LT = innerWidth / zHud(), AT = innerHeight / zHud();
+    const baixo = innerHeight < 480, r = Math.min((LT - (baixo ? 36 : 48) - listW) / A.w, (AT - (baixo ? 58 : 100)) / A.h); if (view) { list.style.width = listW + 'px'; list.style.maxHeight = Math.round(A.h * r) + 'px'; }
+    tam = { w: Math.round(A.w * r), h: Math.round(A.h * r) }; zoom = 1; mx = my = 0;
     wrap.style.margin = view ? '' : '0 auto';   // mapa estreito (Valdora) no meio, não encostado no canto
-    box.classList.remove('hidden'); open = true; ajustar();
+    box.classList.remove('hidden'); document.body.classList.add('com-mapa'); open = true; ajustar();
   }
+  function irPorta(d) { Audio8.sfx('click'); hide(); P.qGo = { x: d.px, z: d.pz, name: d.nome, clique: true }; log(`Indo até <b>${d.nome}</b>. Mexa o joystick para parar.`, 'sys'); if (typeof autoStart === 'function') autoStart(true); }
   function go(x, z, name, extra) {
     Audio8.sfx('click'); hide();
     if (!extra) { const aqui = regDe(), la = inTower(z) ? 'torre' : mapaDe(x, z), r = REG.find(r => r.id === la);   // morador ou ponto em outro mapa
@@ -3373,186 +3342,145 @@ const BigMap = (() => {
     P.qGo = { x, z, name, ...(extra || {}) }; log(`🧭 Indo até <b>${name}</b>. Mexa o joystick para parar.`, 'sys');
     if (typeof autoStart === 'function') autoStart(); $('quest').dataset.h = '';
   }
-  function hide() { if (box) box.classList.add('hidden'); open = false;
-    if (cv) cv.width = cv.height = 1; if (fundoCv) { fundoCv.width = fundoCv.height = 1; fundoChave = ''; } }   // fechou: devolve a memória das imagens grandes do mapa (no iPhone ela é pouca)
-  // 🔍 zoom no mapa (pedido do Rone: no celular as letras ficavam pequenas demais para ler).
-  // Pinça com dois dedos, ➕/➖, roda do mouse ou pinça do trackpad; com um dedo (ou o mouse) arrasta o mapa ampliado.
-  // Durante o gesto só estica o desenho (rápido); quando solta, redesenha nítido no tamanho novo.
-  let zoom = 1, tam = null, wrap = null, arrastou = false, tNitido = 0;
-  const ZMAX = 4;
-  function ajustar(soEsticar) {
-    if (!tam || !wrap) return;
-    wrap.style.width = tam.w + 'px'; wrap.style.height = tam.h + 'px';
-    cv.style.width = Math.round(tam.w * zoom) + 'px'; cv.style.height = Math.round(tam.h * zoom) + 'px';
-    box.querySelector('.bm-zm').disabled = zoom <= 1.001; box.querySelector('.bm-zp').disabled = zoom >= ZMAX - 0.001;
-    if (soEsticar) { clearTimeout(tNitido); tNitido = setTimeout(() => ajustar(), 220); return; }
-    const W = tam.w * zoom * (zoom > 1.4 ? Math.min(tam.rf, 1.25) : tam.rf), lim = Math.min(1, 3000 / W, 3000 / (W * tam.h / tam.w));   // ampliado já fica grande: menos pixels por ponto (o mapa é redesenhado a cada quadro)
-    cv.width = Math.round(W * lim); cv.height = Math.round(cv.width * tam.h / tam.w); draw(true);
+  function hide() { if (box) box.classList.add('hidden'); document.body.classList.remove('com-mapa'); open = false;
+    cancelAnimationFrame(anim); anim = dedos = 0; if (cv) cv.width = cv.height = fundoEl.width = fundoEl.height = 1; fundoChave = ''; LET.clear(); }   // fechou: devolve a memória das imagens grandes do mapa (no iPhone ela é pouca)
+  /* tocou no brasão de uma cidade no mapa do mundo: quem é, o nível da terra e as duas coisas que dá para fazer */
+  function cartao(b) {
+    let e = wrap && wrap.querySelector('.bm-cartao'); if (!b) { if (e) e.remove(); return; } Audio8.sfx('click'); if (!e) { e = document.createElement('div'); e.className = 'bm-cartao'; wrap.appendChild(e); }
+    const R = REG.find(q => q.id === b.reg), c = b.c, V = typeof Quests !== 'undefined' && Quests.viagem, G0 = window.GAME_BASE || '', perto = !inTower(P.z) && Math.hypot(c.c.x - P.x, c.c.z - P.z) < c.R * 1.2, bt = (k, t, cl = '') => `<button data-c="${k}" class="${cl}">${t}</button>`;
+    const quem = sub => `<img src="${G0}arte/${brasao(c.z)}.webp" alt=""><b>${c.n}<small>${sub}</small></b>`, sub = perto ? 'você está aqui' : `${R.n} · ${R.lv.replace(/ na beira do mar$/, '')}`; let pediu = 0;
+    e.classList.toggle('alto', b.y > tam.h * .6);   /* cidade do sul: o cartão sobe para não cobrir a cidade */
+    /* Teleportar: o preço sempre à vista; o primeiro toque só pergunta, e o Sim nasce longe do dedo e só vale depois de meio segundo */
+    const abre = (nota, ruim) => { const por = V && V.tem(c.z) && !perto ? V.barra(c.z) : null; e.innerHTML = `${quem(nota ? `<i class="${ruim ? 'ruim' : ''}">${nota}</i>` : sub)}<span>${por == null ? '' : bt('tele', `Teleportar<em>${V.visitou(c.z) ? `${V.preco} coroas` : 'não visitada'}</em>`, por ? 'nao' : '')}${perto || inTower(P.z) ? '' : bt('ir', 'Ir até lá')}${bt('ver', 'Ver o mapa')}</span>`; };
+    const pergunta = () => { pediu = performance.now(); e.innerHTML = `${quem(`Teleportar por <i>${V.preco} coroas</i>? Você tem ${Math.floor(P.zeny).toLocaleString('pt-BR')}.`)}<span>${bt('volta', 'Agora não')}${bt('sim', `Sim, ir<em>${V.preco} coroas</em>`)}</span>`; };
+    abre(); e.onpointerdown = ev => ev.stopPropagation(); e.onclick = ev => { const q = ev.target.closest('[data-c]'); if (!q) return; ev.stopPropagation(); const k = q.dataset.c; if (k === 'sim' && performance.now() - pediu < 500) return; Audio8.sfx('click');
+      if (k === 'ver') { const reg = b.reg; cartao(null); vm = reg === regDe() ? null : reg; show(c); return; }
+      if (k === 'volta') { abre(); return; }
+      if (k === 'tele' || k === 'sim') { const por = V.barra(c.z); if (por) { Audio8.sfx('miss'); abre(por, true); return; } if (k === 'tele') { pergunta(); return; } hide(); V.ir(c.z); return; }
+      const n = npcsOf(c).find(n => Placas.leva(n)) || npcsOf(c)[0] || c.c; go(n.x, n.z, c.n); };
   }
-  const escala = () => { const r = rectReal(wrap); return { r, k: r.width / (wrap.clientWidth || 1) }; };   // pixels de tela por pixel do mapa (a barra pode estar com zoom)
-  function zoomEm(novo, cx, cy, soEsticar) {
-    novo = Math.max(1, Math.min(ZMAX, novo)); if (Math.abs(novo - zoom) < 1e-3) return;
-    const { r, k } = escala(), ox = (cx - r.left) / k, oy = (cy - r.top) / k, px = (wrap.scrollLeft + ox) / zoom, py = (wrap.scrollTop + oy) / zoom;
-    zoom = novo; ajustar(soEsticar); wrap.scrollLeft = px * zoom - ox; wrap.scrollTop = py * zoom - oy;   // o ponto debaixo dos dedos fica parado
+  // 🔍 zoom e arrasto. No celular: um dedo arrasta, dois ampliam. No Mac: dois dedos no trackpad arrastam o mapa ampliado, a pinça e a roda do mouse
+  // ampliam, e o mouse arrasta segurando. A folha do fundo só recebe a conta nova da posição; nada é redesenhado nela durante o gesto.
+  let zoom = 1, mx = 0, my = 0, tam = null, wrap = null, arrastou = false, anim = 0, quadro = 0, tGesto = 0, dedos = 0;   /* mx, my: onde está o canto do mapa dentro da janela */
+  const ZMAX = 4, gesto = () => { tGesto = performance.now(); };
+  const prende = () => { mx = Math.max(tam.w * (1 - zoom), Math.min(0, mx)); my = Math.max(tam.h * (1 - zoom), Math.min(0, my)); };
+  function aplica() { prende(); fundoEl.style.transform = `translate3d(${mx}px,${my}px,0) scale(${zoom})`; box.querySelector('.bm-zm').disabled = zoom <= 1.001; box.querySelector('.bm-zp').disabled = zoom >= ZMAX - .001; wrap.classList.toggle('solto', zoom > 1.001); }
+  const pede = () => { gesto(); if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; if (open) { aplica(); nomes(); } }); };   /* um desenho por quadro da tela, por mais avisos que o trackpad mande */
+  function ajustar() {
+    wrap.style.width = tam.w + 'px'; wrap.style.height = tam.h + 'px'; for (const c of [fundoEl, cv]) { c.style.width = tam.w + 'px'; c.style.height = tam.h + 'px'; }
+    esc = Math.max(1, Math.min(2, (devicePixelRatio || 1) * zHud())); cv.width = Math.round(tam.w * esc); cv.height = Math.round(tam.h * esc); fundoChave = ''; aplica(); draw(true);
   }
-  function zoomBotao(f) { const { r } = escala(); zoomEm(zoom * f, r.left + r.width / 2, r.top + r.height / 2); }
+  const escala = () => { const r = rectReal(wrap); return { r, k: r.width / (wrap.offsetWidth || 1) }; };   // pixels de tela por pixel do mapa (a barra pode estar com zoom)
+  function zoomEm(novo, cx, cy) {
+    novo = Math.max(1, Math.min(ZMAX, novo)); if (Math.abs(novo - zoom) < 1e-4) return; const { r, k } = escala(), ox = (cx - r.left) / k, oy = (cy - r.top) / k; mx = ox - (ox - mx) / zoom * novo; my = oy - (oy - my) / zoom * novo; zoom = novo; prende(); pede();   // o ponto debaixo dos dedos fica parado
+  }
+  function zoomBotao(f) {   /* + e −: cresce macio, em vez de pular */
+    const { r } = escala(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, z0 = zoom, z1 = Math.max(1, Math.min(ZMAX, zoom * f)), t0 = performance.now(); cancelAnimationFrame(anim); const passo = () => { const u = Math.min(1, (performance.now() - t0) / 200), e = 1 - (1 - u) ** 3; zoomEm(z0 + (z1 - z0) * e, cx, cy); anim = u < 1 && open ? requestAnimationFrame(passo) : 0; }; passo();
+  }
   function prepararZoom() {
-    wrap = box.querySelector('.bm-cv'); const pts = new Map(); let ini = null, pin = null;
-    const recomeca = () => { const [a] = [...pts.values()]; ini = a ? { x: a.x, y: a.y, sl: wrap.scrollLeft, st: wrap.scrollTop } : null; };
-    wrap.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) { arrastou = false; recomeca(); }
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom }; arrastou = true; } });
-    wrap.addEventListener('pointermove', e => { const q = pts.get(e.pointerId); if (!q) return; q.x = e.clientX; q.y = e.clientY;
-      if (pts.size >= 2 && pin) { const [a, b] = [...pts.values()]; zoomEm(pin.z * Math.hypot(a.x - b.x, a.y - b.y) / pin.d, (a.x + b.x) / 2, (a.y + b.y) / 2, true); return; }
-      if (ini && pts.size === 1) { const dx = q.x - ini.x, dy = q.y - ini.y; if (Math.hypot(dx, dy) > 7) arrastou = true;
-        if (arrastou && zoom > 1) { const { k } = escala(); wrap.scrollLeft = ini.sl - dx / k; wrap.scrollTop = ini.st - dy / k; } } });
-    const solta = e => { if (!pts.delete(e.pointerId)) return; if (pts.size < 2) pin = null; recomeca(); };
-    wrap.addEventListener('pointerup', solta); wrap.addEventListener('pointercancel', solta); wrap.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') solta(e); });
-    wrap.addEventListener('wheel', e => { e.preventDefault(); zoomEm(zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0025)), e.clientX, e.clientY, true); }, { passive: false });
+    wrap = box.querySelector('.bm-cv'); const pts = new Map(); let ini = null, pin = null, vel = [0, 0], ult = null;
+    const recomeca = () => { const [a] = [...pts.values()]; ini = a ? { x: a.x, y: a.y, mx, my } : null; ult = a ? [a.x, a.y, performance.now()] : null; vel = [0, 0]; };
+    wrap.addEventListener('pointerdown', e => { cancelAnimationFrame(anim); anim = 0; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); dedos = pts.size; if (pts.size === 1) { arrastou = false; recomeca(); }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; arrastou = true; } });
+    const mexe = e => { const q = pts.get(e.pointerId); if (!q) return; q.x = e.clientX; q.y = e.clientY; const { k } = escala();
+      if (pts.size >= 2 && pin) { const [a, b] = [...pts.values()], cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2; mx += (cx - pin.cx) / k; my += (cy - pin.cy) / k; pin.cx = cx; pin.cy = cy; zoomEm(pin.z * Math.hypot(a.x - b.x, a.y - b.y) / pin.d, cx, cy); pede(); return; }
+      if (ini && pts.size === 1) { const dx = q.x - ini.x, dy = q.y - ini.y; if (!arrastou && Math.hypot(dx, dy) > 7) { arrastou = true; try { wrap.setPointerCapture(e.pointerId); } catch (x) { } }
+        if (arrastou && zoom > 1) { mx = ini.mx + dx / k; my = ini.my + dy / k; const t = performance.now(), d = Math.max(4, t - ult[2]); vel = [vel[0] * .6 + (q.x - ult[0]) / k / d * .4, vel[1] * .6 + (q.y - ult[1]) / k / d * .4]; ult = [q.x, q.y, t]; pede(); } } };
+    wrap.addEventListener('pointermove', mexe);
+    const solta = e => { if (!pts.delete(e.pointerId)) return; dedos = pts.size; const um = !pin && !pts.size; if (pts.size < 2) pin = null;
+      if (um && arrastou && zoom > 1 && ult && performance.now() - ult[2] < 60 && Math.hypot(...vel) > .12) { let [vx, vy] = vel, t = performance.now(); const passo = () => { const n = performance.now(), d = Math.min(40, n - t); t = n; mx += vx * d; my += vy * d; prende(); const q = Math.exp(-d / 170); vx *= q; vy *= q; pede(); anim = open && Math.hypot(vx, vy) > .02 ? requestAnimationFrame(passo) : 0; }; passo(); }   /* solta e o mapa ainda desliza um pouco */
+      recomeca(); };
+    wrap.addEventListener('pointerup', solta); wrap.addEventListener('pointercancel', solta);
+    /* roda: a do mouse amplia. No trackpad, dois dedos passeiam pelo mapa ampliado; com o mapa inteiro na tela, eles ampliam. O gesto não muda de função no meio */
+    let modo = null, tRoda = 0; wrap.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(anim); anim = 0; const t = performance.now(), wd = Math.abs(e.wheelDeltaY || 0), mouse = e.deltaMode === 1 || (!e.deltaX && wd >= 120 && wd % 120 === 0); if (t - tRoda > 220) modo = null; tRoda = t; if (e.ctrlKey) modo = 'pinca'; else if (!modo || modo === 'pinca') modo = mouse || zoom <= 1.001 ? 'amplia' : 'passeia';
+      if (modo === 'passeia') { mx -= e.deltaX; my -= e.deltaY; pede(); } else zoomEm(zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode === 1 ? 16 : 1))) * (e.ctrlKey ? .012 : .0045)), e.clientX, e.clientY); }, { passive: false });
+    /* a pinça do trackpad no Safari do Mac chega por outro aviso */
+    let z0 = 1; const g1 = e => { if (pts.size) return; e.preventDefault(); if (e.type === 'gesturestart') z0 = zoom; else if (e.scale) zoomEm(z0 * e.scale, e.clientX, e.clientY); }; if (!TOUCH) for (const n of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(n, g1, { passive: false });
   }
+  function titulo(t, ic) { box.querySelector('.bm-n').innerHTML = `<img src="${window.GAME_BASE || ''}${ic}.webp" alt="">${t}`; }
+  /* no computador a tela do jogo é ampliada (zoom do #hud): a conta do mapa era feita sem isso e o título, o ✕ e a lista ficavam cortados */
+  const zHud = () => parseFloat(getComputedStyle($('hud')).zoom) || 1, larguraLista = () => Math.min(250, innerWidth / zHud() * .3);
   function showMundo() {
-    build(); view = 'mundo';
+    view = 'mundo'; const LT = innerWidth / zHud(), AT = innerHeight / zHud();
     box.querySelector('.bm-back').style.display = 'none';
-    box.querySelector('.bm-n').textContent = '🌍 Mapa do Mundo';
-    box.querySelector('.bm-list').style.display = 'none';
-    box.querySelector('.bm-leg').innerHTML = '<span>👆 Toque num lugar para abrir o mapa dele ampliado e escolher para onde ir · 🤏 pinça ou ➕ amplia, arraste para mover · 🚪 passagens · 🧭 Guias de Viagem levam entre cidades</span>';
-    const r = Math.min((innerWidth - 40) / 16, (innerHeight - 110) / 9);
-    tam = { w: Math.round(16 * r), h: Math.round(9 * r), rf: devicePixelRatio > 1 ? 2 : 1, max: 2400 }; zoom = 1;
+    titulo('Mapa do Mundo', 'arte/ui/ic_globo');
+    /* 31/12 (o Rone: "achar npc de teleporte das cidades ou pro limiar está difícil"): um toque no minimapa já mostra, ao lado do mundo, quem leva a
+       outro lugar, a loja e a cura da cidade em que a pessoa está (ou da mais perto); no segundo toque o herói vai sozinho */
+    { const l = box.querySelector('.bm-list'), estreita = LT < 620, c = inTower(P.z) || estreita ? null : cities().slice().sort((a, b) => Math.hypot(a.c.x - P.x, a.c.z - P.z) - Math.hypot(b.c.x - P.x, b.c.z - P.z))[0];
+      l.style.display = c ? '' : 'none'; l.dataset.mundo = c ? '1' : ''; if (c) { const dentro = Math.hypot(c.c.x - P.x, c.c.z - P.z) < c.R * 1.5; l.innerHTML = `<div class="bm-aqui"><b>${c.n}</b><small>${dentro ? 'você está aqui' : 'a cidade mais perto'}</small></div>${Placas.lista(npcsOf(c), true)}<button class="bm-abre">Ver o mapa da cidade</button>`; l.querySelector('.bm-abre').onclick = e => { e.stopPropagation(); Audio8.sfx('click'); show(c); }; l.scrollTop = 0; } }
+    box.querySelector('.bm-leg').innerHTML = `<span>Toque numa cidade para ir até ela, ou numa terra para abrir o mapa dela. Pinça ou + amplia; arraste para passear.</span><span class="bm-nv"><i style="background:${COR_NV[0]}"></i>bom para o seu nível <i style="background:${COR_NV[1]}"></i>mais fácil <i style="background:${COR_NV[2]}"></i>perigoso</span>`;
+    const lst = box.querySelector('.bm-list'), lw = lst.dataset.mundo ? larguraLista() : 0, r = Math.min((LT - 44 - lw) / 16, (AT - (innerHeight < 480 ? 58 : 110)) / 9); if (lw) { lst.style.width = lw + 'px'; lst.style.maxHeight = Math.round(9 * r) + 'px'; }
+    tam = { w: Math.round(16 * r), h: Math.round(9 * r) }; zoom = 1; mx = my = 0; cartao(null);
     wrap.style.margin = '0 auto';
-    box.classList.remove('hidden'); open = true; ajustar();
+    box.classList.remove('hidden'); document.body.classList.add('com-mapa'); open = true; ajustar();
   }
-  let papel = null, fundoCv = null, fundoChave = '';
-  function pergaminho(W, H) {
-    if (!papel || papel.width !== 256) { papel = document.createElement('canvas'); papel.width = papel.height = 256; const q = papel.getContext('2d'), im = q.createImageData(256, 256);
-      for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 70; im.data[i] = v * 1.05; im.data[i + 1] = v * 0.95; im.data[i + 2] = v * 0.78; im.data[i + 3] = 255; } q.putImageData(im, 0, 0); }
-    g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.35; g.fillStyle = g.createPattern(papel, 'repeat'); g.fillRect(0, 0, W, H); g.restore();
-    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); vg.addColorStop(0, 'rgba(60,36,14,0)'); vg.addColorStop(1, 'rgba(60,36,14,.38)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(70,44,18,.9)'; g.lineWidth = Math.max(4, W / 160); g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, W - g.lineWidth, H - g.lineWidth);
-    g.strokeStyle = 'rgba(232,206,150,.55)'; g.lineWidth = 1.5; const m = Math.max(9, W / 90); g.strokeRect(m, m, W - m * 2, H - m * 2);
-    const R = vm && REG.find(r => r.id === vm); const nome = R ? R.n : (vmMap().nome || ''); if (nome && !view) { const fs = Math.max(16, W / 42); g.font = `800 ${fs}px Cinzel, Georgia, serif`; g.textAlign = 'left'; g.lineWidth = fs * 0.3; g.strokeStyle = 'rgba(20,12,6,.9)'; g.strokeText(nome, m * 2, m * 2 + fs); g.fillStyle = '#f2d28a'; g.fillText(nome, m * 2, m * 2 + fs); if (R) { g.font = `700 ${fs * 0.6}px Nunito, sans-serif`; g.strokeText(R.lv, m * 2, m * 2 + fs * 1.8); g.fillStyle = '#e8dcc0'; g.fillText(R.lv, m * 2, m * 2 + fs * 1.8); } g.textAlign = 'center'; }
+  let fundoChave = '', ultDraw = 0, tFundo3d = 0;
+  /* a folha do fundo: pintada uma vez, quando a foto chega ou quando se abre outro lugar. A folha dos nomes: a cada gesto e duas vezes por segundo (gente e bichos andando) */
+  function fundo() {
+    const mundo = view === 'mundo', A = mundo ? null : area(), lim = view && view.limiar, reg = mundo ? 'mundo' : lim ? 'limiar' : vm || regDe(), cid = mundo || lim ? null : view, chave = [reg, cid && cid.z, A && A.x0 | 0, A && A.z0 | 0, tam.w, Mapas.estado(reg, cid)].join('|'); if (chave === fundoChave) return; fundoChave = chave;
+    const c = fundoEl, x = c.getContext('2d'), im = Mapas.foto(cid ? reg : Mapas.grande(reg)); let W = cid ? 1400 : mundo ? (im ? im.naturalWidth : 800) : im ? im.naturalWidth : 800; W = Math.min(W, 2600, lim ? 1200 : 9999); c.width = W; c.height = Math.round(W * tam.h / tam.w); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    if (mundo && im) { x.drawImage(im, 0, 0, c.width, c.height); return; } if (!mundo && Mapas.fundo(x, c.width, c.height, reg, vmMap(), A, cid)) return;
+    x.fillStyle = mundo ? '#143a58' : '#1a1424'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#f2c86a'; x.font = `700 ${Math.round(W / 34)}px Cinzel, Georgia, serif`; x.textAlign = 'center'; x.fillText(Mapas.falhou(reg) ? 'Sem internet para abrir o mapa' : 'Abrindo o mapa...', W / 2, c.height / 2);
   }
-  // 🗺️ mapa da região desenhado como o Mapa do Mundo (pedido do Rone: o mapa ampliado estava "no sistema antigo, feio e
-  // desorganizado"). O chão de cada pedacinho vira um tipo (campo, mata, areia, água, pedra, terra, roxo...) pintado com
-  // as cores de pergaminho, com contorno onde um tipo encontra outro, e com desenhos de árvores, dunas, montanhas e ondas.
-  const PAL_REG = { campo: [176, 190, 112], mata: [96, 128, 72], areia: [226, 200, 146], agua: [118, 166, 196], pedra: [184, 174, 154], rocha: [128, 118, 104], terra: [176, 136, 92], roxo: [134, 108, 156], verm: [180, 104, 84], escuro: [84, 74, 78], neve: [232, 232, 236] };
-  function classe(r, gr, b) {
-    const mx = Math.max(r, gr, b), mn = Math.min(r, gr, b), l = (mx + mn) / 510, sat = mx === mn ? 0 : (mx - mn) / (l > 0.5 ? 510 - mx - mn : mx + mn);
-    let h = 0; if (mx !== mn) { h = mx === r ? (gr - b) / (mx - mn) : mx === gr ? 2 + (b - r) / (mx - mn) : 4 + (r - gr) / (mx - mn); h = (h * 60 + 360) % 360; }
-    if (l < 0.1) return 'escuro';
-    if (l > 0.86 && sat < 0.2) return 'neve';
-    if (b > r + 12 && b >= gr - 8 && sat > 0.18) return 'agua';
-    if (sat < 0.14) return l < 0.36 ? 'rocha' : 'pedra';
-    if (h >= 245 && h < 330) return 'roxo';
-    if (h < 14 || h >= 330) return 'verm';
-    if (h >= 62 && h < 170) return l < 0.2 ? 'mata' : 'campo';
-    if (h >= 14 && h < 62) return l > 0.5 ? 'areia' : 'terra';
-    return 'pedra';
-  }
-  function fundoIlustrado(B, A, M, W, H) {
-    const cel = Math.max(1, Math.round(W / 760)), gw = Math.ceil(W / cel), gh = Math.ceil(H / cel);   // grade 2x mais fina (com 380 as beiras saíam em degraus)
-    const src = document.createElement('canvas'); src.width = gw; src.height = gh; const sg = src.getContext('2d'); sg.imageSmoothingEnabled = true;
-    sg.drawImage(B, (A.x0 - M.x0) * B.width / M.w, (A.z0 - M.z0) * B.height / M.h, A.w * B.width / M.w, A.h * B.height / M.h, 0, 0, gw, gh);
-    const sd = sg.getImageData(0, 0, gw, gh).data, cl = new Array(gw * gh);
-    // o desenho do Reino guarda as cores na escala do 3D (mais escura): converte antes de comparar (senão o capim virava "pedra")
-    const lin = B === base, cv8 = v => (lin ? 255 * Math.pow(v / 255, 1 / 2.2) : v);
-    for (let q = 0; q < gw * gh; q++) cl[q] = classe(cv8(sd[q * 4]), cv8(sd[q * 4 + 1]), cv8(sd[q * 4 + 2]));
-    // tira o "chuvisco": cada ponto fica com o tipo que mais aparece em volta
-    let lim = cl.slice();
-    for (let pass = 0; pass < 3; pass++) { const fonteC = lim.slice();   // 3 passadas: beiras redondas, sem serrilhado (antes 1 passada numa grade grossa)
-      for (let j = 1; j < gh - 1; j++) for (let i = 1; i < gw - 1; i++) { const cont = {}; let best = fonteC[j * gw + i], bn = 0;
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const c = fonteC[(j + dj) * gw + i + di], n = (cont[c] = (cont[c] || 0) + 1); if (n > bn) { bn = n; best = c; } }
-        lim[j * gw + i] = bn >= 4 ? best : fonteC[j * gw + i]; } }
-    const img = sg.createImageData(gw, gh), d = img.data;
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-      const q = j * gw + i, c = lim[q], P0 = PAL_REG[c], som = (fbm(i / gw * 14, j / gh * 14) - 0.5) * 0.35, pap = (Math.random() - 0.5) * 10;
-      let R = P0[0] * (1 + som) + pap, G = P0[1] * (1 + som) + pap, Bc = P0[2] * (1 + som) + pap * 0.8;
-      const viz = [i > 0 && lim[q - 1], i < gw - 1 && lim[q + 1], j > 0 && lim[q - gw], j < gh - 1 && lim[q + gw]];
-      if (viz.some(v => v && v !== c)) { if (c === 'agua' || viz.includes('agua')) { R = 74; G = 54; Bc = 34; } else if ((i + j) % 3) { R *= 0.72; G *= 0.68; Bc *= 0.64; } }   // contorno: litoral marrom, divisa tracejada
-      d[q * 4] = R; d[q * 4 + 1] = G; d[q * 4 + 2] = Bc; d[q * 4 + 3] = 255;
-    }
-    sg.putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, W, H);
-    // desenhos por cima (com semente fixa: o mapa não "mexe" toda vez que abre)
-    let sem = 12345; const rn = () => ((sem = (sem * 16807) % 2147483647) / 2147483647);
-    const f = Math.max(10, W / 70), em = (x, y) => lim[Math.min(gh - 1, Math.max(0, Math.floor(y / cel))) * gw + Math.min(gw - 1, Math.max(0, Math.floor(x / cel)))];
-    const pts = []; for (let n = 0; n < 1400; n++) pts.push([rn() * W, rn() * H, rn()]); pts.sort((a, b) => a[1] - b[1]);
-    const ocupado = [];
-    const livreP = (x, y, r) => !ocupado.some(o => Math.hypot(o[0] - x, o[1] - y) < r) && (ocupado.push([x, y]), true);
-    for (const [x, y, r] of pts) {
-      const c = em(x, y), c2 = em(x, y + f * 0.5);
-      if (c !== c2) continue;
-      if (c === 'mata' && livreP(x, y, f * 0.75)) pinheiroR(x, y, f * (0.8 + r * 0.4));
-      else if (c === 'campo' && r < 0.1 && livreP(x, y, f * 1.6)) arvoreR(x, y, f * (0.7 + r * 2));
-      else if (c === 'areia' && r < 0.12 && livreP(x, y, f * 2.2)) dunaR(x, y, f);
-      else if (c === 'rocha' && r < 0.05 && livreP(x, y, f * 2.6)) montanhaR(x, y, f * 1.1);
-      else if (c === 'agua' && r < 0.08 && livreP(x, y, f * 1.5)) { g.strokeStyle = 'rgba(235,245,250,.55)'; g.lineWidth = Math.max(1, f / 9); g.beginPath(); g.arc(x - f * 0.2, y, f * 0.25, Math.PI * 1.1, Math.PI * 1.9); g.arc(x + f * 0.25, y, f * 0.25, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
-    }
-  }
-  const sombraR = (x, y, s) => { g.fillStyle = 'rgba(40,30,15,.22)'; g.beginPath(); g.ellipse(x + s * 0.12, y + s * 0.04, s * 0.36, s * 0.1, 0, 0, TAU); g.fill(); };
-  function pinheiroR(x, y, s) { sombraR(x, y, s); g.fillStyle = '#4a2e14'; g.fillRect(x - s * 0.05, y - s * 0.22, s * 0.1, s * 0.22);
-    for (let k = 0; k < 3; k++) { const yy = y - s * (0.2 + k * 0.26), ww = s * (0.38 - k * 0.09); g.fillStyle = k % 2 ? '#3e5a32' : '#34502c'; g.beginPath(); g.moveTo(x - ww, yy); g.lineTo(x, yy - s * 0.36); g.lineTo(x + ww, yy); g.closePath(); g.fill(); g.strokeStyle = 'rgba(30,24,12,.7)'; g.lineWidth = 1; g.stroke(); } }
-  function arvoreR(x, y, s) { sombraR(x, y, s); g.fillStyle = '#4a2e14'; g.fillRect(x - s * 0.06, y - s * 0.36, s * 0.12, s * 0.36);
-    g.fillStyle = '#5a8a38'; g.beginPath(); g.arc(x, y - s * 0.55, s * 0.3, 0, TAU); g.fill(); g.fillStyle = 'rgba(200,230,140,.45)'; g.beginPath(); g.arc(x - s * 0.08, y - s * 0.63, s * 0.12, 0, TAU); g.fill(); g.strokeStyle = 'rgba(30,24,12,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y - s * 0.55, s * 0.3, 0, TAU); g.stroke(); }
-  function dunaR(x, y, s) { g.strokeStyle = 'rgba(140,90,40,.75)'; g.lineWidth = Math.max(1, s / 10); g.beginPath(); g.moveTo(x - s * 0.6, y); g.quadraticCurveTo(x - s * 0.1, y - s * 0.4, x + s * 0.6, y); g.stroke(); }
-  function montanhaR(x, y, s) { g.fillStyle = '#b39470'; g.beginPath(); g.moveTo(x - s * 0.7, y); g.lineTo(x, y - s); g.lineTo(x + s * 0.12, y); g.closePath(); g.fill(); g.fillStyle = '#7a5e42'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.7, y); g.lineTo(x + s * 0.12, y); g.closePath(); g.fill();
-    g.strokeStyle = '#4a3018'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - s * 0.7, y); g.lineTo(x, y - s); g.lineTo(x + s * 0.7, y); g.stroke(); }
-  function casinhas(x, y, s) {
-    for (const [dx, dy, k] of [[-0.45, 0.1, 0], [0.4, 0.15, 1], [0, -0.2, 2]]) { const cx = x + dx * s, cy = y + dy * s, w = s * 0.32;
-      g.fillStyle = 'rgba(40,30,15,.25)'; g.fillRect(cx - w * 0.5 + 2, cy + 1, w, 2);
-      g.fillStyle = '#e8dcc0'; g.fillRect(cx - w / 2, cy - w * 0.7, w, w * 0.7); g.strokeStyle = '#3a2410'; g.lineWidth = 1; g.strokeRect(cx - w / 2, cy - w * 0.7, w, w * 0.7);
-      g.fillStyle = ['#a85a44', '#8a4a3a', '#b06a48'][k]; g.beginPath(); g.moveTo(cx - w * 0.65, cy - w * 0.68); g.lineTo(cx, cy - w * 1.25); g.lineTo(cx + w * 0.65, cy - w * 0.68); g.closePath(); g.fill(); g.stroke(); }
-  }
-  let ultDraw = 0;
   function draw(forca) {
-    if (!open) return;
-    const agora = performance.now(); if (!forca && zoom > 1 && agora - ultDraw < 150) return; ultDraw = agora;   // ampliado: redesenha só ~7 vezes por segundo (é só o "VOCÊ" piscando)
-    if (view === 'mundo') return drawMundo();
-    const A = area(), k = cv.width / A.w, X = x => (x - A.x0) * k, Z = z => (z - A.z0) * k, u = view ? 3 : 1;
-    const M = vmMap(), B = M.base || base; g.imageSmoothingEnabled = true;
-    // 🗺️ zoom no mesmo estilo do Mapa do Mundo (pedido do Rone: o zoom ainda estava do jeito antigo): tons de pergaminho,
-    // papel granulado, borda escurecida e os nomes com contorno
-    // o fundo de pergaminho é desenhado UMA vez e guardado (refazer a cada quadro travava o mapa, principalmente no Safari)
-    const chave = [vm, view && view.c && view.c.x, view && view.c && view.c.z, A.x0 | 0, A.z0 | 0, A.w | 0, cv.width, cv.height, B.width].join('|');
-    if (fundoChave !== chave) { fundoChave = chave; fundoCv = fundoCv || document.createElement('canvas'); fundoCv.width = cv.width; fundoCv.height = cv.height; const g0 = g; g = fundoCv.getContext('2d');
-      fundoIlustrado(B, A, M, cv.width, cv.height); pergaminho(cv.width, cv.height); g = g0; }
-    g.drawImage(fundoCv, 0, 0);
-    g.textAlign = 'center';
+    if (!open || !tam) return; const agora = performance.now(); if (!forca && (agora - ultDraw < 500 || agora - tGesto < 120)) return; ultDraw = agora; fundo(); nomes();
+  }
+  function nomes() {
+    g.setTransform(esc, 0, 0, esc, 0, 0); g.clearRect(0, 0, tam.w, tam.h); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.lineJoin = 'round'; g.textAlign = 'center'; usados = [];
+    if (view === 'mundo') return nomesMundo();
+    const A = area(), k = tam.w * zoom / A.w, X = x => mx + (x - A.x0) * k, Z = z => my + (z - A.z0) * k, W = tam.w, H = tam.h, cresce = Math.min(1.3, 1 + (zoom - 1) * .12);
+    const lim = view && view.limiar, reg = lim ? 'limiar' : vm || regDe(), f = Math.max(12, W / (view ? 46 : 62)) * cresce, vis = (x, y, m) => x > -m && y > -m && x < W + m && y < H + m;
+    rosa(W, H); const euAqui = lim || !(inTower(P.z) || (vm && vm !== regDe()));
+    for (const m of mobs) if (!m.dead && (m.d.boss || m.d.alfa)) ocupa(X(m.x), Z(m.z), f * 1.8, f * 1.8);
+    if (!view) for (const c of cities()) ocupa(X(c.c.x), Z(c.c.z), f * 2.7, f * 2.7);
+    if (euAqui) { ocupa(X(P.x), Z(P.z), f * 1.4, f * 1.4); marca(X(P.x), Z(P.z), f); } else marca();
+    /* escreve no primeiro lugar livre (o ponto é o meio da letra), sempre inteiro dentro da janela; sem lugar, não escreve */
+    const poe = (t, L, fs, cor, fonte = F_N) => { const w = medir(t, fs, fonte); for (const [a, b] of L) { const x = Math.max(w / 2 + 11, Math.min(W - w / 2 - 11, a)), y = Math.max(fs * .7 + 8, Math.min(H - fs * .7 - 8, b)); if (Math.abs(x - a) > w * .62 + f || Math.abs(y - b) > f * 1.5 || !cabe(x, y, w + 2, fs)) continue; letra(t, x, y + fs * .36, fs, cor, fonte); ocupa(x, y, w + 6, fs * 1.18); return true; } return false; };
+    const volta = (x, y, r, fs, w) => [[x, y + r + fs * .68], [x, y - r - fs * .6], [x + r + w / 2 + 4, y], [x - r - w / 2 - 4, y]];
+    /* passagens para outros mapas */
+    const sai = saidas(reg).map(([q, d]) => { const x = X(q.x), y = Z(q.z), r = f * .62; if (!vis(x, y, f)) return null; const a = Math.max(r * 1.5, Math.min(W - r * 1.5, x)), b = Math.max(r * 1.5, Math.min(H - r * 1.5, y)); Mapas.portal(g, a, b, r); ocupa(a, b, r * 2.2, r * 2.2); return [a, b, r, d]; }).filter(Boolean);
     if (!view) {
-      // nomes no estilo do Mapa do Mundo: casinhas desenhadas e o nome em letra de mapa antigo, tamanho normal
-      const f = Math.max(12, cv.width / 62), usados = [];
-      for (const c of cities()) casinhas(X(c.c.x), Z(c.c.z), f * 1.3);
-      g.font = `800 ${Math.round(f)}px Cinzel, Georgia, serif`;
-      for (const [p, n] of places()) { const w = g.measureText(n).width / 2 + 4, lx = Math.min(cv.width - w, Math.max(w, X(p.x))); let ly = Math.min(cv.height - f * 0.5, Math.max(f * 1.2, Z(p.z) - f * 1.25))   /* nome ACIMA do lugar: embaixo ficava o "VOCÊ" e por cima a caveira tapava */;
-        for (let q = 0; q < 6 && usados.some(o => Math.abs(o.x - lx) < o.w + w && Math.abs(o.y - ly) < f * 1.25); q++) ly -= f * 1.3;
-        usados.push({ x: lx, y: ly, w });
-        g.lineJoin = 'round'; g.lineWidth = Math.max(3, f * 0.32); g.strokeStyle = 'rgba(246,232,196,.95)'; g.strokeText(n, lx, ly); g.fillStyle = '#3a2410'; g.fillText(n, lx, ly); }
+      /* cidades com o brasão delas; os outros lugares só com o nome */
+      for (const c of cities()) { const x = X(c.c.x), y = Z(c.c.z), s = Mapas.img(brasao(c.z)), r = f * 1.35, fs = f * .98, nc = curto(c); if (!vis(x, y, r)) continue; if (s) g.drawImage(s, x - r, y - r, r * 2, r * 2); poe(nc, volta(x, y, r, fs, medir(nc, fs)), fs, '#ffe6a8'); }
     }
-    // bichos: só os chefes (caveira) e os chefes de campo (estrela); a chuva de pontinhos rosa poluía o mapa
-    { const f = Math.max(12, cv.width / 62); g.font = `${Math.round(f)}px sans-serif`; g.textAlign = 'center';
-      for (const m of mobs) { if (m.dead || !(m.d.boss || m.d.alfa) || m.x < A.x0 || m.x > A.x0 + A.w || m.z < A.z0 || m.z > A.z0 + A.h) continue;
-        const x = X(m.x), y = Z(m.z); g.fillStyle = m.d.boss ? 'rgba(120,20,20,.85)' : 'rgba(110,80,10,.85)'; g.beginPath(); g.arc(x, y, f * 0.75, 0, TAU); g.fill(); g.strokeStyle = '#f6e8c4'; g.lineWidth = 1.5; g.stroke();
-        g.fillStyle = '#fff'; g.fillText(m.d.boss ? '☠' : '★', x, y + f * 0.36); } }
-    for (const n of NPCS) {
-      if (n.hidden) continue;
-      if (view) { const x = X(n.x), z = Z(n.z); g.font = `${Math.round(13 * k / 2.2)}px sans-serif`; g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(x, z, 7 * k / 2.2, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillText(ICON[n.id] || '•', x, z + 4 * k / 2.2); }
-
+    for (const [a, b, r, d] of sai) { const fs = f * .72; poe(d, volta(a, b, r * 1.1, fs, medir(d, fs)).concat([[a, b + r + fs * 1.9], [a, b - r - fs * 1.9], [a, b - r - fs * 3.6], [a, b + r + fs * 3.6], [a, b - r - fs * 4.6]]), fs, '#bfe4ff'); }
+    if (!view) {
+      const cid = cities(), em = (x, y, fs, n) => { const L = [[x, y]]; for (let q = 1; q < n; q++) L.push([x, y + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * fs * 1.22]); return L; };
+      for (const [p, n] of places()) { if (cid.some(c => Math.hypot(c.c.x - p.x, c.c.z - p.z) < 12) || /[←→↑↓⬆⬇]/.test(n) || saidas(reg).some(q => q[1] === n)) continue; const fs = f * .85, x = X(p.x), y = Z(p.z); if (vis(x, y, 0)) poe(n, em(x, y, fs, 7), fs, '#fff4d8'); }
+      /* que monstro vive onde, com o nível: uma plaquinha escura, para ler por cima de qualquer chão */
+      for (const [nm, bx, bz, lv] of bichosDe(reg)) { const fs = f * .68, x = X(bx), y = Z(bz), tx = `${nm}  Nv ${lv}`, w = medir(tx, fs, F_L) + fs * 1.1, h = fs * 1.5; if (!vis(x, y, 0)) continue; const q = em(x, y, fs * 1.2, 11).map(([a, b]) => [Math.max(w / 2 + 10, Math.min(W - w / 2 - 10, a)), Math.max(h / 2 + 9, Math.min(H - h / 2 - 9, b))]).find(q => cabe(q[0], q[1], w + 2, h)); if (!q) continue; const cor = COR_NV[P.lv >= lv - 3 ? P.lv > lv + 12 ? 1 : 0 : 2]; ocupa(q[0], q[1], w + 4, h + 2); g.beginPath(); g.roundRect(q[0] - w / 2, q[1] - h / 2, w, h, h / 2); g.fillStyle = 'rgba(18,10,26,.74)'; g.fill(); letra(tx, q[0], q[1] + fs * .36, fs, cor, F_L); }
     }
-    if (typeof Net !== 'undefined' && Net.peers) for (const r of Net.peers()) { g.fillStyle = r.s && r.s.gp && r.s.gp === P.grupo ? '#7dff6a' : '#6ab0ff'; g.beginPath(); g.arc(X(r.x), Z(r.z), 2.2 * k / u, 0, TAU); g.fill(); }
+    for (const m of mobs) { if (m.dead || !(m.d.boss || m.d.alfa) || m.x < A.x0 || m.x > A.x0 + A.w || m.z < A.z0 || m.z > A.z0 + A.h) continue; const x = X(m.x), y = Z(m.z); if (m.d.boss) Mapas.icone(g, 'ui/ic_caveira', x, y, f * .85, '#ff4a4a'); else Mapas.estrela(g, x, y, f * .5); }
+    if (lim) for (const d of Central.portas()) { const x = X(d.x), y = Z(d.z), r = f * 1.05, fs = f * .68; if (!vis(x, y, r)) continue; Mapas.icone(g, d.ic, x, y, r, d.css); ocupa(x, y, r * 2, r * 2); const nm = { cata: 'Catacumbas', fcinzas: 'Cinzas', ftrono: 'Trono', fsinos: 'Campanário', cripta: 'Cripta', templo: 'Templo', mina: 'Mina', arena: 'Duelos', jfliper: 'Fliperama', jcorrida: 'Trilha', jblocos: 'Blocos', capitulos: 'Capítulos', facc: 'Facções' }[d.id] || d.nome; poe(nm, volta(x, y, r, fs, medir(nm, fs, F_L)), fs, '#fff4d8', F_L); }
+    else if (view) for (const n of npcsOf(view)) { const x = X(n.x), y = Z(n.z), T = typeof Placas !== 'undefined' && Placas.tipo(n), r = f * (Placas.leva(n) ? 1.35 : .92); if (T) { if (Placas.leva(n)) { g.beginPath(); g.arc(x, y, r * 1.35, 0, TAU); g.fillStyle = T[2] + '55'; g.fill(); } Mapas.icone(g, T[1], x, y, r, T[2]); } else { g.beginPath(); g.arc(x, y, r * .4, 0, TAU); g.fillStyle = '#ffcf40'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#120a1c'; g.stroke(); } ocupa(x, y, r * 2, r * 2); }
+    /* primeiro quem leva a outro lugar, depois os serviços (pelo que fazem) e, onde couber, o nome dos outros */
+    if (view && !lim) for (const n of npcsOf(view).sort((a, b) => (Placas.leva(b) ? 2 : Placas.curto(b) ? 1 : 0) - (Placas.leva(a) ? 2 : Placas.curto(a) ? 1 : 0))) { const cu = Placas.curto(n), le = Placas.leva(n), nm = cu || n.name, x = X(n.x), y = Z(n.z), fs = f * (le ? .86 : cu ? .72 : .58), F0 = '900 §px Nunito, sans-serif', r = f * (le ? 1.35 : .92); if (vis(x, y, r)) poe(nm, volta(x, y, r, fs, medir(nm, fs, F0)), fs, cu ? Placas.tipo(n)[2] : '#fff4d8', F0); }
+    if (typeof Net !== 'undefined' && Net.peers) for (const r of Net.peers()) { g.fillStyle = r.s && r.s.gp && r.s.gp === P.grupo ? '#7dff6a' : '#6ab0ff'; g.beginPath(); g.arc(X(r.x), Z(r.z), f * .24, 0, TAU); g.fill(); }
     const qt = questTarget(), px = X(P.x), pz = Z(P.z);
     if (qt) {
-      const tx = X(qt.x), tz = Z(qt.z), q = k / u;
-      g.save(); g.setLineDash([4 * q, 3 * q]); g.strokeStyle = 'rgba(255,207,64,.9)'; g.lineWidth = 1.5 * q; g.beginPath(); g.moveTo(px, pz); g.lineTo(tx, tz); g.stroke();
-      g.setLineDash([]); g.fillStyle = '#ffcf40'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath();
-      for (let i = 0; i < 10; i++) { const r = (i % 2 ? 2.2 : 5.5) * q, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(tx + Math.cos(a) * r, tz + Math.sin(a) * r); }
-      g.closePath(); g.fill(); g.stroke(); g.restore();
+      const tx = X(qt.x), tz = Z(qt.z), q = f * .15;
+      g.save(); g.lineCap = 'round'; g.beginPath(); g.moveTo(px, pz); if (AUTO.on && AUTO.rota && AUTO.rota.pts && AUTO.rota.pts.length) for (const w of AUTO.rota.pts) g.lineTo(X(w.x), Z(w.z)); else g.lineTo(tx, tz); g.setLineDash([4 * q, 3 * q]); g.lineWidth = 2.6 * q; g.strokeStyle = 'rgba(40,20,0,.6)'; g.stroke(); g.lineWidth = 1.5 * q; g.strokeStyle = '#ffdc5a'; g.stroke(); g.restore(); if (vis(tx, tz, f)) Mapas.estrela(g, tx, tz, f * .55);
     }
-    { const f = Math.max(12, cv.width / 62), pul = 1 + Math.sin(performance.now() / 200) * 0.25; g.fillStyle = 'rgba(220,40,90,.3)'; g.beginPath(); g.arc(px, pz, f * 1.1 * pul, 0, TAU); g.fill();
-      if (!view) { g.font = `800 ${Math.round(f * 0.75)}px Nunito, sans-serif`; g.textAlign = 'center'; const tw = g.measureText('📍 VOCÊ').width / 2 + 6, ly = Math.min(cv.height - 8, pz + f * 2.1); g.fillStyle = 'rgba(224,48,106,.95)'; g.fillRect(px - tw, ly - f * 0.82, tw * 2, f * 1.05); g.fillStyle = '#fff'; g.fillText('📍 VOCÊ', px, ly); } }
-    g.save(); g.translate(px, pz); g.rotate(-P.face + Math.PI); g.scale(Math.max(1.6, cv.width / 500) * (view ? 1.3 : 1), Math.max(1.6, cv.width / 500) * (view ? 1.3 : 1));
-    g.fillStyle = '#fff'; g.strokeStyle = '#ff4fa3'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -5); g.lineTo(3.4, 3.4); g.lineTo(-3.4, 3.4); g.closePath(); g.fill(); g.stroke(); g.restore();
+    if (!lim && (inTower(P.z) || (vm && vm !== regDe()))) return;   /* olhando o mapa de outro lugar: você não está nele */
+    Mapas.eu(g, px, pz, f * .62);
   }
+  const curto = c => ({ solmira: 'Solmira', kharum: 'Kharum', cidadela: 'Cidadela', sitio: 'Sítio', acampamento: 'Acampamento', clareira: 'Clareira', vigilia: 'Vigília', refugio: 'Refúgio', margem: 'Margem', praia: 'Vila de Cômodo' })[c.z] || c.n;
+  const brasao = z => 'ui/selo_' + z;
+  /* a rosa dos ventos, parada no canto (a moldura do mapa está no style3d.css: não cresce nem sai cortada com o zoom) */
+  let ROSA = null; function rosa(W, H) {
+    const l = Math.max(3.4, Math.min(6, W / 200)), T = l * 11; if (!ROSA || ROSA.l !== l || ROSA.e !== esc) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = Math.ceil(T * esc); g.scale(esc, esc); ROSA = { c, l, e: esc }; const x = T / 2, y = T * .58, r = l * 3.6;
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr = k % 2 ? r * .55 : r; g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -rr); g.lineTo(r * .16, 0); g.lineTo(-r * .16, 0); g.closePath(); g.fillStyle = k % 2 ? '#c98f34' : '#ffe6a8'; g.fill(); g.strokeStyle = '#2a1608'; g.lineWidth = 1; g.stroke(); g.restore(); } g.font = `800 ${l * 2.6}px Cinzel, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = l * .8; g.strokeStyle = '#1c1008'; g.strokeText('N', x, y - r - l * .4); g.fillStyle = '#ffe6a8'; g.fillText('N', x, y - r - l * .4); }
+    g.drawImage(ROSA.c, W - T - 4, H - T - 4, T, T); ocupa(W - T / 2 - 4, H - T / 2 - 4, T * .8, T * .9);
+  }
+  /* as passagens de cada mapa: [lugar, para onde leva] */
+  const saidas = reg => ({ reino: [[VGATE_R, 'Valdora'], [RGATE_P, 'Praia de Cômodo'], [Tower.door, 'Torre do Cisma'], [LAIR, 'Abismo']], praia: [[PGATE, 'Reino']], valdora: [[VGATE_V, 'Reino'], [VGATE_VF, 'Floresta Morta']], floresta: [[FGATE, 'Valdora'], [FGATE_V, 'Vale dos Mortos']], vale: [[VALE_GATE, 'Floresta Morta'], [VGATE_C, 'Cidade Submersa']], cidade: [[CGATE, 'Vale dos Mortos'], [MGATE_C, 'Rio das Memórias']], memorias: [[MGATE, 'Cidade Submersa']] })[reg] || [];
+  /* onde vive cada monstro comum deste mapa: [nome, x, z, nível] (o meio da área dele) */
+  const bichosDe = reg => { const L = []; for (const s of SPAWNS) { const D = MOBDEF[s.type]; if (!D || !s.area || D.boss || s.type.endsWith('_alfa')) continue; const x = (s.area[0] + s.area[1]) / 2, z = (s.area[2] + s.area[3]) / 2; if (mapaDe(x, z) !== reg || L.some(q => q[0] === D.name)) continue; const n = L.filter(q => Math.abs(q[1] - x) < 1 && Math.abs(q[2] - z) < 1).length; L.push([D.name, x, z, D.lv]); } return L.sort((a, b) => a[3] - b[3]); };
   // prepara o mapa do mundo em segundo plano, um pouco depois que o jogo abre (assim ele abre na hora)
-  setTimeout(function pre() { if (typeof running === 'undefined' || !running) return setTimeout(pre, 3000); if (!fundoMundo) try { fundoMundo = desenharFundo(1600, 900, true); } catch (e) { } }, 12000);
-  return { rota, show: () => show('mundo'), regiao: () => show(null, null), hide, draw, fundo: (W, H) => desenharFundo(W, H), get open() { return open; } };
+  /* 25/12: não desenha mais o mapa do mundo 12 s depois de entrar (travava 0,7 s bem no começo do jogo): só quando a pessoa abre o mapa */
+  return { rota, show: () => { show.abrindo = true; show('mundo'); show.abrindo = false; }, regiao: () => show(null, null), hide, draw, get open() { return open; }, /* para os testes */ _b: () => brasoes, _e: () => ({ z: zoom, mx, my, w: tam.w, h: tam.h }),
+    /* com o mapa aberto o mundo 3D, escurecido lá atrás, é desenhado poucas vezes por segundo, e nenhuma enquanto a pessoa mexe no mapa: era ele que segurava o arrasto. O jogo em si não para */
+    folga: () => { if (!open) return false; const t = performance.now(); if ((dedos && arrastou) || anim || t - tGesto < 260 || t - tFundo3d < 200) return true; tFundo3d = t; return false; } };
 })();
 function entradaDe(t) {
   const z = zoneOf(t.x, t.z), quem = t.name ? ` (${t.name} está lá dentro)` : '';
@@ -3614,30 +3542,7 @@ function updateQuestArrow() {
 }
 const REINO_MAP = { x0: -WX, z0: -WZ, w: WX * 2, h: WZ * 2 };
 function curMap() { return inMem(P.x, P.z) && typeof Memorias !== 'undefined' ? Memorias.map : inCidade(P.x, P.z) && typeof Cidade !== 'undefined' ? Cidade.map : inVale(P.x, P.z) && typeof Vale !== 'undefined' ? Vale.map : inPraia(P.x, P.z) && typeof Praia !== 'undefined' ? Praia.map : inFlo(P.x, P.z) && typeof Floresta !== 'undefined' ? Floresta.map : inVal(P.z) && typeof Valdora !== 'undefined' ? Valdora.map : REINO_MAP; }
-function drawMinimap() {
-  const M = curMap(), sx = mm.width / M.w, sz = mm.height / M.h;
-  mg.drawImage(M.mm || mmBase, 0, 0, mm.width, mm.height);
-  for (const m of mobs) { const k = m.d.boss ? 4 : m.d.alfa ? 3 : 2; mg.fillStyle = m.d.boss ? '#ff3030' : m.d.alfa ? '#ffcf40' : '#ff8080'; mg.fillRect((m.x - M.x0) * sx - 1, (m.z - M.z0) * sz - 1, k, k); }
-  if (inTower(P.z)) { if (zoneOf(P.x, P.z) === 'casa') { mg.fillStyle = '#2a1e14'; mg.fillRect(0, 0, mm.width, mm.height); mg.fillStyle = '#f2c86a'; mg.font = 'bold 16px Georgia'; mg.textAlign = 'center'; mg.fillText('🏠 Sua Casa', mm.width / 2, mm.height / 2 + 6); mg.textAlign = 'left'; return; } if (MASMORRAS[zoneOf(P.x, P.z)]) { MASMORRAS[zoneOf(P.x, P.z)].minimap(mg); return; } Tower.minimap(mg); return; }
-  if (!inVal(P.z)) Kvx.minimap(mg, sx, sz);
-  for (const n of NPCS) { const mk = n.markK || '', nw = mk.startsWith('!'), rd = mk.startsWith('?') && !mk.endsWith('#7a7a88'), s = nw || rd ? 5 : 3; mg.fillStyle = nw ? '#7dff6a' : rd ? '#6ab0ff' : '#ffcf40'; mg.fillRect((n.x - M.x0) * sx - s / 2, (n.z - M.z0) * sz - s / 2, s, s); }
-  if (typeof Net !== 'undefined' && Net.peers && !inTower(P.z)) for (const r of Net.peers()) {            // outros jogadores (verde = do seu grupo)
-    const gr = r.s && r.s.gp && r.s.gp === P.grupo, x = (r.x - M.x0) * sx, z = (r.z - M.z0) * sz; if (x < 0 || z < 0 || x > mm.width || z > mm.height) continue;
-    mg.fillStyle = gr ? '#7dff6a' : '#6ab0ff'; mg.beginPath(); mg.arc(x, z, gr ? 3.5 : 2.5, 0, TAU); mg.fill(); if (gr) { mg.strokeStyle = '#000'; mg.lineWidth = 1; mg.stroke(); } }
-  const px = (P.x - M.x0) * sx, pz = (P.z - M.z0) * sz;
-  const qt = questTarget();
-  if (qt) {                                                     // destino da missão: linha tracejada e estrela dourada
-    const tx = (qt.x - M.x0) * sx, tz = (qt.z - M.z0) * sz;
-    mg.save(); mg.setLineDash([3, 3]); mg.strokeStyle = 'rgba(255,207,64,.85)'; mg.lineWidth = 1.5; mg.beginPath(); mg.moveTo(px, pz); mg.lineTo(tx, tz); mg.stroke();
-    mg.setLineDash([]); mg.fillStyle = '#ffcf40'; mg.strokeStyle = '#000'; mg.beginPath();
-    for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.5 : 6, a = k * Math.PI / 5 - Math.PI / 2; mg.lineTo(tx + Math.cos(a) * r, tz + Math.sin(a) * r); }
-    mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
-  }
-  mg.save(); mg.translate(px, pz); mg.rotate(-P.face + Math.PI);
-  mg.fillStyle = '#fff'; mg.strokeStyle = '#ff4fa3'; mg.lineWidth = 1.5;
-  mg.beginPath(); mg.moveTo(0, -6); mg.lineTo(4, 4); mg.lineTo(-4, 4); mg.closePath(); mg.fill(); mg.stroke();
-  mg.restore();
-}
+function drawMinimap() { if (typeof Mapas !== 'undefined') Mapas.mini(); }
 function useHot(id) {
   if (!(P.inv[id] > 0)) { log(`Sem ${ITEMS[id].name}.`, 'bad'); return; }
   if (ITEMS[id].use === 'tp') return useWing(id);
@@ -3767,7 +3672,7 @@ function buildHotbar() {
       const k = `<span class="k">${BAR_KEYS[i]}</span>`;
       if (e && e.startsWith('s:') && SKILLS.some(s => s.id === e.slice(2))) {
         const si = SKILLS.findIndex(s => s.id === e.slice(2)), s = SKILLS[si], lv = P.skillLv[s.id] || 0;
-        el.dataset.skill = si; el.title = `${s.name} (Nv ${s.lv}, ${s.sp} SP, recarga ${(Math.round(s.cd * stats.cdMul() * 10) / 10).toString().replace('.', ',')}s)\n${s.desc}`;
+        if (typeof _HAB !== 'undefined' && _HAB[P.cls]) el.classList.add('sknova'); el.dataset.skill = si; el.title = `${s.name} (Nv ${s.lv}, ${s.sp} SP, recarga ${(Math.round(s.cd * stats.cdMul() * 10) / 10).toString().replace('.', ',')}s)\n${s.desc}`;
         el.innerHTML = `<span class="ic">${skIco(s)}</span>${k}${lv ? `<span class="slv">${lv}</span>` : ''}<span class="cost">${lv && tierOk(s) ? scaleSkill(s, lv).sp : '🔒'}</span><div class="cd"></div>`;
       } else if (e && e.startsWith('i:') && ITEMS[e.slice(2)]) {
         const id = e.slice(2); el.className = 'slot pot ' + id; el.title = ITEMS[id].name;
@@ -3798,59 +3703,8 @@ function fichaCodigo() {   // "impressão digital" do personagem: nome, nível, 
   let h = 2166136261; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   const x = (h >>> 0).toString(36).toUpperCase().padStart(7, '0'); return x.slice(0, 3) + '-' + x.slice(3, 7);
 }
-function renderStats() {
-  const w = $('statwin'); w.classList.add('ficha'); if (w.parentNode !== document.body) document.body.appendChild(w);   // fora do HUD: cobre a tela toda
-  const need = xpNeed(P.lv), xpPct = P.lv >= LV_MAX ? 100 : Math.min(100, P.xp / need * 100), hpM = stats.maxHp(), spM = stats.maxSp();
-  const barra = (cls, v, max, txt) => `<div class="fc-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100)).toFixed(2)}%"></i><span>${txt}</span></div>`;
-  const tit = typeof Cosmeticos !== 'undefined' && Cosmeticos.pres ? Cosmeticos.pres().ct : null, gd = typeof Guilda !== 'undefined' && Guilda.info ? Guilda.info() : null;
-  const E = fichaEstilo();
-  const row = k => `<div class="srow"><span class="sl">${STAT_NAMES[k]}</span><b>${P[k]}</b><button data-st="${k}" ${P.statPts >= custoStat(P[k]) ? '' : 'disabled'} title="custa ${custoStat(P[k])} ponto(s)">+${custoStat(P[k]) > 1 ? `<small>${custoStat(P[k])}</small>` : ''}</button><span class="si">${STAT_INFO[k]}<i class="fc-parte"><i style="width:${(P[k] / E.tot * 100).toFixed(1)}%"></i></i></span></div>`;
-  const pct = v => `${(v * 100).toFixed(1).replace('.', ',')}%`;
-  const FIC = { '⚔️': 'st_atk', '✨': 'st_matk', '🛡️': 'st_def', '❤️': 'st_hp', '💧': 'st_sp', '⚡': 'st_aspd', '💥': 'st_dps', '🎯': 'st_crit', '💨': 'st_flee', '🏃': 'st_speed', '📏': 'st_alcance', '🩸': 'st_roubo', '🃏': 'inv_cartas' };   // ícones pintados da ficha (Gemini, 04/12)
-  const num = (ic, nome, v, dica) => `<div class="fc-n" title="${dica || ''}"><small>${FIC[ic] ? uiIc(FIC[ic]) : ic} ${nome}</small><b>${v}</b></div>`;
-  const ataques = 1 / stats.aspd(), mag = CLS().magic, danoBase = mag ? stats.matk() : stats.atk();
-  const b = P.bestiary || {}, tipos = Object.keys(b).filter(t => MOBDEF[t]), mortos = tipos.reduce((a, t) => a + b[t], 0), chefes = tipos.filter(t => MOBDEF[t].boss || MOBDEF[t].mini).reduce((a, t) => a + b[t], 0);
-  const tempo = (() => { const s2 = Math.floor(P.tempo || 0), d = Math.floor(s2 / 86400), h = Math.floor(s2 % 86400 / 3600), m = Math.floor(s2 % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : `${m}min`; })();
-  const html = `<div class="wt"><button class="fc-voltar" data-close>⬅ Voltar</button><span class="fc-t">📜 Ficha do personagem</span><button class="x" data-close>×</button></div>
-  <div class="fc"><div class="fc-esq">
-    <section class="fc-id">
-      <div class="fc-nome">${P.name}${tit ? ` <em>${tit}</em>` : ''}</div>
-      <div class="fc-sub">${className(P.cls, P.gender)} · <b>Nível ${P.lv}</b>${P.tier ? ` · ${P.tier + 1}ª classe` : ''}${gd ? ` · ${Brasoes.svg(gd.emblema || '🛡️', 16)} ${gd.nome}` : ''}</div>
-      <div class="fc-xp"><div class="fc-xpt"><b>XP ${P.lv >= LV_MAX ? 'MÁXIMO' : xpPct.toFixed(2).replace('.', ',') + '%'}</b><small>${fmtN(P.xp)} / ${fmtN(need)} · faltam <b>${fmtN(Math.max(0, need - P.xp))}</b> para o nível ${P.lv + 1}</small></div>${barra('xp', xpPct, 100, '')}</div>
-      ${barra('hp', P.hp, hpM, `HP ${fmtN(P.hp)} / ${fmtN(hpM)}`)}
-      ${barra('sp', P.sp, spM, `SP ${fmtN(P.sp)} / ${fmtN(spM)}`)}
-      <div class="fc-cr">💰 <b>${fmtN(P.zeny)}</b> cr · ⏱️ ${tempo} jogando</div>
-    </section>
-    <section class="fc-atr">
-      <h4>Atributos</h4>
-      <div class="pts${P.statPts ? ' tem' : ''}">Pontos para distribuir: <b>${P.statPts}</b>${P.statPts ? ' · toque em <b>+</b>' : ''} ${botaoReset('atr')}</div>
-      <div class="sgrid">${STAT_KEYS.map(row).join('')}</div>
-      <div class="fc-est">🧬 <b>${E.txt}</b><br><small>Código do personagem: <b>${fichaCodigo()}</b> · muda com cada ponto e cada equipamento: nenhum é igual ao outro.</small></div>
-    </section></div>
-    <section class="fc-nums">
-      <h4>Combate</h4>
-      <div class="fc-grid">
-        ${num('⚔️', 'Ataque', fmtN(stats.atk()), 'dano físico')}${num('✨', 'Ataque mágico', fmtN(stats.matk()), 'dano de magia')}
-        ${num('🛡️', 'Defesa', fmtN(stats.def()), 'diminui o dano que você leva')}${num('❤️', 'Vida máxima', fmtN(hpM))}
-        ${num('💧', 'SP máximo', fmtN(spM))}${num('⚡', 'Ataques por segundo', ataques.toFixed(2).replace('.', ','))}
-        ${num('💥', 'Dano por segundo (normal)', fmtN(danoBase * ataques), 'ataque normal sem crítico nem habilidade')}${num('🎯', 'Crítico', pct(stats.crit()))}
-        ${num('💨', 'Esquiva', pct(stats.flee()))}${num('🏃', 'Velocidade', stats.speed().toFixed(1).replace('.', ',') + ' m/s')}
-        ${num('📏', 'Alcance', CLS().range.toFixed(1).replace('.', ',') + ' m')}${num('🩸', 'Roubo de vida', pct(pas('roubo')))}
-        ${num('🃏', 'Dano extra (cartas e guilda)', pct(gBon('dano')))}${num('💗', 'Vida extra (cartas e guilda)', pct(gBon('hp')))}
-        ${num('📈', 'XP extra', pct(gBon('xp')))}${num('⭐', 'Pontos extras da casa', fmtN(P.ptsExtra))}
-      </div>
-      <h4>Jornada</h4>
-      <div class="fc-grid">
-        ${num('⚔️', 'Monstros derrotados', fmtN(mortos))}${num('☠️', 'Chefes derrotados', fmtN(chefes))}
-        ${num('📖', 'Espécies no bestiário', fmtN(tipos.length))}${num('🃏', 'Cartas nível 10', fmtN(Object.keys(P.bestCard || {}).length))}
-        ${num('🗼', 'Andar mais alto da Torre', P.towerBest != null ? P.towerBest + 1 + 'º' : '—')}${num('💀', 'Desmaios', fmtN(P.mortes))}
-      </div>
-      ${typeof Jornada !== 'undefined' ? '<button class="fc-jorn" data-jorn>📜 Jornada completa</button>' : ''}
-    </section>
-  </div>`;
-  if (w.dataset.h !== html) { const sc = (w.querySelector('.fc') || {}).scrollTop || 0; w.innerHTML = html; w.dataset.h = html; const f = w.querySelector('.fc'); if (f) f.scrollTop = sc; }
-}
-$('statwin').addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) toggleStats(); if (e.target.closest('[data-reset]')) pedirReset('atr'); if (e.target.closest('[data-jorn]')) { toggleStats(); Jornada.abrir(); } });
+function renderStats() { if (typeof Atributos !== 'undefined') Atributos.desenha(); }   /* a janela inteira é do atributos.js (27/12) */
+$('statwin').addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) toggleStats(); if (e.target.closest('[data-jorn]')) { toggleStats(); Jornada.abrir(); } if (e.target.closest('[data-formas]')) { toggleStats(); Degraus.painel(); } });
 // ---------------- Reset de atributos e de habilidades (20/11): 3 de graça de cada; depois, só com o item comprado no Mercador (caro)
 const RESET_GRATIS = 3;
 const RESET_INFO = { hab: { nome: 'habilidades', item: 'reset_hab', ic: '📜' }, atr: { nome: 'atributos', item: 'reset_atr', ic: '🔄' } };
@@ -3860,6 +3714,7 @@ function fazerReset(t) {
   if (t === 'atr') {
     const r = CLASSES[P.cls].hero ? {} : (RACES[P.race] || { bonus: {} }).bonus, c = CLASSES[P.cls].bonus || {};
     for (const k of STAT_KEYS) P[k] = Math.max(1, 3 + (r[k] || 0) + (c[k] || 0));
+    P.cam = P.camAnt = null;   /* resetou: quer distribuir à mão (ou escolher outro caminho) */
     P.statPts = ptsTotais(P.lv, P.tier) + (P.ptsExtra || 0) + (P.ptsRen || 0);   // + pontos dos cômodos completos da casa e do renascimento
   } else {
     let tot = 0; for (const id in P.skillLv) tot += P.skillLv[id] || 0;
@@ -3890,28 +3745,31 @@ $('statwin').addEventListener('pointerdown', e => {
 });
 const stopHold = () => { clearTimeout(statHold); statHold = null; };
 addEventListener('pointerup', stopHold); addEventListener('pointercancel', stopHold);
-function toggleStats() { $('skillwin').classList.add('hidden'); $('statwin').classList.toggle('hidden'); document.body.classList.toggle('ficha-aberta', !$('statwin').classList.contains('hidden')); renderStats(); }   // com a ficha aberta os botões de luta continuam por cima
+function toggleStats() { $('skillwin').classList.add('hidden'); $('statwin').classList.toggle('hidden'); if (typeof Atributos !== 'undefined') Atributos.zera(); renderStats(); }
 
 // ---------------------------------------------------------------- árvore de habilidades
-const SK_MAX = 10;                 // cada habilidade vai até o 10; os pontos (1 por nível) não dão para tudo
+// (até que nível vai e quanto vale cada um: SK_MAX, SK_TOPO e SK_ALEM, lá em cima, junto das passivas)
+const skFaltam10 = () => SKILLS.filter(s => tierOk(s) && P.lv >= s.lv && (P.skillLv[s.id] || 0) < (s.max || SK_MAX)).length;
+const skAbre = (s, L) => L < (s.max || SK_MAX) || (!s.max && L < SK_TOPO && !skFaltam10());   /* ainda cabe ponto nesta? */
+const skTeto = s => s.max || ((P.skillLv[s.id] || 0) > SK_MAX || !skFaltam10() ? SK_TOPO : SK_MAX);   /* o número que a janela mostra */
 // estrutura igual para todas as classes: [inicial] → [ramo A, ramo B] → [final]
 const SK_REQ = [[], [[0, 2]], [[0, 3]], [[1, 3], [2, 2]], [[3, 1]], [[4, 2]], [[5, 2]], [[6, 3]]];
 function scaleSkill(s, L) {
-  const k = L - 1, o = { ...s };
+  const k = skK(L), kb = skK(L, SK_ALEM.bonus), kt = Math.min(L, SK_MAX) - 1, o = { ...s };   /* k: dano e cura; kb: reforços; kt: tempos */
   if (s.mult) o.mult = s.mult * (1 + 0.2 * k);
-  if (s.stun) o.stun = s.stun * (1 + 0.1 * k);
-  if (s.dur) o.dur = Math.round(s.dur * (1 + 0.1 * k));
+  if (s.stun) o.stun = s.stun * (1 + 0.1 * kt);
+  if (s.dur) o.dur = Math.round(s.dur * (1 + 0.1 * kt));
   if (s.pct) o.pct = s.pct * (1 + 0.1 * k);
   if (s.heal) o.heal = s.heal * (1 + 0.15 * k);
-  if (s.life) o.life = Math.round(s.life * (1 + 0.15 * k));
+  if (s.life) o.life = Math.round(s.life * (1 + 0.15 * kt));
   if (s.poison) o.poison = s.poison * (1 + 0.2 * k);
-  if (s.mods) { o.mods = {}; for (const [m, v] of Object.entries(s.mods)) o.mods[m] = ['def', 'crit', 'poison', 'regen'].includes(m) ? v * (1 + 0.25 * k) : 1 + (v - 1) * (1 + 0.25 * k); }
+  if (s.mods) { o.mods = {}; for (const [m, v] of Object.entries(s.mods)) o.mods[m] = ['def', 'crit', 'poison', 'regen'].includes(m) ? v * (1 + 0.25 * kb) : 1 + (v - 1) * (1 + 0.25 * kb); }
   // custo cresce com o nível do personagem (no 60, ~2,2x), mas nenhuma habilidade passa de 20% do SP máximo
   o.sp = Math.max(s.sp, Math.round(Math.min(s.sp * (1 + 0.1 * k) * (1 + P.lv / 50), stats.maxSp() * 0.2)));
   return o;
 }
 function reqMet(i) { const s = SKILLS[i]; return tierOk(s) && (SK_REQ[i] || []).every(([j, lv]) => (P.skillLv[SKILLS[j].id] || 0) >= lv) && (!s.pre || (P.skillLv[s.pre[0]] || 0) >= s.pre[1]); }
-function canLearn(i) { const s = SKILLS[i]; return P.skillPts > 0 && (P.skillLv[s.id] || 0) < (s.max || SK_MAX) && P.lv >= s.lv && reqMet(i); }
+function canLearn(i) { const s = SKILLS[i]; return P.skillPts > 0 && skAbre(s, P.skillLv[s.id] || 0) && P.lv >= s.lv && reqMet(i); }
 // ✅ pontos de habilidade só valem depois de CONFIRMAR (pedido do Rone: ele colocou errado e teve que resetar).
 // Enquanto não confirma, dá para desfazer tudo de uma vez.
 let skRasc = null, skSel = 0;
@@ -3930,13 +3788,17 @@ function skConfirmar() {
   buildHotbar(); renderSkills(); save();
 }
 function skDesfazer() { if (!skRasc) return; P.skillLv = skRasc.lv; P.skillPts = skRasc.pts; skRasc = null; Audio8.sfx('miss'); renderSkills(); }
+/* o que o reforço dá (antes a ficha só dizia quanto tempo dura, e subir o nível parecia não mudar nada) */
+const MOD_N = { atk: 'ataque', matk: 'magia', aspd: 'velocidade de golpe', speed: 'velocidade', def: 'defesa', crit: 'crítico', regen: 'HP por segundo' };
+const modTxt = mods => Object.entries(mods || {}).filter(([k]) => MOD_N[k]).map(([k, v]) => { const d = k === 'def' ? Math.round(v * 10) / 10 : Math.round((['crit', 'regen'].includes(k) ? v : v - 1) * 1000) / 10; return `${d < 0 ? '' : '+'}${String(d).replace('.', ',')}${k === 'def' ? '' : '%'} de ${MOD_N[k]}`; });
 const PAS_N = { atk: ['ataque', '%'], matk: ['magia', '%'], aspd: ['vel. de golpe', '%'], speed: ['velocidade', '%'], hp: ['HP', '%'], sp: ['SP', '%'], def: ['defesa', ''], crit: ['crítico', '%'], flee: ['esquiva', '%'], regen: ['HP por segundo', '%'], roubo: ['roubo de vida', '%'], cura: ['cura', '%'] };
 function describe(s, L) {
-  if (s.type === 'passiva') return Object.entries(s.pas).map(([k, v]) => { const [n, u] = PAS_N[k] || [k, '']; const t = v * Math.max(1, L); return `+${u ? (Math.round(t * 1000) / 10).toString().replace('.', ',') + '%' : Math.round(t * 10) / 10} de ${n}`; }).join(' · ');
+  if (s.type === 'passiva') return Object.entries(s.pas).map(([k, v]) => { const [n, u] = PAS_N[k] || [k, '']; const t = v * skPas(Math.max(1, L)); return `+${u ? (Math.round(t * (k === 'regen' ? 10000 : 1000)) / (k === 'regen' ? 100 : 10)).toString().replace('.', ',') + '%' : (Math.round(t * 10) / 10).toString().replace('.', ',')} de ${n}`; }).join(' · ');
   const e = scaleSkill(s, Math.max(1, L)), bits = [];
   if (e.mult) bits.push(`${Math.round(e.mult * 100)}% de dano${e.hits > 1 ? ` ×${e.hits}` : ''}`);
   if (e.stun) bits.push(`atordoa ${e.stun.toFixed(1)}s`);
-  if (e.dur) bits.push(`${e.dur}s`);
+  if (e.mods) bits.push(...modTxt(e.mods));
+  if (e.dur) bits.push(`dura ${e.dur}s`);
   if (e.pct) bits.push(`cura ${Math.round(e.pct * 100)}%`);
   if (e.heal) bits.push(`cura ${Math.round(e.heal * 100)}%`);
   if (e.life) bits.push(`dura ${e.life}s`);
@@ -3944,51 +3806,39 @@ function describe(s, L) {
   if (s.cd) { const m = stats.cdMul(), f = v => (Math.round(v * 10) / 10).toString().replace('.', ','); bits.push(m < 0.995 ? `⏱️ recarga ${f(s.cd)}s → <b>${f(s.cd * m)}s</b> com a sua DEX` : `⏱️ recarga ${f(s.cd)}s`); }
   return bits.join(' · ');
 }
+/* 31/12: na moldura escura com dourado (padrao.js), como a mochila: o caminho das quatro classes à esquerda e a ficha da habilidade tocada à direita */
+function skFalta(i) {
+  const s = SKILLS[i], reqs = []; if (P.lv < s.lv && !s.fase) reqs.push(`nível ${s.lv}`);
+  if (s.pre && (P.skillLv[s.pre[0]] || 0) < s.pre[1]) { const ps = SKILLS.find(o => o.id === s.pre[0]); if (ps) reqs.push(`${ps.name} Nv ${s.pre[1]}`); }
+  if (!tierOk(s)) reqs.push(s.fase ? 'a última evolução (nível 300, com o Vigia Morvan)' : s.tier >= 3 ? `4ª classe (${TIERS[P.cls][s.tier]}): renascer no Grande Ciclo e chegar de novo ao 110` : `${s.tier === 1 ? '2ª' : '3ª'} classe (${TIERS[P.cls][s.tier]})`);
+  for (const [j, lv] of (SK_REQ[i] || [])) if ((P.skillLv[SKILLS[j].id] || 0) < lv) reqs.push(`${SKILLS[j].name} Nv ${lv}`);
+  return reqs;
+}
+const e15 = s => s.dur || s.stun || s.life;   /* tem tempo que parou no 10 */
 function renderSkills() {
-  const w = $('skillwin');
-  const node = (i, cls) => {
-    const s = SKILLS[i], L = P.skillLv[s.id] || 0;
-    const reqs = [];
-    if (P.lv < s.lv) reqs.push(`nível ${s.lv}`);
-    if (s.pre && (P.skillLv[s.pre[0]] || 0) < s.pre[1]) { const ps = SKILLS.find(o => o.id === s.pre[0]); if (ps) reqs.push(`${ps.name} Nv ${s.pre[1]}`); }
-    if (!tierOk(s)) reqs.push(s.tier >= 3 ? `4ª classe (${TIERS[P.cls][s.tier]}): renascer no Grande Ciclo e chegar de novo ao 110` : `${s.tier === 1 ? '2ª' : '3ª'} classe (${TIERS[P.cls][s.tier]})`);
-    for (const [j, lv] of (SK_REQ[i] || [])) if ((P.skillLv[SKILLS[j].id] || 0) < lv) reqs.push(`${SKILLS[j].name} Nv ${lv}`);
-    const novo = skRasc && L > (skRasc.lv[s.id] || 0);
-    return `<div class="snode ${cls} ${L ? 'learned' : ''} ${reqs.length && !L ? 'locked' : ''} ${i === skSel ? 'sel' : ''} ${novo ? 'novo' : ''}" data-sel="${i}">
-      <span class="si2">${skIco(s)}</span>
-      <div class="sb"><div class="sn">${s.name}${s.type === 'passiva' ? ' <small style="color:#8affb0">· passiva</small>' : ''}</div><div class="sl2">Nv ${L}/${s.max || SK_MAX}${novo ? ` <b class="sk-mais">+${L - (skRasc.lv[s.id] || 0)}</b>` : ''}</div>
-      <div class="sd">${s.desc}<br>${L ? 'Atual: ' + describe(s, L) : 'Nv 1: ' + describe(s, 1)}${L && L < (s.max || SK_MAX) ? '<br>Próximo: ' + describe(s, L + 1) : ''}</div>
-      ${reqs.length ? `<div class="req">Requer: ${reqs.join(', ')}</div>` : ''}</div>
-      <button data-learn="${i}" ${canLearn(i) ? '' : 'disabled'}>+</button>${L && tierOk(s) && s.type !== 'passiva' ? `<button class="spin" data-pin="${i}" title="Pôr/tirar da barra de atalhos">${naBarra('s:' + s.id) ? '✖' : '📌'}</button>` : ''}</div>`;
-  };
-  // as habilidades novas (passivas e ativas) de cada classe, embaixo das antigas
-  const extras = t => { const l = SKILLS.map((s, i) => [s, i]).filter(([s, i]) => i >= 8 && (s.tier || 0) === t); return l.length ? `<div class="stree">${l.map(([s, i]) => node(i, s.type === 'passiva' ? 'pas' : '')).join('')}</div>` : ''; };
-  // detalhe da habilidade tocada (as caixas ficam pequenas para caber o caminho todo)
-  const det = (() => { const i = Math.min(skSel, SKILLS.length - 1), s = SKILLS[i]; if (!s) return ''; const L = P.skillLv[s.id] || 0, d = document.createElement('div'); d.innerHTML = node(i, ''); const rq = d.querySelector('.req');
-    return `<div class="sk-det"><span class="si2">${skIco(s)}</span><div><b>${s.name}</b>${s.type === 'passiva' ? ' <small style="color:#8affb0">· passiva</small>' : ''} <small>· Nível ${L}/${s.max || SK_MAX}</small><div class="sd">${s.desc}<br>${L ? 'Atual: ' + describe(s, L) : 'Nv 1: ' + describe(s, 1)}${L && L < SK_MAX ? '<br>Próximo: ' + describe(s, L + 1) : ''}</div>${rq ? rq.outerHTML : ''}</div>
-      <button data-learn="${i}" ${canLearn(i) ? '' : 'disabled'}>+</button>${L && tierOk(s) && s.type !== 'passiva' ? `<button class="spin" data-pin="${i}" title="Pôr/tirar da barra de atalhos">${naBarra('s:' + s.id) ? '✖' : '📌'}</button>` : ''}</div>`; })();
-  const usados = skRasc ? skRasc.pts - P.skillPts : 0;
-  const html = `<div class="wt">📜 Habilidades — ${className(P.cls, P.gender)} <button class="x" data-close>×</button></div>
-    <div class="spts${skRasc ? ' sk-conf' : ''}">Pontos de habilidade: <b style="color:#f2c86a">${P.skillPts}</b> ${skRasc ? `<small>· você colocou <b>${usados}</b> ponto${usados > 1 ? 's' : ''}, confira o caminho</small><button data-skok>Confirmar</button><button data-skvolta>Desfazer</button>` : `<small>(1 por nível · toque numa habilidade para ver o que ela faz)</small> ${botaoReset('hab')}`}</div>
-    ${det}
-    <div class="sk-cols"><div class="sk-col">
-    <div class="stier">1ª classe — <b>${TIERS[P.cls] ? TIERS[P.cls][0] : ''}</b></div>
-    <div class="stree">${node(0, 'root')}<div class="sarrow">▼ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ▼</div>${node(1, '')}${node(2, '')}<div class="sarrow">▼</div>${node(3, 'ult')}</div>${extras(0)}
-    </div>${SKILLS.length > 4 ? `<div class="sk-col"><div class="stier ${(P.tier || 0) >= 1 ? '' : 'off'}">2ª classe — <b>${TIERS[P.cls][1]}</b> ${(P.tier || 0) >= 1 ? '<small class="st-ok">liberada</small>' : '<small>bloqueada: provação a partir do nível 20 (fale com o Vigia Morvan, na Cidadela)</small>'}</div>
-    <div class="stree">${node(4, '')}${node(5, '')}</div>${extras(1)}</div><div class="sk-col">
-    <div class="stier ${(P.tier || 0) >= 2 ? '' : 'off'}">3ª classe — <b>${TIERS[P.cls][2]}</b> ${(P.tier || 0) >= 2 ? '<small class="st-ok">liberada</small>' : '<small>bloqueada: provação a partir do nível 40</small>'}</div>
-    <div class="stree">${node(6, '')}${node(7, 'ult')}</div>${extras(2)}</div>
-    <div class="sk-col"><div class="stier ${(P.tier || 0) >= 3 ? '' : 'off'}">4ª classe — <b>${TIERS[P.cls][3] || '?'}</b> ${(P.tier || 0) >= 3 ? '<small class="st-ok">liberada</small>' : '<small>bloqueada: renascer no Grande Ciclo e chegar de novo ao 110</small>'}</div>${extras(3)}</div>` : ''}</div>`;
-  // trocar o conteúdo sem a janela pular (pedido do Rone: ao tocar no + a tela descia)
-  if (w.dataset.h !== html) { const rol = w.scrollTop, cols = [...w.querySelectorAll('.sk-col')].map(c => c.scrollTop); w.innerHTML = html; w.dataset.h = html; w.scrollTop = rol; w.querySelectorAll('.sk-col').forEach((c, k) => { c.scrollTop = cols[k] || 0; }); }
+  const w = $('skillwin'), ic = Padrao.ic; if (w.parentNode !== document.body) document.body.appendChild(w);   /* tela cheia mora no body, como a mochila: a pergunta do jogo abre por cima dela */
+  const n10 = skFaltam10(), max = skTeto, nova = s => skRasc ? (P.skillLv[s.id] || 0) - (skRasc.lv[s.id] || 0) : 0; skSel = Math.min(skSel, SKILLS.length - 1);
+  const no = i => { const s = SKILLS[i], L = P.skillLv[s.id] || 0, n = nova(s);
+    return `<div class="pd-l sk-n${L ? ' tem' : skFalta(i).length ? ' trava' : ''}${i === skSel ? ' sel' : ''}${n ? ' novo' : ''}" data-sel="${i}"><span class="sk-i">${skIco(s)}</span><span class="sk-t"><b>${s.name}</b><small>${L}/${max(s)}${n ? ` <u>+${n}</u>` : ''}${s.type === 'passiva' ? ' <em>passiva</em>' : ''}</small></span>${canLearn(i) ? `<button class="sk-m" data-learn="${i}" aria-label="Colocar 1 ponto">+</button>` : ''}</div>`; };
+  const classe = (t, nome, abre) => { const on = (P.tier || 0) >= t, L = SKILLS.map((s, i) => [s, i]).filter(([s, i]) => i < 8 ? (i < 4 ? 0 : i < 6 ? 1 : 2) === t : (s.tier || 0) === t).map(([, i]) => i);
+    return `<div class="sk-c${on ? '' : ' off'}"><h4><small>${t + 1}ª classe</small>${nome}${on ? '' : `<i>${abre}</i>`}</h4>${L.map(no).join('')}</div>`; };
+  const T = TIERS[P.cls] || [], cols = [classe(0, T[0] || '', '')]; if (SKILLS.length > 4) cols.push(classe(1, T[1], 'a partir do nível 20, com o Vigia Morvan, na Cidadela'), classe(2, T[2], 'provação a partir do nível 40'), classe(3, T[3] || '?', 'renasça no Grande Ciclo e chegue de novo ao 110'));
+  const i = skSel, s = SKILLS[i], L = s ? P.skillLv[s.id] || 0 : 0, falta = s ? skFalta(i) : [], usados = skRasc ? skRasc.pts - P.skillPts : 0, g = resetGratisRestam('hab'), tr = P.inv[RESET_INFO.hab.item] || 0;
+  const ficha = s ? `<div class="sk-r pd-r"><div class="sk-top"><span class="sk-g">${skIco(s)}</span><div><b>${s.name}</b><small>Nível ${L} de ${max(s)}${s.type === 'passiva' ? ' · <em>passiva</em>' : ''}</small></div></div>
+      <div class="sk-pp">${Array.from({ length: max(s) }, (_, q) => `<i class="${q < L - nova(s) ? 'on' : q < L ? 'nv' : ''}${q >= SK_MAX ? ' al' : ''}"></i>`).join('')}</div><p>${s.desc}</p>
+      <div class="sk-ef"><small>${L ? 'Agora' : 'No nível 1'}</small><span>${describe(s, Math.max(1, L)).replace(/⏱️ ?/, '')}</span></div>${L && L < max(s) ? `<div class="sk-ef px"><small>No próximo nível</small><span>${describe(s, L + 1).replace(/⏱️ ?/, '')}</span></div>` : ''}
+      ${L >= SK_MAX && max(s) > SK_MAX && L < SK_TOPO ? `<p class="sk-nt">Do 11 ao 15 cada nível dá um ganho menor${e15(s) ? ', e o tempo não aumenta' : ''}.</p>` : ''}${s.type === 'passiva' ? '<p class="sk-nt">Passiva: funciona sozinha, sem tocar em nada.</p>' : ''}${falta.length ? `<div class="sk-fa"><small>Precisa de</small>${falta.map(q => `<span>${q}</span>`).join('')}</div>` : ''}</div>
+    <div class="sk-b">${canLearn(i) ? `<button class="pd-b" data-learn="${i}">Colocar 1 ponto</button>` : `<span class="sk-nt">${L >= (s.max || SK_TOPO) ? 'Já está no nível máximo.' : L >= SK_MAX && n10 ? `O 11 ao 15 abre quando todas as suas habilidades chegarem ao 10. ${n10 > 1 ? 'Faltam' : 'Falta'} ${n10}.` : falta.length ? 'Ainda não dá para aprender.' : P.skillPts > 0 ? '' : (P.lv >= LV_MAX ? 'Sem pontos agora.' : 'Sem pontos agora: cada nível dá 1.')}</span>`}${L && tierOk(s) && s.type !== 'passiva' ? `<button class="pd-b s" data-pin="${i}">${ic('ic_alfinete')}${naBarra('s:' + s.id) ? 'Tirar da barra' : 'Pôr na barra'}</button>` : ''}</div>` : '';
+  Padrao.janela(w, { icone: 'btn_skill', titulo: 'Habilidades', classe: 'sk-m0', topo: skRasc ? `<span class="sk-av">${usados} ponto${usados > 1 ? 's' : ''} colocado${usados > 1 ? 's' : ''}<small>sobra${P.skillPts === 1 ? '' : 'm'} ${P.skillPts}</small></span><button class="pd-b sk-ok" data-skok>Confirmar</button><button class="pd-b s" data-skvolta>Desfazer</button>`
+    : `<span class="pd-t sk-pt"><b>${P.skillPts}</b> ponto${P.skillPts === 1 ? '' : 's'} para usar</span><button class="pd-b s" data-reset="hab" title="Devolve todos os pontos para escolher de novo">${ic('ic_ciclo')}Resetar${g ? ` (${g} grátis)` : tr ? ` (tem ${tr})` : ''}</button>`, corpo: [['sk-cs pd-r', cols.join('')], ['sk-d', ficha]] });
 }
 $('skillwin').addEventListener('click', e => {
-  if (e.target.closest('[data-close]')) return toggleSkills();
+  if (e.target === $('skillwin') || e.target.closest('[data-fechar]')) return toggleSkills();
   if (e.target.closest('[data-reset]')) return pedirReset('hab');
   if (e.target.closest('[data-skok]')) return skConfirmar();
   if (e.target.closest('[data-skvolta]')) return skDesfazer();
   const b = e.target.closest('[data-learn]'); if (b) { learn(+b.dataset.learn); return; }
-  const sn = e.target.closest('[data-sel]'); if (sn && !e.target.closest('button')) { skSel = +sn.dataset.sel; Audio8.sfx('click'); renderSkills(); return; }
+  const sn = e.target.closest('[data-sel]'); if (sn && !e.target.closest('button')) { skSel = +sn.dataset.sel; Audio8.sfx('click'); const r = $('skillwin').querySelector('.sk-r'); if (r) r.scrollTop = 0; renderSkills(); return; }
   const pn = e.target.closest('[data-pin]'); if (pn) { const s = SKILLS[+pn.dataset.pin], r = barToggle('s:' + s.id, () => renderSkills()); Audio8.sfx('click'); if (r === true) log(`📌 <b>${s.name}</b> foi para a barra de atalhos.`, 'sys'); renderSkills(); }
 });
 function toggleSkills() {
@@ -3998,51 +3848,62 @@ function toggleSkills() {
 }
 
 // ---------------------------------------------------------------- diálogos
-// desenhos do Gemini nos painéis (lá eles ficam bonitos; em pé no mundo 3D pareciam figurinha colada, Rone 04/12)
-const ARTE_CIDADE = { solmira: 'praca_fonte', kharum: 'praca_carroca_mercador', cidadela: 'barraca_armas', acampamento: 'praca_poco', clareira: 'barraca_flores', praia: 'praca_varal', vigilia: 'praca_carroca_feno', refugio: 'barraca_joias', margem: 'barraca_livros' };
-const ARTE_LOJA = { solmira: 'mista', kharum: 'tapetes', cidadela: 'ferreiro', acampamento: 'pao', clareira: 'pocoes', praia: 'peixe', vigilia: 'cartomante', refugio: 'joias', margem: 'ceramica' };
-function arteSrc(n) { return (window.GAME_BASE || '') + 'arte/cenario/' + n + '.webp'; }
+// desenhos nos painéis (lá eles ficam bonitos; em pé no mundo 3D pareciam figurinha colada, Rone 04/12)
+/* 24/12: cartão-postal redondo de cada cidade, a foto do lugar de verdade (scripts/selos_cidades.js). Antes era uma barraca solta no meio da tela e não dava para saber que cidade era (print do Rone) */
+const ARTE_CIDADE = { solmira: 'a capital do Reino', kharum: 'o oásis das Areias Rubras', cidadela: 'na beira da fenda', acampamento: 'a caminho de Valdora', clareira: 'o coração da Floresta Morta', praia: 'a vila dos pescadores', vigilia: 'antes do Vale dos Mortos', refugio: 'acima da Cidade Submersa', margem: 'no Rio das Memórias' };
+const seloCidade = z => (window.GAME_BASE || '') + 'arte/ui/selo_' + z + '.webp';
 function cartazCidade(z) {
   const n = ARTE_CIDADE[z]; if (!n) return;
   let c = document.getElementById('cartaz'); if (!c) { c = document.createElement('div'); c.id = 'cartaz'; document.body.appendChild(c); }
-  c.innerHTML = `<img src="${arteSrc(n)}" alt=""><div>${ZONES[z].name}</div>`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+  c.innerHTML = `<img src="${seloCidade(z)}" alt=""><div><b>${ZONES[z].name}</b><small>${n}</small></div>`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
 }
 function dialog(title, text, opts) {
-  const d = $('dialog'); delete d.dataset.ped;
+  if (typeof Biblioteca !== 'undefined') opts = Biblioteca.vigia(title, opts);
+  if (typeof VozNpc !== 'undefined') text = VozNpc.conversa(title, text);   /* 🗣️ quem tem voz fala ao abrir a conversa (voz_npc.js) */
+  const d = $('dialog'); delete d.dataset.ped; d.classList.remove('madeira', 'perg', 'porta');   /* madeira: as perguntas do grupo (grupo.js, janelinha) */
   d.innerHTML = `<div class="wt">${title}<button class="x" aria-label="Fechar">✕</button></div><div class="dtext">${text}</div><div class="dopts"></div>`;
   const o = d.querySelector('.dopts');
   // ✕ no canto: fecha na hora, sem rolar até o "Fechar" (se a janela tem "Fechar"/"Sair", faz o mesmo que ele)
-  d.querySelector('.wt .x').onclick = () => { Audio8.sfx('click'); const f = [...o.children].find(b => /^(Fechar|Sair)\b/.test(b.textContent.trim())); if (f) f.click(); else closeDialog(); };
+  d.querySelector('.wt .x').onclick = () => { Audio8.sfx('click'); const f = [...o.children].find(b => /^(Fechar|Sair)\b/.test(b.dataset.l || '')); if (f) f.click(); else closeDialog(); };
   (opts || [{ label: 'Fechar' }]).forEach(op => {
-    const b = document.createElement('button'); if (op.html) b.innerHTML = op.html; else b.textContent = op.label;
+    const b = document.createElement('button'); b.dataset.l = String(op.label || '').trim(); if (op.html || /<img class="(ico-in|q-ic)/.test(op.label)) b.innerHTML = op.html || op.label; else b.textContent = op.label;   /* só vira HTML quando traz o ícone pintado de um item (icoTxt) */
     b.onclick = () => { Audio8.sfx('click'); const keep = op.fn && op.fn(); if (!keep) closeDialog(); };
     o.appendChild(b);
   });
-  d.classList.remove('hidden'); dialogOpen = true;
+  d.classList.remove('hidden'); dialogOpen = true; dialogoNaFrente(); if (typeof Retratos !== 'undefined') Retratos.fala(title);   /* 🗣️ quem fala aparece ao lado */ if (typeof pintaEmojis === 'function') { pintaEmojis(d); for (const b of o.children) { const i = b.firstChild; if (!i || i.tagName !== 'IMG' || b.querySelector('.ds-op')) continue; const s = document.createElement('span'); while (i.nextSibling) s.appendChild(i.nextSibling); b.appendChild(s); b.classList.add('com-ico'); } }   /* o ícone de um lado e o texto do outro, mesmo em duas linhas */
   for (const k in keys) keys[k] = false;
 }
-function closeDialog() { $('dialog').classList.add('hidden'); dialogOpen = false; }
+/* 🪟 a pergunta sempre por cima (27/12, o Rone: "deveria subir a janela em qual barra vai colocar e tá aparecendo por baixo"). O #dialog mora dentro do #hud (camada 2), e as telas
+   cheias (mochila, atributos, leilão, livro...) ficam presas no body, na frente dele: com uma delas aberta o #hud sobe inteiro e só a pergunta aparece (body.dlg-cima, style3d.css) */
+const TELAS_CHEIAS = ['coswin', 'lojawin', 'mvpwin', 'masmwin', 'tarefaswin', 'trajwin', 'relwin', 'ninhowin', 'diario', 'quadro', 'agendawin', 'grupowin'];
+function dialogoNaFrente() {
+  const d = $('dialog'), on = !d.classList.contains('hidden'), aberta = e => !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none', poe = (e, c, v) => { if (e.classList.contains(c) !== v) e.classList.toggle(c, v); };   /* só mexe na classe se mudou: o vigia das janelas olha toda classe e entraria em laço */
+  poe(document.body, 'dlg-cima', on && [...document.body.children].some(e => (e.classList.contains('win') || TELAS_CHEIAS.includes(e.id)) && aberta(e)));
+  poe(d, 'sobre', on && (document.body.classList.contains('dlg-cima') || ['skillwin', 'guildwin', 'bauwin', 'somwin'].some(id => { const e = $(id); return e && aberta(e); })));
+}
+function closeDialog() { $('dialog').classList.add('hidden'); dialogOpen = false; if (typeof VozNpc !== 'undefined') VozNpc.fecha();   /* a voz da conversa para junto (voz_npc.js) */ dialogoNaFrente(); if (typeof Retratos !== 'undefined') Retratos.some(); }
 function talk(n) {
   P.face = Math.atan2(n.x - P.x, n.z - P.z);
   if (typeof Quests !== 'undefined' && Quests.talk(n, () => talkBase(n))) return;
-  talkBase(n);
+  talkBase(n); if (typeof Quests !== 'undefined' && Quests.lembra && !n.falar) Quests.lembra(n);   /* 🧭 missão em andamento com esta pessoa: o que falta e o botão que leva */
 }
 function talkBase(n) {
   if (n.falar) { n.falar(); return; }   /* NPCs que trazem a própria conversa (pregoeiros da Central) */
   const nm = `💬 ${n.name}`, eu = P.name, bv = P.gender === 'm' ? 'Bem-vindo' : 'Bem-vinda', heroi = P.gender === 'm' ? 'herói' : 'heroína';
   switch (n.id) {
     case 'healer':
-      dialog(nm, `Que a luz guie seus passos, <b>${eu}</b>. Deixe-me cuidar de você.`, [
-        { label: '✚ Curar (grátis)', fn: () => { P.hp = stats.maxHp(); P.sp = stats.maxSp(); Audio8.sfx('heal'); burst(new THREE.Vector3(P.x, P.y + 1, P.z), 0xcfe8ff, 25, 3, 1); log(`${n.name} restaurou seu HP e SP.`, 'item'); } },
-        { label: 'Até logo' }]); break;
+      { const V = typeof VozNpc !== 'undefined' ? VozNpc : null, q = V && V.pessoa(n.name), v = V ? V.abre(q.v, ['oi1', 'oi2'], { tom: q.tom }) : '';   /* 🗣️ voz_npc.js */
+      dialog(nm, v ? `${v}Fique um pouco, <b>${eu}</b>. A cura é de graça.` : `Que a luz guie seus passos, <b>${eu}</b>. Deixe-me cuidar de você.`, [
+        { label: '✚ Curar (grátis)', fn: () => { P.hp = stats.maxHp(); P.sp = stats.maxSp(); Audio8.sfx('heal'); burst(new THREE.Vector3(P.x, P.y + 1, P.z), 0xcfe8ff, 25, 3, 1); log(`${n.name} restaurou seu HP e SP.`, 'item'); if (V) setTimeout(() => V.diz(q.v, V.roda(q.v, ['curou1', 'curou2']), { tom: q.tom, folga: 60 }), 350); } },
+        { label: 'Até logo' }]); } break;
     case 'shop': {
-      const shop = () => dialog(nm, `${ARTE_LOJA[zoneOf(n.x, n.z)] ? `<img class="arte-topo" src="${arteSrc('barraca_' + ARTE_LOJA[zoneOf(n.x, n.z)])}" alt="">` : ''}${bv}, <b>${eu}</b>! Poções fresquinhas.<br><small>Coroas: <b>${P.zeny} cr</b> · 🧪 ${P.inv.red} · 💧 ${P.inv.blue}</small>`, [
-        { label: `🧪 Poção Vermelha — 25 cr cada · escolher quantidade (tem ${P.inv.red || 0})`, fn: () => { qty('red', shop); return true; } },
-        { label: `💧 Poção Azul — 90 cr cada · escolher quantidade (tem ${P.inv.blue || 0})`, fn: () => { qty('blue', shop); return true; } },
+      const shop = () => dialog(nm, `${bv}, <b>${eu}</b>! Poções fresquinhas.<br><small>Coroas: <b>${P.zeny} cr</b> · ${icoTxt('red')} ${P.inv.red} · ${icoTxt('blue')} ${P.inv.blue}</small>`, [
+        { label: `${icoTxt('red')} Poção Vermelha — 25 cr cada · escolher quantidade (tem ${P.inv.red || 0})`, fn: () => { qty('red', shop); return true; } },
+        { label: `${icoTxt('blue')} Poção Azul — 90 cr cada · escolher quantidade (tem ${P.inv.blue || 0})`, fn: () => { qty('blue', shop); return true; } },
         { label: `🪶 Pena da Fênix — ${ITEMS.pena_fenix ? ITEMS.pena_fenix.price.toLocaleString('pt-BR') : 2500} cr cada (levanta um amigo caído) · tem ${P.inv.pena_fenix || 0}`, fn: () => { qty('pena_fenix', shop); return true; } },
         { label: `🪰 Asa de Mosca — 300 cr cada (salto no mesmo mapa) · tem ${P.inv.asa_mosca || 0}`, fn: () => { qty('asa_mosca', shop); return true; } },
         { label: `🦋 Asa de Borboleta — 900 cr cada (volta à cidade) · tem ${P.inv.asa_borboleta || 0}`, fn: () => { qty('asa_borboleta', shop); return true; } },
-        { label: `❤️‍🩹 Poções maiores (Nv 40, 60 e 80)…`, fn: () => { const big = () => dialog(nm, `Poções para quem já foi longe. Curam uma parte da vida ou do SP <b>máximo</b>.<br><small>Dica: na 🎒 mochila, <b>10 poções</b> de um tamanho se <b>fundem</b> em 1 do tamanho seguinte. Coroas: <b>${P.zeny.toLocaleString('pt-BR')} cr</b></small>`, [...['red_m', 'blue_m', 'red_g', 'blue_g', 'red_x', 'blue_x'].map(id => ({ label: `${ITEMS[id].ic} ${ITEMS[id].name} (${Math.round(ITEMS[id].pct * 100)}% ${ITEMS[id].rec === 'hp' ? 'HP' : 'SP'}, Nv ${ITEMS[id].lvMin}+) — ${ITEMS[id].price.toLocaleString('pt-BR')} cr · tem ${P.inv[id] || 0}`, fn: () => { qty(id, big); return true; } })), { label: '← Voltar', fn: () => { shop(); return true; } }]); big(); return true; } },
+        { label: `❤️‍🩹 Poções maiores (Nv 40, 60 e 80)…`, fn: () => { const big = () => dialog(nm, `Poções para quem já foi longe. Curam uma parte da vida ou do SP <b>máximo</b>.<br><small>Dica: na 🎒 mochila, <b>10 poções</b> de um tamanho se <b>fundem</b> em 1 do tamanho seguinte. Coroas: <b>${P.zeny.toLocaleString('pt-BR')} cr</b></small>`, [...['red_m', 'blue_m', 'red_g', 'blue_g', 'red_x', 'blue_x'].map(id => ({ label: `${icoTxt(id)} ${ITEMS[id].name} (${Math.round(ITEMS[id].pct * 100)}% ${ITEMS[id].rec === 'hp' ? 'HP' : 'SP'}, Nv ${ITEMS[id].lvMin}+) — ${ITEMS[id].price.toLocaleString('pt-BR')} cr · tem ${P.inv[id] || 0}`, fn: () => { qty(id, big); return true; } })), { label: '← Voltar', fn: () => { shop(); return true; } }]); big(); return true; } },
         { label: `♻️ Resets (habilidades e atributos) — ${ITEMS.reset_hab.price.toLocaleString('pt-BR')} cr`, fn: () => { const lj = () => dialog('♻️ Resets', `Todo mundo tem <b>${RESET_GRATIS} resets grátis</b> de habilidades e ${RESET_GRATIS} de atributos (botão ♻️ nas janelas). Depois disso, só com estes itens.<br><small>Grátis: 📜 ${resetGratisRestam('hab')} · 🔄 ${resetGratisRestam('atr')} · Coroas: <b>${P.zeny.toLocaleString('pt-BR')} cr</b></small>`, [
           { label: `📜 Pergaminho do Esquecimento (habilidades) — ${ITEMS.reset_hab.price.toLocaleString('pt-BR')} cr · tem ${P.inv.reset_hab || 0}`, fn: () => { buy('reset_hab', 1); lj(); return true; } },
           { label: `🔄 Pedra do Recomeço (atributos) — ${ITEMS.reset_atr.price.toLocaleString('pt-BR')} cr · tem ${P.inv.reset_atr || 0}`, fn: () => { buy('reset_atr', 1); lj(); return true; } },
@@ -4073,6 +3934,7 @@ function talkBase(n) {
     case 'farm': P.farmSeen = 1; Vida.talkFarm(eu); break;
     case 'smith': Vida.smith(eu); break;
     case 'cartas': if (typeof Cartas !== 'undefined') Cartas.npc(eu); break;
+    case 'leilao': if (typeof Leilao !== 'undefined') dialog('💬 Pregoeiro Anselmo', `Dou-lhe uma! Ah, <b>${eu}</b>, chegou na hora. Aqui cada peça tem o seu preço, e quem diz sou eu: quanto mais difícil de conseguir, mais ela vale.<br><br>Traga o que você não usa e leve o que está procurando. Não precisa ficar aqui esperando: vendeu, as coroas vão atrás de você.`, [{ label: 'Ver os lotes', fn: () => { Leilao.abre(); } }, { label: 'Pôr uma peça à venda', fn: () => { Leilao.abre({ aba: 'vender' }); } }, { label: 'Meus lotes', fn: () => { Leilao.abre({ aba: 'meus' }); } }, { label: 'Até mais' }]); break;
     case 'templo': if (typeof Templo !== 'undefined') Templo.npc(eu); break;
     case 'cata': if (typeof Catacumba !== 'undefined') Catacumba.npc(n); break;
     case 'cataLim': if (typeof Catacumba !== 'undefined') Catacumba.perguntaLim(); break;
@@ -4080,7 +3942,7 @@ function talkBase(n) {
     case 'guerra': if (typeof Guerra !== 'undefined') Guerra.npc(eu); break;
     case 'desafio': if (typeof Desafios !== 'undefined') Desafios.talk(n); break;
     case 'warp': if (typeof Quests !== 'undefined') Quests.warp(n.city); break;
-    default: if (n.hidden) dialog(nm, 'Obrigado por ter vindo até aqui.'); break;
+    default: dialog(nm, n.id === 'ondina' ? `Devagar, <b>${eu}</b>. Aqui cada poça de luz guarda a lembrança de alguém.<br><small>Os potes nas minhas estantes são as que eu consegui salvar.</small>` /* criado para o jogo, não está no livro */ : 'Obrigado por ter vindo até aqui.'); break;
     case 'watch': if (typeof Evo !== 'undefined' && Evo.talk(eu)) break; dialog(nm, `${eu}, você chegou longe. Aquela é a <b>Torre do Cisma</b>. São <b>noventa andares</b> tomados pela Essência: <b>Larvas Alongadas</b>, <b>Larvas Encouraçadas</b>, <b>Fragmentos</b>, <b>Sentinelas</b>... Cada andar só libera a escada quando não sobra nenhum de pé.<br><br>Do 31º andar para cima, cada dez andares os monstros ficam com <b>quatro vezes mais vida</b>, depois cinco, seis... E no topo, todo <b>sábado às 20h</b>, desce <b>o Primeiro Silêncio</b>: aquilo que existia antes da ausência. Leve muitos amigos.<br><small>A entrada fica na base da torre, ao norte daqui.</small>`); break;
     case 'guard': dialog(nm, `Saudações, <b>${eu}</b>! Os Campos Dourados começam aqui, a leste. Cuidado com os <b>Ecos Famintos</b>: eles atacam quem chega perto!<br>Seguindo a estrada você chega às <b>Areias Rubras</b> e ao <b>Oásis de Kharum</b>.`); break;
     case 'elder': dialog(nm, `Sente-se, <b>${eu}</b>. Nas ruínas ao sudeste daqui vaga a <b>Sentinela sem Rosto</b>, uma armadura vazia tomada pelo Vazio.<br>Ela não sente medo nem dor e salta sobre quem foge. Volte quando estiver acima do nível 20, ou traga amigos.`); break;
@@ -4120,7 +3982,7 @@ cvEl.addEventListener('pointerdown', e => {
   if (!running) return;
   Audio8.init();
   if (e.pointerType === 'touch') { dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 2) { pinca = { d: vaoDedos(), z: camS.dist }; drag = null; return; } if (dedos.size > 2) return; }
-  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), b: e.button, id: e.pointerId, mouse: e.pointerType === 'mouse' };
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), b: e.button, id: e.pointerId, mouse: e.pointerType === 'mouse', alvo: dialogOpen ? null : soMouse(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 8) };
 });
 addEventListener('pointermove', e => {
   if (dedos.has(e.pointerId)) { const q = dedos.get(e.pointerId); q.x = e.clientX; q.y = e.clientY; if (pinca && dedos.size === 2) { camS.dist = pinca.z * pinca.d / vaoDedos(); return; } }
@@ -4134,9 +3996,9 @@ addEventListener('pointerup', e => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   // PC: clique rápido (sem arrastar) = clicar no mundo, como no Ragnarok. Arrastar continua girando a câmera.
-  if (d.mouse && d.b === 0 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 7 && performance.now() - d.t0 < 450) cliqueMundo(e.clientX, e.clientY);
+  if (d.mouse && d.b === 0 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < (d.alvo ? 12 : 7) && performance.now() - d.t0 < (d.alvo ? 800 : 450)) cliqueMundo(e.clientX, e.clientY, d.alvo);
   // celular: toque rápido em cima de outro jogador (no boneco ou no nome) abre o menu dele (convidar para grupo/guilda, seguir...)
-  else if (!d.mouse && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 22 && performance.now() - d.t0 < 700) { const pr = jogadorNoToque(e.clientX, e.clientY); if (pr && typeof Jogadores !== 'undefined') { Audio8.sfx('click'); Jogadores.menu(pr); } else { const a = soMouse(e.clientX, e.clientY); if (a && a.tipo === 'mob') escolherAlvo(a.o); } }
+  else if (!d.mouse && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 22 && performance.now() - d.t0 < 700) { const pr = jogadorNoToque(e.clientX, e.clientY), a = d.alvo || soMouse(e.clientX, e.clientY, 8), gente = a && a.tipo !== 'mob'; if (pr && typeof Jogadores !== 'undefined' && !(gente && (a.s < .3 || jogadorNoToque.dx > 26))) { Audio8.sfx('click'); Jogadores.menu(pr); } else if (a && a.tipo === 'mob') escolherAlvo(a.o); else if (gente && !P.dead && !dialogOpen && performance.now() - d.t0 < 450) { Audio8.sfx('click'); if (a.tipo === 'npc') vaiFalar(a.o); else vaiPovo(a.o); } }   /* 31/12: no celular, tocar na pessoa também vale */
 });
 // outro jogador debaixo do dedo/cursor (o corpo ou o nome em cima da cabeça)
 function jogadorNoToque(cx, cy) {
@@ -4144,7 +4006,7 @@ function jogadorNoToque(cx, cy) {
   let best = null, bd = 60;
   for (const r of Net.peers()) {
     if (!r.n || typeof r.x !== 'number') continue; const y0 = (r.s && r.s.y) || groundY(r.x, r.z);
-    for (const h of [0.9, 2.3]) { const sp = toScreen(r.x, y0 + h, r.z); if (!sp.vis) continue; const dd = Math.hypot(sp.x - cx, sp.y - cy); if (dd < bd) { bd = dd; best = r.peer; } }
+    for (const h of [0.9, 2.3]) { const sp = toScreen(r.x, y0 + h, r.z); if (!sp.vis) continue; const dd = Math.hypot(sp.x - cx, sp.y - cy); if (dd < bd) { bd = dd; best = r.peer; jogadorNoToque.dx = Math.abs(sp.x - cx); } }
   }
   return best;
 }
@@ -4170,36 +4032,61 @@ function tickAlvo() {
 }
 { const d = document.createElement('div'); d.id = 'alvo-hud'; d.className = 'hidden'; document.body.appendChild(d); d.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.closest('[data-x]')) { P.alvo = null; P.caca = null; Audio8.sfx('click'); } else if (P.alvo) escolherAlvo(P.alvo, true); }); }
 // o que está debaixo do mouse: monstro (o mais perto do cursor na tela) ou NPC
-function soMouse(cx, cy) {
+function soMouse(cx, cy, folga = 0) {
   let best = null, bd = 46;
   // vale o corpo todo do bicho, do pé até o nome em cima da cabeça (antes era só 46 px em volta do meio: nos MVPs grandes era quase impossível acertar)
   for (const m of mobs) { if (m.dead || m.isPeer) continue; const gy = groundY(m.x, m.z), h = m.model.h || 1.5, sp0 = toScreen(m.x, gy, m.z), sp1 = toScreen(m.x, gy + h, m.z); if (!sp0.vis && !sp1.vis) continue;
     // longe, a área do bicho encolhe junto com ele (antes tinha um mínimo fixo e, perto do horizonte, quase tudo virava "mira": o clique atacava em vez de andar)
     if (Math.hypot(m.x - P.x, m.z - P.z) > 45) continue;
-    const alto0 = sp0.y - sp1.y, perto = Math.min(1, Math.max(0, (alto0 - 25) / 60)), alto = Math.max(18 + 12 * perto, alto0), larg = Math.max(26 + 30 * perto, alto * 0.75), mx = (sp0.x + sp1.x) / 2, folga = 4 + 10 * perto;
-    if (Math.abs(cx - mx) > larg / 2 + folga || cy < sp1.y - (10 + 24 * perto) || cy > sp0.y + folga) continue;
-    const d = Math.hypot(cx - mx, cy - (sp0.y + sp1.y) / 2) / Math.max(1, alto / 60); if (d < bd + 200) { if (!best || d < bd) { bd = d; best = { tipo: 'mob', o: m }; } } }
-  if (best) return best; bd = 46;
-  // NPC: vale o corpo todo, do pé até o nome (antes era um círculo de 40 px no meio do corpo e o clique "não pegava" — pedido da Lady Ingrid)
-  if (!best) for (const n of NPCS) { if (n.hidden) continue; const gy = groundY(n.x, n.z), s0 = toScreen(n.x, gy, n.z), s1 = toScreen(n.x, gy + 2.4, n.z); if (!s0.vis && !s1.vis) continue;
-    if (Math.hypot(n.x - P.x, n.z - P.z) > 40) continue;
-    const alto = Math.max(30, s0.y - s1.y), larg = Math.max(34, alto * 0.7), mx = (s0.x + s1.x) / 2;
-    if (Math.abs(cx - mx) > larg / 2 + 8 || cy < s1.y - 16 || cy > s0.y + 10) continue;
-    const d = Math.hypot(cx - mx, cy - (s0.y + s1.y) / 2); if (d < bd + 400 && (!best || d < bd)) { bd = d; best = { tipo: 'npc', o: n }; } }
+    const alto0 = sp0.y - sp1.y, perto = Math.min(1, Math.max(0, (alto0 - 25) / 60)), alto = Math.max(18 + 12 * perto, alto0), larg = Math.max(26 + 30 * perto, alto * 0.75), mx = (sp0.x + sp1.x) / 2, fg = 4 + 10 * perto;
+    if (Math.abs(cx - mx) > larg / 2 + fg || cy < sp1.y - (10 + 24 * perto) || cy > sp0.y + fg) continue;
+    const d = Math.hypot(cx - mx, cy - (sp0.y + sp1.y) / 2) / Math.max(1, alto / 60); if (d < bd + 200) { if (!best || d < bd) { bd = d; best = { tipo: 'mob', o: m, s: Math.abs(cx - mx) / (larg / 2) * .6 + .2 }; } } }
+  const sm = best ? best.s : 9, G = gentePerto(cx, cy, folga); return G && G.s < sm ? G : best;   /* bicho e gente no mesmo lugar: vale quem está mais no meio do cursor */
+}
+/* 🖱️ 31/12 (o Rone: "Deixa o clique do mouse nos npc mais perfeito vc clica no npc e ele sai andando"): só o corpo contava. Clicar na placa com o nome, no
+   ícone, no ! ou na luz do chão era clicar no chão, e o herói andava até lá. Agora tudo isso é a pessoa. E o povo que passeia também responde. */
+const _cg = new THREE.Vector3();
+function gentePerto(cx, cy, folga) {
+  let best = null; const vale = (tipo, o, s, d) => { const v = s + d * .003; if (!best || v < best.s) best = { tipo, o, s: v }; }; let chao = null;
+  for (const n of NPCS) {
+    if (n.hidden) continue; const d = Math.hypot(n.x - P.x, n.z - P.z); if (d > 70) continue; const gy = n.g ? n.g.position.y : groundY(n.x, n.z), H = n.bangY || 2.3, s0 = toScreen(n.x, gy, n.z), s1 = n.spr ? toScreen(n.x + NPC_UP.x * H, gy + NPC_UP.y * H, n.z + NPC_UP.z * H) : toScreen(n.x, gy + H, n.z); if (!s0.vis && !s1.vis) continue;
+    const R = n.plR; if (R && cx > R[0] - 4 && cx < R[0] + R[2] + 4 && cy > R[1] - 4 && cy < R[1] + R[3] + 6) { vale('npc', n, .02, d); continue; }
+    const alto = Math.max(26, s0.y - s1.y), px = Math.max(4, (s0.y - s1.y) / H), mx = (s0.x + s1.x) / 2, lar = Math.max(17, alto * .36) + 6 + folga;
+    if (n.bang && n.bang.visible) { n.bang.getWorldPosition(_cg); const q = toScreen(_cg.x, _cg.y, _cg.z), r = Math.max(14, n.bang.scale.x * px * .5) + folga; if (Math.hypot(cx - q.x, cy - q.y) < r) { vale('npc', n, .1, d); continue; } }
+    if (n.placaI && n.placaI.visible && n.placaI.scale.y > .1) { const h = n.placaI.scale.y * px, w = Math.max(16, n.placaI.scale.x * px * .5); if (Math.abs(cx - s1.x) < w + folga && cy < s1.y + 4 && cy > s1.y - h - 6 - folga) { vale('npc', n, .15, d); continue; } }
+    if (Math.abs(cx - mx) < lar && cy > s1.y - 8 - folga && cy < s0.y + 10 + folga) { vale('npc', n, .2 + Math.abs(cx - mx) / lar * .6, d); continue; }
+    if (d < 45) { if (chao === null) chao = noChao(cx, cy) ? { x: _pt.x, z: _pt.z } : false; if (chao && Math.hypot(chao.x - n.x, chao.z - n.z) < (n.farol || (n.ring && n.ring.visible) ? 1.9 : 1.2)) vale('npc', n, .85, d); }   /* a luz do chão e o pedaço que o corpo dele já ocupa */
+  }
+  for (const f of [typeof Solmira !== 'undefined' && Solmira.povo, typeof Cidades !== 'undefined' && Cidades.povo]) if (f) for (const o of f()) {
+    const d = Math.hypot(o.x - P.x, o.z - P.z); if (d > 40) continue; const gy = o.g.position.y, s0 = toScreen(o.x, gy, o.z), s1 = toScreen(o.x, gy + 1.8, o.z); if (!s0.vis && !s1.vis) continue;
+    const alto = Math.max(24, s0.y - s1.y), mx = (s0.x + s1.x) / 2, lar = Math.max(14, alto * .32) + 4 + folga; if (Math.abs(cx - mx) < lar && cy > s1.y - 6 - folga && cy < s0.y + 8 + folga) vale('povo', o, .35 + Math.abs(cx - mx) / lar * .6, d);
+  }
   return best;
 }
+/* o ponto do chão debaixo do cursor, em _pt */
+function noChao(cx, cy) { const r = cvEl.getBoundingClientRect(); _ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); _ray.setFromCamera(_ndc, camera); return pontoNoChao(_ray.ray, _pt); }
+/* vai até a pessoa, para de frente e a conversa abre sozinha; se já está perto, abre na hora */
+function vaiFalar(n) {
+  P.caca = null; P.falarPovo = null; if (typeof AutoCaca !== 'undefined' && AutoCaca.on) AutoCaca.parar(''); if (AUTO.on) autoStop(''); const rn = n.raio || 3, dn = Math.hypot(n.x - P.x, n.z - P.z); ring(n.x, n.z, 1.1, 0xffcf40, 0.5);
+  if (dn < rn + .2) { P.falarCom = P.qGo = null; talk(n); return; }
+  const kn = n.raio ? (n.raio - .5) / dn : 0; P.qGo = { x: n.x + (P.x - n.x) * kn, z: n.z + (P.z - n.z) * kn, name: n.name, npcN: n.name, clique: inTower(n.z) || undefined }; P.falarCom = n; if (dn > 12) log(`💬 Indo falar com <b>${n.name}</b>.`, 'sys'); autoStart(true);
+}
+/* quem passeia pela cidade: para, olha para o herói e responde num balão (falas criadas para o jogo, não estão no livro) */
+const OLA = ['Olá! Que bom ver você por aqui.', 'Oi! Veio da estrada? Descanse um pouco.', 'O Guia de Viagem fica onde tem a luz verde no chão.', 'Quer ir longe? Fale com o Guia de Viagem.', 'Leve poção de sobra se for subir a Torre!', 'Cuidado lá fora, hein!', 'Já viu o Quadro de Caça? Sempre tem serviço.', 'Machucou? A cura fica na placa do coração.', 'Se achar o caminho de casa, me conta!', 'Que os caminhos levem você de volta.'];
+function vaiPovo(o) {
+  P.caca = null; P.falarCom = null; if (typeof AutoCaca !== 'undefined' && AutoCaca.on) AutoCaca.parar(''); if (AUTO.on) autoStop(''); const d = Math.hypot(o.x - P.x, o.z - P.z); if (o.para !== undefined) o.para = Math.max(o.para, d / Math.max(2, stats.speed()) + 7); o.face = Math.atan2(P.x - o.x, P.z - o.z); ring(o.x, o.z, .9, 0xffcf40, 0.4);
+  if (d < 4.4) { P.qGo = null; falaPovo(o); return; } P.falarPovo = o; P.qGo = { x: o.x, z: o.z, name: 'quem você chamou', clique: true }; autoStart(true);
+}
+function falaPovo(o) { P.falarPovo = null; P.face = Math.atan2(o.x - P.x, o.z - P.z); if (o.para !== undefined) o.para = Math.max(o.para, 6); const F = o.fala || OLA; o.dito = ((o.dito === undefined ? Math.random() * F.length | 0 : o.dito) + 1) % F.length; o.diz(F[o.dito]); }
 const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _pt = new THREE.Vector3();
-function cliqueMundo(cx, cy) {
-  if (P.dead || dialogOpen) return;
-  { const pr = jogadorNoToque(cx, cy); if (pr && typeof Jogadores !== 'undefined') { Jogadores.menu(pr); return; } }   // clicou em outro jogador: menu dele
-  const alvo = soMouse(cx, cy);
+function cliqueMundo(cx, cy, antes) {   /* antes: o que estava debaixo do cursor quando o botão desceu (andando, a pessoa sai do lugar na tela antes de o botão subir) */
+  if (P.dead || dialogOpen) return; const alvo = antes || soMouse(cx, cy), gente = alvo && alvo.tipo !== 'mob';
+  { const pr = jogadorNoToque(cx, cy); if (pr && typeof Jogadores !== 'undefined' && !(gente && (alvo.s < .3 || jogadorNoToque.dx > 26))) { Jogadores.menu(pr); return; } }   // clicou em outro jogador: menu dele (com um morador ali junto, vale quem está debaixo do cursor)
   if (alvo && alvo.tipo === 'mob') { if (AUTO.on) autoStop(''); P.alvo = alvo.o; P.caca = alvo.o; P.face = Math.atan2(alvo.o.x - P.x, alvo.o.z - P.z); return; }        // clicou no monstro: vai até ele e ataca até cair
-  if (alvo && alvo.tipo === 'npc') { const n = alvo.o; P.caca = null; if (Math.hypot(n.x - P.x, n.z - P.z) < 3.2) talk(n); else { P.qGo = { x: n.x, z: n.z, name: n.name }; P.falarCom = n; if (typeof autoStart === 'function') autoStart(); } return; }
+  if (gente) { if (alvo.tipo === 'npc') vaiFalar(alvo.o); else vaiPovo(alvo.o); return; }
   // clicou no chão: anda até lá
-  const r = cvEl.getBoundingClientRect(); _ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-  _ray.setFromCamera(_ndc, camera);
-  if (!pontoNoChao(_ray.ray, _pt)) return;
-  P.caca = null; P.qGo = { x: _pt.x, z: _pt.z, name: 'o ponto marcado', clique: true }; ring(_pt.x, _pt.z, 0.8, 0xffcf40, 0.4);
+  if (!noChao(cx, cy)) return;
+  P.caca = P.falarCom = P.falarPovo = null; P.qGo = { x: _pt.x, z: _pt.z, name: 'o ponto marcado', clique: true }; ring(_pt.x, _pt.z, 0.8, 0xffcf40, 0.4);
   if (typeof autoStart === 'function') autoStart();
 }
 // o ponto do chão debaixo do mouse, seguindo o relevo (antes era um chão plano na altura do personagem: em morro ou
@@ -4219,7 +4106,10 @@ function pontoNoChao(ray, out) {
   return true;
 }
 // cursor muda em cima de monstro (mira) e de NPC (mão)
-cvEl.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || drag || !running) return; const a = soMouse(e.clientX, e.clientY); cvEl.style.cursor = !a ? 'default' : a.tipo === 'mob' ? 'crosshair' : 'pointer'; });
+let mouseEm = null; cvEl.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mouseEm = [e.clientX, e.clientY]; }); cvEl.addEventListener('pointerleave', () => { mouseEm = null; });
+/* o cursor e o anel dourado no pé mostram, antes do clique, quem vai ser chamado; confere sozinho porque a pessoa e a câmera andam com o mouse parado */
+const miraNpc = (() => { const g = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false })); g.visible = false; g.renderOrder = 7; scene.add(g); return g; })();
+setInterval(() => { if (!running || !mouseEm || drag || dialogOpen) { if (miraNpc.visible) miraNpc.visible = false; return; } const a = soMouse(mouseEm[0], mouseEm[1]), g = a && a.tipo !== 'mob'; cvEl.style.cursor = !a ? 'default' : g ? 'pointer' : 'crosshair'; miraNpc.visible = !!g; if (g) miraNpc.position.set(a.o.x, (a.o.g ? a.o.g.position.y : groundY(a.o.x, a.o.z)) + .1, a.o.z); }, 90);
 addEventListener('pointercancel', e => { soltaDedo(e); if (drag && e.pointerId === drag.id) drag = null; });
 cvEl.addEventListener('wheel', e => { camS.dist += e.deltaY * 0.01; e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => {
@@ -4238,22 +4128,23 @@ addEventListener('keydown', e => {
   if (k === 'c') toggleStats();
   if (k === 'enter') { e.preventDefault(); openChat(); return; }
   if (k === 'k') toggleSkills();
+  if (k === 'b' && typeof Gestos !== 'undefined') Gestos.abre();
   if (k === 'x') { P.sit = !P.sit; log(P.sit ? 'Você se sentou para descansar.' : 'Você se levantou.', 'sys'); }
   if (k === 'm') { fecharJanelas('bigmap'); BigMap.show(); }
   if (k === 'u') toggleMusic();
   if (k === 'q' && typeof Quests !== 'undefined') { fecharJanelas('dialog'); Quests.journal(); }
   if (k === 'g' && typeof Grupo !== 'undefined') { fecharJanelas('dialog'); Grupo.painel(); }
-  if (k === 'o' && typeof Desafios !== 'undefined') { fecharJanelas('dialog'); Desafios.amigos(); }
+  if (k === 'o' && typeof Desafios !== 'undefined') { if (typeof Amigos !== 'undefined' && Amigos.aberto()) Amigos.fecha(); else { fecharJanelas('dialog'); Desafios.amigos(); } }
   if (k === 'i') { fecharJanelas('invwin'); if (typeof Vida !== 'undefined') Vida.bag(); }
   if (k === 'l') { fecharJanelas('bestwin'); if (typeof Vida !== 'undefined') Vida.bestiary(); }
-  if (k === 'p' && typeof Mascotes !== 'undefined') { fecharJanelas('dialog'); Mascotes.livro(); }
+  if (k === 'p' && typeof Mascotes !== 'undefined') { if (Mascotes.aberto()) Mascotes.fecha(); else Mascotes.abre(); }
   if (k === 'tab') { e.preventDefault(); const m = nearestMob(18, false); if (m) { P.caca = m; P.alvo = m; if (AUTO.on) autoStop(''); log(`🎯 Alvo: <b>${m.d.name}</b>`, 'sys'); } }
   if (k === 'h') showHelp();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function doJump() { if (P.onGround && !P.dead && !dialogOpen) { P.vy = 7.5; P.sit = false; } }
-function doDash() { if (P.dashCd <= 0 && !P.dead && !dialogOpen) { P.dashT = 0.2; P.dashCd = 0.9; P.sit = false; Som.toca('corre', { vol: 0.9 }); } }
+function doJump() { if (typeof Nado !== 'undefined' && Nado.ativo) return; if (P.onGround && !P.dead && !dialogOpen) { P.vy = 7.5; P.sit = false; } }
+function doDash() { if (typeof Nado !== 'undefined' && Nado.ativo) return; if (typeof Degraus !== 'undefined' && Degraus.esquiva()) return; if (P.dashCd <= 0 && !P.dead && !dialogOpen) { P.dashT = 0.2; P.dashCd = 0.9; P.sit = false; Som.toca('corre', { vol: 0.9 }); } }
 
 // ---------------------------------------------------------------- controles por toque
 const joy = { x: 0, y: 0, id: null };
@@ -4277,10 +4168,11 @@ const joy = { x: 0, y: 0, id: null };
   $('touch').classList.remove('hidden');                              // botões de ataque, pulo e esquiva também no computador (dá para clicar)
 }
 function toggleMusic() { const on = Audio8.toggleMusic(); $('btn-music').textContent = on ? '🎵' : '🔇'; }
-const HELP_OPTS = () => [{ label: 'Fechar' }, { label: typeof Desempenho !== 'undefined' && Desempenho.ligado ? '📈 Medidor de desempenho: LIGADO (toque para desligar)' : '📈 Medidor de desempenho: desligado (mostra onde o jogo trava)', fn: () => { if (typeof Desempenho !== 'undefined') Desempenho.alternar(); } }, { label: MODO_LEVE ? '🐢 Modo leve: LIGADO (toque para voltar ao normal)' : '🐢 Modo leve: desligado (ligue se travar ao espelhar na TV)', fn: () => { try { localStorage.setItem('modoLeve', MODO_LEVE ? '0' : '1'); } catch (e) { } save(); location.reload(); } }, { label: (() => { let o = true; try { o = localStorage.getItem('monstros3d') !== '0'; } catch (e) { } return o ? '👾 Monstros: 3D (trocar para desenho)' : '👾 Monstros: desenho (trocar para 3D)'; })(), fn: () => { try { localStorage.setItem('monstros3d', localStorage.getItem('monstros3d') === '0' ? '1' : '0'); } catch (e) { } save(); location.reload(); } }, { label: '🔄 Trocar de personagem', fn: () => { if (typeof Contas !== 'undefined') Contas.trocar(); } }, { label: '📢 Avisos, novidades e uso de internet', fn: () => { if (typeof Avisos !== 'undefined') Avisos.mostrar(true); } }, { label: '📜 Minha Jornada (tudo que você já fez)', fn: () => { if (typeof Jornada !== 'undefined') Jornada.abrir(); return true; } }, { label: '🐾 Livro de Mascotes (quais dá para capturar)', fn: () => { if (typeof Mascotes !== 'undefined') Mascotes.livro(); return true; } }, { label: '📅 Presença do mês (prêmio de login)', fn: () => { if (typeof Presenca !== 'undefined') Presenca.abrir(); return true; } }, { label: '🎮 Mais jogos do Kravenox (e mandar o link para um amigo)', fn: () => { if (typeof MaisJogos !== 'undefined') MaisJogos.mostrar(); } }, { label: '🚪 Sair da conta', fn: () => { save(); Nuvem.sair(); } }];
+const HELP_OPTS = () => [{ label: 'Fechar' }, { label: typeof Desempenho !== 'undefined' && Desempenho.ligado ? '📈 Medidor de desempenho: LIGADO (toque para desligar)' : '📈 Medidor de desempenho: desligado (mostra onde o jogo trava)', fn: () => { if (typeof Desempenho !== 'undefined') Desempenho.alternar(); } }, { label: MODO_LEVE ? '🐢 Modo leve: LIGADO (toque para voltar ao normal)' : '🐢 Modo leve: desligado (ligue se travar ao espelhar na TV)', fn: () => { try { localStorage.setItem('modoLeve', MODO_LEVE ? '0' : '1'); } catch (e) { } save(); (window.recarregar || (() => location.reload()))(); } }, { label: (() => { let o = true; try { o = localStorage.getItem('monstros3d') !== '0'; } catch (e) { } return o ? '👾 Monstros: 3D (trocar para desenho)' : '👾 Monstros: desenho (trocar para 3D)'; })(), fn: () => { try { localStorage.setItem('monstros3d', localStorage.getItem('monstros3d') === '0' ? '1' : '0'); } catch (e) { } save(); (window.recarregar || (() => location.reload()))(); } }, { label: '🔄 Trocar de personagem', fn: () => { if (typeof Contas !== 'undefined') Contas.trocar(); } }, { label: '📢 Avisos, novidades e uso de internet', fn: () => { if (typeof Avisos !== 'undefined') Avisos.mostrar(true); } }, { label: '📜 Minha Jornada (tudo que você já fez)', fn: () => { if (typeof Jornada !== 'undefined') Jornada.abrir(); return true; } }, { label: '🐾 Mascotes (bolsa e álbum)', fn: () => { if (typeof Mascotes !== 'undefined') Mascotes.abre(); return true; } }, { label: '📅 Presença do mês (prêmio de login)', fn: () => { if (typeof Presenca !== 'undefined') Presenca.abrir(); return true; } }, { label: '🎮 Mais jogos do Kravenox (e mandar o link para um amigo)', fn: () => { if (typeof MaisJogos !== 'undefined') MaisJogos.mostrar(); } }, { label: '🚪 Sair da conta', fn: () => { save(); Nuvem.sair(); } }];
 function showHelp() {
   const extra = `🎮 <b>Controle (Xbox, PlayStation…):</b> analógico esquerdo anda, direito gira a câmera · <b>A</b> fala com NPC/quadro/baú perto, senão ataca (segure) · <b>B</b> esquiva · <b>X</b> pula · <b>Y</b> anda sozinho até a missão (de novo para parar) · <b>LB RB LT RT</b> e <b>setas</b> = atalhos 1 a 8 · <b>⧉</b> mapa · <b>L3</b> senta · <b>R3</b> mira.<br>🎯 <b>☰ = modo cursor:</b> um quadrado amarelo anda pelos botões da tela (analógico ou setas), <b>A</b> aperta, <b>B</b> volta. Ele liga sozinho nas telas, janelas e conversas, e dá para usar tudo: botões de cima, painel de missões, quadros, lojas e a tela de entrar.<br>${!TOUCH ? `⌨️ <b>No PC:</b> <b>WASD</b> anda · <b>clique no chão</b> anda até lá · <b>clique no monstro</b> vai até ele e ataca até cair · <b>clique no NPC</b> conversa · <b>arraste</b> para girar a câmera · <b>roda do mouse</b> aproxima/afasta · <b>0</b> (ou J) ataca · <b>1 a 8</b> atalhos · <b>Espaço</b> pula · <b>Shift</b> esquiva · <b>F</b> fala/usa · <b>Tab</b> mira o monstro mais perto · <b>I</b> ou <b>B</b> mochila · <b>C</b> atributos · <b>K</b> habilidades · <b>Q</b> diário · <b>M</b> mapa · <b>L</b> bestiário · <b>G</b> grupo · <b>O</b> amigos · <b>P</b> mascotes · <b>Enter</b> chat · <b>X</b> senta · <b>U</b> música · <b>H</b> ajuda · <b>Esc</b> fecha tudo<br>` : ''}📜 <b>Missões:</b> 🟡 principal (a história), 🔵 secundárias (moradores), 🟢 caça (Quadros de Caça nas cidades, repetíveis: 2 por dia em cada quadro) e 🟣 ocultas (escondidas pelo mapa). <b>!</b> na cabeça do NPC = missão nova; <b>?</b> = entregar. As ativas aparecem no canto direito.<br>
   📜 <b>Missões:</b> toque numa missão do quadro (direita) e o personagem anda sozinho até ela. Mexa o joystick para parar.<br>
+  🐉 <b>Evoluções:</b> dez formas, do nível 20 ao 300, cada uma com missão do <b>Vigia Morvan</b> (Cidadela do Cisma) e um poder novo. Toque no ícone do herói com asas, no menu de cima, e em <b>Como funciona</b>.<br>
   🎒 <b>Mochila:</b> abas por tipo; toque num item para ver de perto. Equipamentos em 8 espaços, troca e banca.<br>
   🃏 <b>Cartas:</b> caem raramente dos monstros; encaixe no tipo de peça indicado na carta.<br>
   ⚒️ <b>Ferreiro Doran</b> (praça de Solmira): refino até +15 (do +11 em diante a peça pode quebrar), forja e a ⛏️ Mina da Forja, onde caem os materiais do refino.<br>
@@ -4300,7 +4192,7 @@ function showHelp() {
   Caminho: Solmira → Campos Dourados → Areias Rubras → Cidadela do Cisma. O jogo salva sozinho.`, HELP_OPTS());
 }
 // ---------------- uma janela de cada vez: abrir uma fecha as outras (antes ficavam empilhadas: mochila + diário + guilda + loja...)
-const JANELAS = ['statwin', 'skillwin', 'invwin', 'bestwin', 'coswin', 'guildwin', 'bauwin', 'chatbox', 'dialog', 'bigmap', 'avisos', 'kvx', 'grupowin', 'autowin', 'gaveta'];
+const JANELAS = ['formaswin', 'nivwin', 'statwin', 'skillwin', 'invwin', 'bestwin', 'coswin', 'guildwin', 'bauwin', 'chatbox', 'dialog', 'bigmap', 'avisos', 'kvx', 'grupowin', 'autowin', 'gaveta'];
 function fecharJanelas(exceto) {
   for (const id of JANELAS) {
     if (id === exceto) continue; const el = $(id); if (!el) continue;
@@ -4325,17 +4217,18 @@ new MutationObserver(ms => {
       if (id === 'dialog') closeDialog(); else o.classList.add('hidden');
     }
   }
+  if (dialogOpen || document.body.classList.contains('dlg-cima')) dialogoNaFrente();   /* a janela de trás fechou ou abriu: confere quem fica na frente */
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 // qual janela cada botão abre (as outras fecham antes)
-const JANELA_DO_BOTAO = { 'btn-tarefas': 'dialog', 'btn-masmorras': 'dialog', 'btn-recordes': 'dialog', 'btn-stat': 'statwin', 'btn-skill': 'skillwin', 'btn-bag': 'invwin', 'btn-best': 'bestwin', 'btn-shop': 'coswin', 'btn-guild': 'guildwin', 'btn-chat': 'chatbox', 'btn-help': 'dialog', 'btn-grupo': 'grupowin' };
+const JANELA_DO_BOTAO = { 'btn-evo': 'formaswin', 'btn-tarefas': 'dialog', 'btn-masmorras': 'dialog', 'btn-recordes': 'dialog', 'btn-stat': 'statwin', 'btn-skill': 'skillwin', 'btn-bag': 'invwin', 'btn-best': 'bestwin', 'btn-shop': 'coswin', 'btn-guild': 'guildwin', 'btn-chat': 'chatbox', 'btn-help': 'dialog', 'btn-grupo': 'grupowin' };
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#menu button'); if (!b || !(b.id in JANELA_DO_BOTAO)) return;
   fecharJanelas(JANELA_DO_BOTAO[b.id]);
 }, true);
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('#rail [data-p]'); if (!b) return;
-  const k = b.dataset.p; if (k === 'evo') return;
-  fecharJanelas(k === 'kvx' ? 'kvx' : 'dialog');
+  const k = b.dataset.p;
+  fecharJanelas(k === 'kvx' ? 'kvx' : k === 'evo' ? 'formaswin' : 'dialog');
 }, true);
 // ---------------- chat: 🌍 mundo todo, 👥 grupo e 🛡️ guilda, com histórico só das conversas
 const CHAT_HIST = []; let chatCanal = 'mundo', chatNovas = 0;
@@ -4391,26 +4284,32 @@ $('chat-in').addEventListener('blur', () => setTimeout(ajustarChat, 50));
 $('chat-in').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') sendChat(); if (e.key === 'Escape') fecharChat(); });
 $('btn-stat').onclick = toggleStats; $('btn-skill').onclick = toggleSkills; $('btn-music').onclick = () => Som.painel(); $('btn-help').onclick = showHelp;
 $('btn-sit').onclick = () => { P.sit = !P.sit; };
+$('btn-gestos').onclick = () => { if (typeof Gestos !== 'undefined') Gestos.abre(); };
 
 // ---------------------------------------------------------------- salvar
 let SAVE_KEY = 'reino-slot-0';   // uma chave por vaga de personagem (contas.js)
 function save() {
-  if (!running) return;
-  const keep = ['encanto', 'loja', 'offline', 'ptsExtra', 'ptsRen', 'ciclo', 'renasceu', 'cataTroca', 'cataFundo', 'cataZerou', 'dgSemana', 'ecoOuro', 'forjaSemAnim', 'tarefas', 'festa', 'bars', 'barIdx', 'usouSkill', 'dicaSkill', 'dicaSkill2', 'grupoLider', 'dueloBars', 'tempo', 'resetUsos', 'mortes', 'bestCard', 'presenca', 'pets', 'petAtivo', 'grupo', 'botsGrupo', 'grRec', 'dsfFoco', 'kvxDmg', 'vermeDmg', 'vermeCiclo', 'vermeKills', 'abismoCp', 'abismoBest', 'casaSeen', 'cidadeSeen', 'florestaSeen', 'praiaSeen', 'valdoraSeen', 'valeSeen', 'nosfe', 'pesca', 'statV', 'dsf', 'bar', 'towerCp', 'towerBest', 'qs', 'qFocus', 'evoMini', 'ui', 'hot', 'qGo', 'grave', 'graves', 'casa', 'cos', 'flag', 'pvpOn', 'pkCount', 'alfaKills', 'fb', 'fbDone', 'fieldKills', 'cards', 'refine', 'warps', 'secrets', 'tier', 'evo', 'bestiary', 'equip', 'qSeen', 'farmSeen', 'skillLv', 'skillPts', 'kvxWeek', 'kvxKills', 'title', 'name', 'race', 'cls', 'gender', 'hair', 'skin', 'dex', 'luk', 'lv', 'xp', 'zeny', 'statPts', 'str', 'agi', 'vit', 'int', 'hp', 'sp', 'inv', 'x', 'z', 'face', 'home', 'quest', 'qcount', 'best'];
+  if (!running || (typeof Nuvem !== 'undefined' && Nuvem.parado)) return;   /* 27/12: a conta entrou em outro lugar: esta aba não grava mais por cima */
+  const keep = ['degrau', 'prova', 'formaMin', 'fundador', 'encanto', 'loja', 'offline', 'ptsExtra', 'ptsRen', 'ciclo', 'renasceu', 'cataTroca', 'cataFundo', 'cataZerou', 'dgSemana', 'ecoOuro', 'forjaSemAnim', 'tarefas', 'festa', 'bars', 'barIdx', 'usouSkill', 'dicaSkill', 'dicaSkill2', 'grupoLider', 'dueloBars', 'tempo', 'resetUsos', 'mortes', 'bestCard', 'presenca', 'pets', 'petAtivo', 'grupo', 'botsGrupo', 'grRec', 'dsfFoco', 'kvxDmg', 'vermeDmg', 'vermeCiclo', 'vermeKills', 'abismoCp', 'abismoBest', 'casaSeen', 'cidadeSeen', 'florestaSeen', 'praiaSeen', 'valdoraSeen', 'valeSeen', 'nosfe', 'pesca', 'statV', 'dsf', 'bar', 'towerCp', 'towerBest', 'qs', 'qFocus', 'evoMini', 'ui', 'hot', 'qGo', 'grave', 'graves', 'casa', 'cos', 'flag', 'pvpOn', 'pkCount', 'alfaKills', 'fb', 'fbDone', 'fieldKills', 'cards', 'refine', 'warps', 'secrets', 'tier', 'evo', 'bestiary', 'equip', 'qSeen', 'farmSeen', 'skillLv', 'skillPts', 'kvxWeek', 'kvxKills', 'title', 'name', 'race', 'cls', 'gender', 'hair', 'skin', 'dex', 'luk', 'lv', 'xp', 'zeny', 'statPts', 'str', 'agi', 'vit', 'int', 'hp', 'sp', 'inv', 'x', 'z', 'face', 'home', 'quest', 'qcount', 'best',
+    /* 25/12: estas nunca tinham entrado na lista e se perdiam a cada entrada (as ★ do Despertar, desde 22/11; os trajes, os pontos da Oficina, o Livro das Regiões...) */
+    'ave', 'desp', 'despDev', 'oficina', 'kills', 'trajes', 'colReg', 'jogos', 'festas', 'tutorial', 'devorou', 'facDmg', 'gEv', 'gwFeito', 'fendaRun', 'fendaBau', 'autoCfg', 'manual', 'leilao', 'chap', 'livro', 'cam', 'camV', 'camAv', 'camAnt', 'larAte', 'bonecoLv', 'voltaLim', 'memSeen', 'montouVez', 'leechAviso3', 'apoioAviso', 'rel', 'relEq', 'relNova', 'asc', 'carm'];
   const src = P._duelo ? { ...P, ...P._duelo } : P;   // ⚖️ no Duelo da Guilda salva o personagem de verdade, não o igualado
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.fromEntries(keep.map(k => [k, src[k]])))); } catch (e) { }
+  const o = Object.fromEntries(keep.map(k => [k, src[k]])); if (typeof Nuvem !== 'undefined' && Nuvem.base) o._b = Nuvem.base(+SAVE_KEY.slice(-1));   /* de qual salvamento do servidor este continua (nuvem.js) */
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { }
 }
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 setInterval(save, 8000); addEventListener('beforeunload', save);
 
 function start(fromSave) {
+  if (typeof Palco !== 'undefined') Palco.fecha();
   Audio8.init(); registrarEnfeites();
-  for (const n of NPCS) if (n.g) n.g.position.y = groundY(n.x, n.z);          // os mapas de fora (Floresta, Praia) carregam depois dos NPCs
+  for (const n of NPCS) if (n.g) n.g.position.y = groundY(n.x, n.z) + (n.alto || 0);          // os mapas de fora (Floresta, Praia) carregam depois dos NPCs
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); camera.clearViewOffset();
   if (fromSave) {
     const s = loadSave();
-    Object.assign(P, { race: 'humano', cls: 'dancarina', gender: 'f', hair: 0, skin: 0, dex: 3, luk: 3 }, s, { inv: { red: 0, blue: 0, ...s.inv } });
-    if (!CLASSES[P.cls] || !CLASSES[P.cls].hero) { P.cls = OLD_TO_HERO[P.cls] || 'kravenox'; P.gender = CLASSES[P.cls].gender; P.race = 'humano'; }
+    Object.assign(P, { race: 'humano', cls: 'dancarina', gender: 'f', hair: 0, skin: 0, dex: 3, luk: 3 }, s, { inv: { red: 0, blue: 0, ...s.inv } }); if (typeof Pecas !== 'undefined') Pecas.arruma();   /* 31/12: refino por peça (pecas.js) */
+    if (!CLASSES[P.cls] || !CLASSES[P.cls].hero) { P.cls = OLD_TO_HERO[P.cls] || 'kravenox'; P.race = 'humano'; }
+    P.gender = CLASSES[P.cls].gender;   /* o "Bem-vindo" ou "Bem-vinda" segue sempre o herói */
     if (inTower(P.z)) { if (zoneOf(P.x, P.z) === 'casa') { P.x = FARM.x - 11; P.z = FARM.z - 1; } else if (MASMORRAS[zoneOf(P.x, P.z)]) { const s = MASMORRAS[zoneOf(P.x, P.z)].saida; P.x = s.x; P.z = s.z; } else { P.x = CIT.x; P.z = CIT.z + 8; } }
     if (blocked(P.x, P.z)) { P.x = VIL.x; P.z = VIL.z + 10; }
     // 11/12: o máximo subiu de 200 para 300. No 200 o XP continuava somando sem subir; o que passou de um nível fica
@@ -4420,7 +4319,7 @@ function start(fromSave) {
     Object.assign(P, CREATE, { name: $('name-in').value.trim().replace(/\s+/g, ' ').slice(0, 16) });
     const r = CLASSES[P.cls].hero ? {} : RACES[P.race].bonus, c = CLASSES[P.cls].bonus;
     for (const k of STAT_KEYS) P[k] = Math.max(1, 3 + (r[k] || 0) + (c[k] || 0));
-    P.statPts = 3; P.statV = 2;
+    P.statPts = 3; P.statV = 2; P.despDev = 1;
   }
   // atributos no sistema novo (15/11): devolve todos os pontos uma vez, para redistribuir com o custo novo
   if (fromSave && P.statV !== 2) {
@@ -4428,7 +4327,7 @@ function start(fromSave) {
     for (const k of STAT_KEYS) P[k] = Math.max(1, 3 + (r[k] || 0) + (c[k] || 0));
     P.statPts = ptsTotais(P.lv, P.tier) + (P.ptsExtra || 0) + (P.ptsRen || 0); P.statV = 2;
     setTimeout(() => { P.hp = Math.min(P.hp, stats.maxHp()); P.sp = Math.min(P.sp, stats.maxSp());
-      dialog('📊 Atributos novos', `O jogo agora vai até o <b>nível 200</b>. Para isso, os atributos mudaram como no Ragnarok: menos pontos por nível, e <b>cada ponto custa mais</b> quanto mais alto o atributo (do 1 ao 10 custa 1, do 11 ao 20 custa 2…).<br>Seus pontos foram <b>devolvidos</b>: você tem <b>${P.statPts}</b> para distribuir de novo.`,
+      dialog('📊 Atributos novos', `O jogo agora vai até o <b>nível 200</b>. Para isso, os atributos mudaram: menos pontos por nível, e <b>cada ponto custa mais</b> quanto mais alto o atributo (do 1 ao 10 custa 1, do 11 ao 20 custa 2…).<br>Seus pontos foram <b>devolvidos</b>: você tem <b>${P.statPts}</b> para distribuir de novo.`,
         [{ label: '📊 Distribuir agora', fn: () => { toggleStats(); } }, { label: 'Depois' }]); }, 3500);
   }
   refreshSkills(); rebuildAvatar();
@@ -4437,12 +4336,15 @@ function start(fromSave) {
     P.skillLv = {}; SKILLS.forEach(s => { if (P.lv >= s.lv) P.skillLv[s.id] = 1; });
     P.skillPts = Math.max(0, P.lv - Object.keys(P.skillLv).length);
   }
+  /* 25/12: as duas "A Escolha Final" da Erya tinham o mesmo id: dividiam nível e recarga, e a da 4ª classe não saía pela barra. Quem já tinha fica com o nível nas duas */
+  if (fromSave && P.cls === 'erya' && P.renasceu && P.skillLv.escolhaFinal > 0 && P.skillLv.escolhaFinal4 === undefined) P.skillLv.escolhaFinal4 = P.skillLv.escolhaFinal;
   try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { }
   if (!fromSave) { P.hp = stats.maxHp(); P.sp = stats.maxSp(); }
   P.y = groundY(P.x, P.z);
   $('pname').textContent = P.name;
   SPAWNS.forEach((s, si) => { for (let i = 0; i < s.n; i++) { const m = spawnMob(s.type, s.area, s.at); m.nid = si + '-' + i; } });
   if (typeof Quests !== 'undefined') Quests.migrate();
+  camS.x = P.x; camS.z = P.z; camS.y = (P.y || 0) + 1.3;   /* a câmera já começa no herói (antes vinha viajando do meio do mapa) */
   applyQuality(); running = true; if (typeof VFX !== 'undefined') setTimeout(() => { VFX.warm(); if (typeof Golpes !== 'undefined') Golpes.aquece(); }, 300); if (typeof Ranking !== 'undefined' && !Ranking.iniciado) { Ranking.iniciado = true; Ranking.init(); } if (typeof Tarefas !== 'undefined') Tarefas.init(); if (typeof Cos !== 'undefined') Cos.init(); if (typeof Grupo !== 'undefined') Grupo.init(); if (typeof PvP !== 'undefined') PvP.init(); buildGraves(); Kvx.init(); if (typeof Partilha !== 'undefined') Partilha.init(); Net.init(); if (typeof Guilda !== 'undefined') Guilda.init(); buildHotbar(); if (typeof Vida !== 'undefined') Vida.init();
   const who = CLASSES[P.cls].hero ? `no papel de ${className(P.cls, P.gender)}` : `${className(P.cls, P.gender)} ${RACES[P.race].name.toLowerCase()}`;
   if (fromSave) log(`${P.gender === 'm' ? 'Bem-vindo' : 'Bem-vinda'} de volta, <b>${P.name}</b>!`, 'gold');
@@ -4453,37 +4355,21 @@ function start(fromSave) {
 
 // ---------------------------------------------------------------- criação de personagem
 const CREATE = { race: 'humano', gender: 'm', cls: 'kravenox', hair: 0, skin: 0 };
-function renderCreate() {
-  const el = $('c-class'); el.innerHTML = '';
-  /* ⚖️ os heróis divididos pelos dois lados (Escuridão em cima, Luz embaixo) */
-  const ordem = typeof Faccoes !== 'undefined' ? ['escuridao', 'luz'].flatMap(l => ['@' + l, ...Faccoes.HEROIS[l]]) : HEROES;
-  for (const k of ordem) {
-    if (k[0] === '@') { const t = document.createElement('div'), l = k.slice(1); t.className = 'fac-tit ' + l; t.textContent = Faccoes.NOME[l]; el.appendChild(t); continue; }
-    const C = CLASSES[k], b = document.createElement('button');
-    b.className = 'chip' + (k === CREATE.cls ? ' on' : '');
-    const src = window.SPR && SPR[C.portrait] ? 'data:image/png;base64,' + SPR[C.portrait] : '';
-    b.innerHTML = `<img src="${src}" alt=""><span>${C.name.f}</span>`;
-    b.onclick = () => { Audio8.init(); Audio8.play('title'); Audio8.sfx('click'); CREATE.cls = k; CREATE.gender = C.gender; renderCreate(); };
-    el.appendChild(b);
-  }
-  const c = CLASSES[CREATE.cls];
-  const st = STAT_KEYS.map(k => `${STAT_NAMES[k]} <b>${Math.max(1, 3 + (c.bonus[k] || 0))}</b>`).join(' · ');
-  const lf = typeof Faccoes !== 'undefined' && Faccoes.lado(CREATE.cls);
-  $('c-info').innerHTML = `${lf ? `<p class="fac-lado" style="color:${Faccoes.COR[lf]}">Lado da <b>${Faccoes.NOME[lf]}</b>: tudo o que você fizer soma pontos para ela.</p>` : ''}<p><b>${c.name.f}:</b> ${c.role}</p>
-    <p class="cst">${st}</p><p class="csk">${c.skills.map(s => `${s.icon} ${s.name} <small>(Nv ${s.lv})</small>`).join('<br>')}</p>`;
-  Object.assign(P, CREATE); refreshSkills(); rebuildAvatar();
+function renderCreate() {   /* 24/12: a tela é do palco.js (herói em 3D, evoluções, habilidades e o lado dele) */
+  Object.assign(P, CREATE); refreshSkills(); if (typeof Palco !== 'undefined' && Palco.on) Palco.ficha(); else rebuildAvatar();
 }
+const rotuloNovo = () => typeof Palco !== 'undefined' ? Palco.rotulo() : '✨ Novo Jogo';
 // confirmação dentro do jogo (confirm() não funciona em todo lugar, ex.: páginas do Claude)
 let newArmed = false;
 function armNew() {
   if (newArmed) return true;
   newArmed = true; $('btn-new').textContent = '⚠️ Toque de novo: apaga o progresso';
-  setTimeout(() => { newArmed = false; $('btn-new').textContent = '✨ Novo Jogo'; }, 4000);
+  setTimeout(() => { newArmed = false; $('btn-new').textContent = rotuloNovo(); }, 4000);
   return false;
 }
 function nameOk() {
   const v = $('name-in').value.trim();
-  if (v.length < 2) { $('name-in').classList.add('err'); $('name-in').placeholder = 'Escolha um nome (mín. 2 letras)'; $('name-in').focus(); Audio8.sfx('miss'); return false; }
+  if (v.length < 2) { $('name-in').classList.add('err'); $('name-in').placeholder = 'Escreva o apelido'; $('name-in').focus(); Audio8.sfx('miss'); return false; }
   $('name-in').classList.remove('err'); return true;
 }
 // nome único no mundo inteiro: o servidor reserva o nome para esta conta e esta vaga
@@ -4497,8 +4383,8 @@ $('btn-new').onclick = async () => {
   const v = $('name-in').value.trim().replace(/\s+/g, ' ').slice(0, 16), btn = $('btn-new'), label = btn.textContent;
   checking = true; btn.textContent = '⏳ Conferindo o nome…';
   const ok = await nameFree(v);
-  checking = false; btn.textContent = '✨ Novo Jogo';
-  if (ok !== true) { $('name-in').classList.add('err'); $('name-in').value = ''; $('name-in').placeholder = typeof ok === 'string' ? ok : `"${v}" já existe. Escolha outro nome`; Audio8.sfx('miss'); return; }
+  checking = false; btn.textContent = rotuloNovo();
+  if (ok !== true) { $('name-in').classList.add('err'); $('name-in').value = ''; $('name-in').placeholder = typeof ok === 'string' ? ok : `"${v}" já existe`; Audio8.sfx('miss'); return; }
   start(false); setTimeout(() => { save(); Nuvem.enviar(typeof Contas !== 'undefined' ? Contas.slot : 0); }, 2500); };
 $('btn-cont').onclick = () => start(true);
 renderCreate();
@@ -4508,7 +4394,7 @@ renderCreate();
   Promise.all([ModelKit.load(p => { btn.textContent = `⏳ Carregando personagens… ${Math.round(p * 100)}%`; }), SpriteKit.load(), Props.load()]).then(([ok]) => {
     window.CARREGA3D = false;
     Props.decorate();
-    btn.disabled = false; cont.disabled = false; btn.textContent = label;
+    btn.disabled = false; cont.disabled = false; btn.textContent = rotuloNovo();
     if (SpriteKit.ready) spriteNPCs(); else if (ok) upgradeNPCs();
     renderCreate();
   });
@@ -4529,10 +4415,10 @@ const naoVisto = () => document.hidden || performance.now() - ultimoDesenho > 50
 let mudo = 0;   // > 0: o que acontece agora é longe de você (luta do grupo a 2 km): sem som
 { const s0 = Audio8.sfx; Audio8.sfx = function () { if (running && (naoVisto() || mudo > 0)) return; return s0.apply(this, arguments); }; }
 function passoJogo(dt) {
-  update(dt); if (typeof Chefes !== 'undefined') { Chefes.update(dt); Alfas.update(dt); } if (typeof Caminho !== 'undefined') Caminho.tick(); if (typeof Deserto !== 'undefined') Deserto.update(dt); if (typeof Ferraria !== 'undefined') Ferraria.update(dt); if (typeof Casa !== 'undefined') Casa.update(dt); if (typeof Comodos !== 'undefined') Comodos.update(dt); if (typeof Castelo !== 'undefined') Castelo.update(dt); for (const k in MASMORRAS) MASMORRAS[k].update(dt); if (typeof Eventos !== 'undefined') Eventos.update(dt); if (typeof Cos !== 'undefined') Cos.update(dt); if (typeof Loja !== 'undefined') Loja.update(dt); if (typeof PvP !== 'undefined') PvP.update(dt); evoCard(dt); bossBar(dt); wingTick(dt); railTick(dt); if (typeof VFX !== 'undefined') VFX.update(dt); animateLyra(dt); updateCamera(dt); SpriteKit.tick(dt); updateQuestArrow(); watchFps(dt);
+  update(dt); if (typeof Chefes !== 'undefined') { Chefes.update(dt); Alfas.update(dt); } if (typeof Caminho !== 'undefined') Caminho.tick(); if (typeof Deserto !== 'undefined') Deserto.update(dt); if (typeof Ferraria !== 'undefined') Ferraria.update(dt); if (typeof Casa !== 'undefined') Casa.update(dt); if (typeof Comodos !== 'undefined') Comodos.update(dt); if (typeof Castelo !== 'undefined') Castelo.update(dt); for (const k in MASMORRAS) MASMORRAS[k].update(dt); if (typeof Eventos !== 'undefined') Eventos.update(dt); if (typeof Devorador !== 'undefined') Devorador.update(dt); if (typeof Vozes !== 'undefined' && Vozes) Vozes.update(dt); if (typeof Cos !== 'undefined') Cos.update(dt); if (typeof Loja !== 'undefined') Loja.update(dt); if (typeof Entradas !== 'undefined') Entradas.update(dt); if (typeof Gestos !== 'undefined') Gestos.update(dt); if (typeof ArmasRaras !== 'undefined') ArmasRaras.update(dt); if (typeof PvP !== 'undefined') PvP.update(dt); evoCard(dt); bossBar(dt); wingTick(dt); railTick(dt); if (typeof VFX !== 'undefined') VFX.update(dt); animateLyra(dt); updateCamera(dt); if (typeof Nado !== 'undefined') Nado.update(dt); SpriteKit.tick(dt); updateQuestArrow(); watchFps(dt);
 }
 function passoFundo(dt) {
-  update(dt); if (typeof Chefes !== 'undefined') { Chefes.update(dt); Alfas.update(dt); } if (typeof Casa !== 'undefined') Casa.update(dt); if (typeof Comodos !== 'undefined') Comodos.update(dt); if (typeof Castelo !== 'undefined') Castelo.update(dt); for (const k in MASMORRAS) MASMORRAS[k].update(dt); if (typeof Eventos !== 'undefined') Eventos.update(dt); if (typeof Cos !== 'undefined') Cos.update(dt); if (typeof Loja !== 'undefined') Loja.update(dt); if (typeof PvP !== 'undefined') PvP.update(dt); evoCard(dt); bossBar(dt); wingTick(dt); railTick(dt); 
+  update(dt); if (typeof Chefes !== 'undefined') { Chefes.update(dt); Alfas.update(dt); } if (typeof Casa !== 'undefined') Casa.update(dt); if (typeof Comodos !== 'undefined') Comodos.update(dt); if (typeof Castelo !== 'undefined') Castelo.update(dt); for (const k in MASMORRAS) MASMORRAS[k].update(dt); if (typeof Eventos !== 'undefined') Eventos.update(dt); if (typeof Devorador !== 'undefined') Devorador.update(dt); if (typeof Vozes !== 'undefined' && Vozes) Vozes.update(dt); if (typeof Cos !== 'undefined') Cos.update(dt); if (typeof Loja !== 'undefined') Loja.update(dt); if (typeof Entradas !== 'undefined') Entradas.update(dt); if (typeof Gestos !== 'undefined') Gestos.update(dt); if (typeof ArmasRaras !== 'undefined') ArmasRaras.update(dt); if (typeof PvP !== 'undefined') PvP.update(dt); evoCard(dt); bossBar(dt); wingTick(dt); railTick(dt); 
 }
 (() => { try {
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], { type: 'text/javascript' })));
@@ -4547,22 +4433,28 @@ function tickFundo() {
     if (typeof AutoCaca !== 'undefined' && AutoCaca._tick) try { AutoCaca._tick(); } catch (e) { }
   }
 }
+/* 31/12: o iPhone às vezes volta de uma ligação sem chamar mais o desenho: volta.js confere e chama de novo (cancela o pedido antigo, então nunca ficam dois) */
+let pedidoLoop = 0, ultimoLoop = 0;
+window.religaDesenho = () => { if (document.hidden || window.VR_ATIVO || performance.now() - ultimoLoop < 700) return; cancelAnimationFrame(pedidoLoop); pedidoLoop = requestAnimationFrame(loop); };
 function loop(now) {
-  if (!window.VR_ATIVO) requestAnimationFrame(loop);                  // no VR quem chama é o óculos (vr.js)
-  if (document.hidden) return;
+  if (!window.VR_ATIVO) pedidoLoop = requestAnimationFrame(loop); ultimoLoop = performance.now();                  // no VR quem chama é o óculos (vr.js)
+  if (document.hidden) return; if (window.ESCOLHA) { last = now; return; }   /* a tela de heróis cobre tudo (escolha/ponte.js): o mundo não é desenhado */
   if (FRAME_MS && now - lastFrame < FRAME_MS - 3) return;
   lastFrame = now;
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   /* 23/12: nunca negativo. Num quadro lento, tickFundo põe 'last' à frente e o tempo andava para trás: a câmera fugia do herói */
   if (typeof Controle !== 'undefined') try { Controle.update(dt); } catch (e) { console.warn(e); }   // controle: também na tela de entrar
   LUZES.update(dt);
   /* casas e barracas nascem quando se chega perto; na abertura, primeiro as de onde o herói está e depois as de Solmira (o cenário da abertura) */
+  if (!running && typeof Palco !== 'undefined' && Palco.on) { if (window.CARREGA3D && now - (loop.vit || 0) < 120) return; loop.vit = now; time += dt; Palco.quadro(dt); draw(); return; }   /* escolha do herói: só o palco é desenhado */
+  if (running) Pintura3D.obras(P.x, P.z); else if (window.INTRO) Pintura3D.obras(VIL.x, VIL.z);
   if (running) Casas3D.tick(P.x, P.z, scene.fog.far + 25, 5); else { Casas3D.tick(P.x, P.z, 120, 12); if (window.INTRO) Casas3D.tick(VIL.x, VIL.z, 95, 8); }
   if (running && typeof Net !== 'undefined' && Net.pausa) {      // sem conexão: o mundo para (o jogo é todo on-line)
     Net.update(dt); sky.position.copy(camera.position); draw();
   } else if (running) {
     passoJogo(dt); lastLogic = performance.now();
+    if (BigMap.open && BigMap.folga()) { ultimoDesenho = performance.now(); BigMap.draw(); return; }
     sky.position.copy(camera.position); draw(); ultimoDesenho = performance.now();
-    updateLabels(); updateHUD(); drawBeat(); drawMinimap(); if (BigMap.open) BigMap.draw();
+    updateLabels(); if (typeof Placas !== 'undefined') Placas.segue(); updateHUD(); drawBeat(); drawMinimap(); if (BigMap.open) BigMap.draw();
   } else {
     // vitrine na tela de título
     /* 22/12: enquanto os modelos carregam, a paisagem fica parada e quase não é desenhada: o aparelho inteiro

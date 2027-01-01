@@ -160,8 +160,8 @@ const Icones = (() => {
       gema(64, 86, 13, c.g); brilho(() => { g.moveTo(46, 80); g.lineTo(64, 62); });
     },
   };
-  const RCOR = ['#9a9a9a', '#5ad07a', '#4a9aff', '#b46bff', '#ffb640', '#3dffd2'];
-  function equip(id) {
+  const RCOR = ['#9a9a9a', '#5ad07a', '#4a9aff', '#b46bff', '#ffb640', '#3dffd2', '#ffe9a0'];
+  function equip(id) { id = Pecas.base(id);
     if (cache[id]) return cache[id];
     const I = ITEMS[id]; if (!I || I.kind !== 'equip') return null;
     const c = document.createElement('canvas'); c.width = c.height = S; g = c.getContext('2d');
@@ -176,25 +176,30 @@ const Icones = (() => {
   }
   // HTML do ícone: o desenho para equipamento, o emoji para o resto
   // 🃏 cartas (pedido do Rone): no ícone aparece a carta de verdade, moldura pela raridade e o desenho do monstro dela
-  function cartaTipo(I) { if (I.arcana) return 'arcana'; if (I.arte && !I.mob) return 'lenda'; const D = I.mob && MOBDEF[I.mob]; return D && (D.boss || D.world) ? 'ouro' : D && (D.mini || D.field || D.alfa) ? 'bronze' : 'prata'; }
+  function cartaTipo(I) { if (I.mestre) return 'mestre'; if (I.fusao) return 'fusao'; if (I.arcana) return 'arcana'; if (I.arte && !I.mob) return 'lenda'; const D = I.mob && MOBDEF[I.mob]; return D && (D.boss || D.world) ? 'ouro' : D && (D.mini || D.field || D.alfa) ? 'bronze' : 'prata'; }
   function mobPng(t) { const k = typeof SPR_MOBS !== 'undefined' && SPR_MOBS[t] && SPR_MOBS[t].img; const b = k && typeof SPR !== 'undefined' && SPR[k] ? SPR[k] : t === 'kravenox' && typeof SPR !== 'undefined' && SPR.k_down_0 ? SPR.k_down_0 : null; return b ? 'data:image/png;base64,' + b : null; }
   const CARTA_ART = ['arcana_eclipse', 'arcana_olho', 'arcana_vazio', 'arcana_maos', 'arcana_vento', 'arcana_pacto', 'arcana_estrela', 'arcana_essencia', 'carta_campeao'];
-  /* 22/12: retrato pintado de cada monstro (arte/cartas/<tipo>.webp): os chefes são do Gemini; os outros foram pintados em
+  /* 22/12: retrato pintado de cada monstro (arte/cartas/<tipo>.webp): seis chefes foram esculpidos em 31/12 (scripts/icones/menu/retratos_chefes.py); os outros foram pintados em
      cima do próprio modelo do jogo (scripts/retratos/). */
-  const RETRATOS = new Set('besouro cap_cbiblio_chefe cap_cbiblio_corredor cap_cbiblio_livro cap_cbiblio_pagina cap_cbiblio_tinta cap_cespinhos_chefe cap_cespinhos_devoto cap_cespinhos_espinho cap_cespinhos_estatua cap_cespinhos_guardatemplo cap_cestrada_chefe cap_cestrada_espelho cap_cestrada_estrela cap_cestrada_semrosto cap_cestrada_vigia cap_cprisao_chefe cap_cprisao_elo cap_cprisao_prisioneiro cap_cprisao_sentinela cap_cprisao_sussurro cap_csemnome_chefe cap_csemnome_ecosem cap_csemnome_porta cap_csemnome_possib cap_csemnome_sombrasem caranguejo carrasco cataCarrasco cataCavaleiro cataEspectro cataGuardiao cataOssudo cataRei cataSacerdote cataVerme cristalVivo cristalizado damaSemOlhos ecoCidade ecoCinza esfera fd_brasa fd_eco_cinza fd_eco_sino fd_espinho fd_gigante fd_guardiao_sino fd_queimado fd_rei fd_sentinela fd_sineiro fd_sombra fd_tenente fungolino guardaEspinhos guardaOssos guardiao guardiaoBranco guardiaoBrancoRio kravenox larva larvaAbismo larvaAntiga larvaCinza larvaCristal larvaFogo larvaMae larvaPernalta lumeErrante maoPalida medusa memoria memoriaAfogada pompom primeiroGuardiao raizNegra raizOssuda raizPetra raizRio raizSuspensa reiCaranguejo sentinela sentinelaMuralha sentinelaSubmersa serpe serpenteOnda soldadoMemoria sombraFonte sombraVale sussurro tartaruga verme vermeColosso zunzum'.split(' '));
+  const RETRATOS = new Set('devorador1 cap_caos vermeDentes esferica servoPrimeiro besouro cap_cbiblio_chefe cap_cbiblio_corredor cap_cbiblio_livro cap_cbiblio_pagina cap_cbiblio_tinta cap_cespinhos_chefe cap_cespinhos_devoto cap_cespinhos_espinho cap_cespinhos_estatua cap_cespinhos_guardatemplo cap_cestrada_chefe cap_cestrada_espelho cap_cestrada_estrela cap_cestrada_semrosto cap_cestrada_vigia cap_cprisao_chefe cap_cprisao_elo cap_cprisao_prisioneiro cap_cprisao_sentinela cap_cprisao_sussurro cap_csemnome_chefe cap_csemnome_ecosem cap_csemnome_porta cap_csemnome_possib cap_csemnome_sombrasem caranguejo carrasco cataCarrasco cataCavaleiro cataEspectro cataGuardiao cataOssudo cataRei cataSacerdote cataVerme cristalVivo cristalizado damaSemOlhos ecoCidade ecoCinza esfera fd_brasa fd_eco_cinza fd_eco_sino fd_espinho fd_gigante fd_guardiao_sino fd_queimado fd_rei fd_sentinela fd_sineiro fd_sombra fd_tenente fungolino guardaEspinhos guardaOssos guardiao guardiaoBranco guardiaoBrancoRio kravenox larva larvaAbismo larvaAntiga larvaCinza larvaCristal larvaFogo larvaMae larvaPernalta lumeErrante maoPalida medusa memoria memoriaAfogada pompom primeiroGuardiao raizNegra raizOssuda raizPetra raizRio raizSuspensa reiCaranguejo sentinela sentinelaMuralha sentinelaSubmersa serpe serpenteOnda soldadoMemoria sombraFonte sombraVale sussurro tartaruga verme vermeColosso zunzum'.split(' '));
   /* trocou a pintura de um monstro? Salvar com NOME NOVO e pôr aqui (o celular guarda a imagem antiga pelo nome): { guardiao: 'guardiao_g' } */
-  const RETRATO_ARQ = {};
+  /* 24/12: esculturas e fundos do Quadros do Cisma (scripts/retratos_casual.py) */
+  const RETRATO_ARQ = Object.fromEntries('fd_rei fd_gigante guardiao sentinela fd_sentinela raizNegra verme larva larvaMae esfera ecoCinza fd_eco_sino pompom zunzum fungolino vermeDentes esferica servoPrimeiro cap_caos devorador1 cap_cprisao_chefe'.split(' ').map(k => [k, k + '_esc2']));
   const retrato = t => { const q = String(t || '').replace(/^alfa_/, ''); return RETRATOS.has(q) ? (window.GAME_BASE || '') + 'arte/cartas/' + (RETRATO_ARQ[q] || q) + '.webp' : null; };
-  function carta(id, cls = '') {
+  /* 25/12: o nível da carta aparece nela: Forte um losango, Invocada dois, Suprema três (antes a Simples e a Suprema eram iguais no ícone) */
+  function carta(id, cls = '') { const h = carta0(id, cls), I = ITEMS[id]; return h && I.tier > 1 ? h.replace(/<\/span>$/, `<span class="icc-n n${I.tier}">${'<i></i>'.repeat(I.tier - 1)}</span></span>`) : h; }
+  function carta0(id, cls = '') {
     const I = ITEMS[id]; if (!I || I.kind !== 'carta') return null;
-    /* cartas com arte pintada (folha D do Gemini, 07/12): arcanas e Campeão Sombrio */
+    /* cartas com cena própria (31/12: scripts/icones/menu/arcanas.py): arcanas e Campeão Sombrio */
     const base = id.replace(/_t\d$/, '');
+    /* 25/12: carta fundida: as duas artes, cortadas na diagonal (cartas_poder.js) */
+    if (I.fusao) { const im = q => { const J = ITEMS[q] || {}, b = q.replace(/_t\d$/, ''); return J.mob && retrato(J.mob) || (CARTA_ART.includes(b) ? `${window.GAME_BASE || ''}arte/icones/c_${b}.webp` : J.mob && mobPng(J.mob)) || ''; }; return `<span class="ico-carta c-fusao ${cls}"><span class="icc-pic icc-pint"><img src="${im(I.fusao[0])}" alt=""><span class="icc-2"><img src="${im(I.fusao[1])}" alt=""></span></span><span class="icc-gema"></span></span>`; }
     /* 22/12: retrato pintado do monstro em arte/cartas/<monstro>.webp (lista RETRATOS) */
     if (I.mob && retrato(I.mob)) return `<span class="ico-carta c-${cartaTipo(I)} ${cls}"><span class="icc-pic icc-pint"><img src="${retrato(I.mob)}" alt="" loading="lazy" decoding="async"></span><span class="icc-gema"></span></span>`;
     if (CARTA_ART.includes(base)) return `<span class="ico-carta c-${cartaTipo(I)} ${cls}"><span class="icc-pic icc-pint"><img src="${window.GAME_BASE || ''}arte/icones/c_${base}.webp" alt=""></span><span class="icc-gema"></span></span>`;
     const png = I.mob ? mobPng(I.mob) : null, pic = png ? `<img src="${png}" alt="">` : `<i>${I.arte || (I.mob && typeof iconeMob === 'function' ? iconeMob(I.mob) : '🃏')}</i>`;
     return `<span class="ico-carta c-${cartaTipo(I)} ${cls}"><span class="icc-pic">${pic}</span><span class="icc-gema"></span></span>`;
   }
-  function html(id, cls = '') { const c = carta(id, cls); if (c) return c; if (ITEMS[id] && ITEMS[id].img) return `<img class="ico-eq ${cls}${ITEMS[id].set === 'amigos' ? ' ico-lenda' : ''}" src="${ITEMS[id].img}" alt="">`;   /* itens dos amigos: aura dourada (pedido do Rone) */   /* ícone desenhado (triângulos das Catacumbas) */ const u = equip(id); return u ? `<img class="ico-eq ${cls}" src="${u}" alt="">` : `<span>${ITEMS[id] ? ITEMS[id].ic : '?'}</span>`; }
+  function html(id, cls = '') { id = Pecas.base(id); const c = carta(id, cls); if (c) return c; if (ITEMS[id] && ITEMS[id].img) return `<img class="ico-eq ${cls}${ITEMS[id].set === 'amigos' ? ' ico-lenda' : ''}" src="${ITEMS[id].img}" alt="">`;   /* itens dos amigos: aura dourada (pedido do Rone) */   /* ícone desenhado (triângulos das Catacumbas) */ const u = equip(id); return u ? `<img class="ico-eq ${cls}" src="${u}" alt="">` : `<span>${ITEMS[id] ? ITEMS[id].ic : '?'}</span>`; }
   return { equip, html, carta, cartaTipo, mobPng, retrato, RETRATOS };
 })();

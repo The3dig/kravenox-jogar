@@ -91,6 +91,10 @@ const Casas3D = (() => {
     { telha: TL(0x574078), parede: PV(0xb9a99c), viga: VG(0x33262a), venez: VN(0x5a2c3a), porta: VN(0x4a2f3c), eixo: 'z', cisma: 1, chafora: 1 },
     { telha: TL(0x465272), parede: PV(0xa99e96), viga: VG(0x2e2628), venez: VN(0x3a3a54), porta: VN(0x5a3a2c), eixo: 'x', cisma: 1, mansarda: 1, vento: 1 },
     { telha: TL(0x74343f), parede: PV(0xb3a498), viga: VG(0x35282a), venez: VN(0x3c4a3c), porta: VN(0x3a3444), eixo: 'z', cisma: 1, sacada: 1 },
+    /* 9 a 11: casas de pescador da Praia de Cômodo: tábua pintada, telhado de palha e moldura clara */
+    { telha: M(0xc8a765, { tx: 'pano' }), palha: true, terreo: VN(0x7cc4c6), parede: VN(0x9adad8), viga: VG(0xfff6e2), venez: VN(0xf2ead8), porta: VN(0xd2603a), eixo: 'x', alpendre: 1, floreira: 1 },
+    { telha: M(0xbf9c58, { tx: 'pano' }), palha: true, terreo: VN(0xf4c264), parede: VN(0xffdc92), viga: VG(0xfffaea), venez: VN(0x3f8a96), porta: VN(0x2f6f80), eixo: 'z', sacada: 1, floreira: 1 },
+    { telha: M(0xcdb072, { tx: 'pano' }), palha: true, terreo: VN(0xf09a80), parede: VN(0xffbfa6), viga: VG(0xfff8ec), venez: VN(0xf4ecd8), porta: VN(0x4a8a78), eixo: 'x', caixotes: 1, floreira: 1 },
   ];
   const PEDRAC = M(0x77707a, { tx: 'bloco' });
   function telhado(o, q, L, P, A, y, op = {}) {   /* L no x, cumeeira ao longo de z */
@@ -113,8 +117,9 @@ const Casas3D = (() => {
     const q = FAM[fam], o = obra(), H1 = 2.05, H2 = 1.62, J = .17, rd = sorteio(fam * 31 + Math.round(w * 10)), giro = q.eixo === 'x' ? PI / 2 : 0;
     const W2 = w + J * 2, D2 = d + J * 2, y2 = H1 + .02, y3 = y2 + H2;
     // térreo de pedra, com base saliente, pedras soltas no pé e cunhais nos cantos
-    o.p(caixa, BASE, 0, -.16, 0, w + .26, .92, d + .26); o.p(caixa, q.cisma ? PEDRAC : PEDRA, 0, H1 / 2, 0, w, H1, d);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) for (let i = 0; i < 5; i++) o.p(caixa, CANTO, a * (w / 2 - (i % 2 ? .1 : .19) + .03), .46 + i * .345, b * (d / 2 - (i % 2 ? .19 : .1) + .03), i % 2 ? .26 : .44, .32, i % 2 ? .44 : .26);
+    o.p(caixa, BASE, 0, -.16, 0, w + .26, .92, d + .26); o.p(caixa, q.terreo || (q.cisma ? PEDRAC : PEDRA), 0, H1 / 2, 0, w, H1, d);
+    if (q.terreo) for (const a of [-1, 1]) for (const b of [-1, 1]) o.p(caixa, q.viga, a * (w / 2 - .06), H1 / 2 + .1, b * (d / 2 - .06), .24, H1 - .2, .24);   /* praia: tábua e moldura no lugar da pedra */
+    else for (const a of [-1, 1]) for (const b of [-1, 1]) for (let i = 0; i < 5; i++) o.p(caixa, CANTO, a * (w / 2 - (i % 2 ? .1 : .19) + .03), .46 + i * .345, b * (d / 2 - (i % 2 ? .19 : .1) + .03), i % 2 ? .26 : .44, .32, i % 2 ? .44 : .26);
     for (let i = 0; i < 9; i++) { const s = i % 4, u = (rd() - .5) * 1.9, r = .11 + rd() * .1; const x = s < 2 ? (s ? 1 : -1) * (w / 2 + .16) : u * w / 2, z = s < 2 ? u * d / 2 : (s === 2 ? -1 : 1) * (d / 2 + .16); if (z > d / 2 && Math.abs(x - (op.px || 0)) < 1.2) continue; o.p(pedra[i % 4], BASE, x, .05, z, r * 1.3, r, r, 0, rd() * 6); }
     // piso do andar de cima, com as pontas das vigas aparecendo e mísulas curvas
     o.p(caixa, q.viga, 0, H1 - .03, 0, W2 + .06, .16, D2 + .06);
@@ -405,7 +410,7 @@ const Casas3D = (() => {
   function fogueira(o) { const BR = M(0x7a1e08, { tx: 'rachado', emissive: 0xff5a14, emissiveIntensity: 1.5 }); for (let k = 0; k < 11; k++) { const a = k / 11 * PI * 2; o.p(pedra[k % 4], k % 3 ? BASE : CANTO, Math.cos(a) * .92, .1, Math.sin(a) * .92, .24, .19, .21, k, a); } for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; o.p(cil6, k % 2 ? PAU : PAUC, Math.cos(a) * .26, .34, Math.sin(a) * .26, .08, .95, .08, Math.sin(a) * .7, 0, -Math.cos(a) * -.7); } for (let k = 0; k < 10; k++) o.p(pedra[k % 4], BR, Math.cos(k * 2.4) * .34, .08, Math.sin(k * 2.4) * .34, .13, .09, .13); }
   function poco(o) { const n = 12; o.p(prisma(1.2, 1.12, .95, n), PEDRA, 0, .42, 0); o.p(new THREE.CylinderGeometry(.86, .86, .95, n, 1, true), ESCURO, 0, .43, 0); for (let i = 0; i < n; i++) { const a = (i + .5) / n * PI * 2; o.p(caixa, CANTO, Math.sin(a) * 1.02, .95, Math.cos(a) * 1.02, .56, .16, .36, 0, a); } o.p(cil, M(0x2a5a70, { tx: 'liquido' }), 0, .5, 0, .86, .02, .86); for (const s of [-1, 1]) { o.p(cil6, PAU, s * 1.0, 1.6, 0, .08, 2.1, .08); viga(o, s * 1.0, 2.1, s * .6, 2.6, 0, .07, PAU, .07); } o.p(cil6, PAUC, 0, 1.95, 0, .1, 2.1, .1, 0, 0, PI / 2); for (let i = 0; i < 6; i++) o.p(new THREE.TorusGeometry(.12, .025, 4, 9), VIME, -.14 + i * .055, 1.95, 0, 1, 1, 1, 0, PI / 2); o.p(cil6, VIME, 0, 1.55, .1, .018, .7, .018); o.p(torno([[0, 0], [.14, 0], [.19, .3], [.17, .3], [.13, .04]], 9), TABUA, 0, .98, .1); o.p(caixa, FERRO, 1.2, 1.95, 0, .3, .05, .05); o.p(caixa, FERRO, 1.33, 1.8, 0, .05, .34, .05); o.em(0, 0, 0, PI / 2, 1, () => telhado(o, { telha: FAM[0].telha, viga: FAM[0].viga, cume: FAM[0].cume }, 1.9, 2.7, .75, 2.55, { fil: 4, esp: .05, cede: .05, abre: .04, nz: 4 })); }
 
-  // ---------------- a forja do Doran e o quadro de caça
+  // ---------------- a forja do Doran (o quadro de caça mora em mural3d.js)
   function bigorna(o) { o.p(torno([[0, 0], [.33, 0], [.3, .12], [.27, .3], [.3, .5], [0, .5]], 9), PAU); for (const y of [.1, .4]) o.p(faixa(.31, .05, 0, PI * 2, 10), FERRO, 0, y, 0); o.p(placa([[-.2, 0], [.2, 0], [.17, .07], [.09, .1], [.08, .19], [.2, .26], [.3, .27], [.3, .38], [-.26, .38], [-.52, .35, -.6, .37], [-.5, .28, -.24, .24], [-.08, .19], [-.09, .1], [-.17, .07]], .19, .015), M(0x4a4d56, { tx: 'metal' }), 0, .5, 0); }
   function martelo(o, k = 1) { o.p(cil6, PAUC, 0, .22 * k, 0, .022 * k, .46 * k, .022 * k); o.p(caixa, ACO, 0, .46 * k, 0, .22 * k, .1 * k, .1 * k); }
   function forja(o) {
@@ -474,11 +479,6 @@ const Casas3D = (() => {
   }
   /* o fole, com o bico no -x: abre e fecha pela escala em y (ferraria.js) */
   function fole(o) { const FOLE = M(0x7a3426, { tx: 'pele' }); for (let k = 0; k < 7; k++) { const u = k / 6, y = .07 + u * .36, w = .97 - .05 * Math.abs(u - .5); for (const q of [1, .84]) o.p(molda(new THREE.BoxGeometry(1, .045, .6, 5, 1, 1), v => { const t = .5 - v.x; v.z *= 1 - t * .62; v.y += (u - .5) * -t * .34; }), q === 1 ? FOLE : ESCURO, (1 - w) / 2, y + (q === 1 ? 0 : .028), 0, w * (q === 1 ? 1 : .97), q === 1 ? 1 : .5, q === 1 ? 1.06 : .9); } for (const y of [0, .5]) o.p(molda(new THREE.BoxGeometry(1.16, .055, .74, 5, 1, 1), v => { const t = .5 - v.x / 1.16; v.z *= 1 - t * .62; }), PAUC, .02, .25 + (y - .25) * .86, 0, 1, 1, 1, 0, 0, (y ? 1 : -1) * .17); for (const s of [-1, 1]) o.p(caixa, FERRO, .3, .48, s * .2, .5, .03, .05, 0, 0, .17); o.p(cil6, LATAO, -.68, .25, 0, .05, .34, .05, 0, 0, PI / 2); o.p(cil6, FERRO, -.56, .25, 0, .085, .06, .085, 0, 0, PI / 2); o.p(cil6, PAUC, .7, .55, 0, .03, .34, .03, 0, 0, PI / 2); }
-  function quadro(o) {
-    const q = FAM[5]; for (const s of [-1, 1]) { o.p(cil6, q.viga, s * 1.05, 1.3, 0, .1, 2.7, .1); o.p(pedra[s + 1], BASE, s * 1.05, .06, 0, .24, .18, .24); viga(o, s * 1.05, 1.98, s * .7, 2.38, 0, .09, q.viga, .09); }
-    o.p(caixa, TABUA, 0, 1.65, 0, 2.02, 1.3, .07); for (const y of [2.32, .98]) o.p(caixa, q.viga, 0, y, 0, 2.3, .11, .14); for (const s of [-1, 1]) o.p(caixa, q.viga, s * .98, 1.65, 0, .09, 1.32, .13);
-    o.em(0, 0, 0, PI / 2, 1, () => telhado(o, { telha: q.telha, viga: q.viga, cume: q.cume }, 1.15, 2.75, .5, 2.42, { fil: 3, esp: .05, cede: .05, abre: .02, nz: 4 })); o.em(1.18, 2.2, .12, 0, .8, () => lanterna(o));
-  }
   /* monta qualquer peça de cenário uma vez e devolve cópias dela: peca('banco', o => banco(o)) */
   const peca = (chave, faz, op, lim) => copia('x' + chave, () => { const o = obra(); faz(o); return o.fim(.4, { luz: .16, fiel: true, corte: CORTE, ...op }); }, lim);   /* lim: feita só quando chegar perto */
 
@@ -499,11 +499,24 @@ const Casas3D = (() => {
     if (!FILA.size) return; const t0 = performance.now();
     do { let qual = null, dm = R; for (const [k, f] of FILA) for (const c of f.cs) { const e = c.matrixWorld.elements, d = Math.hypot(e[12] - x, e[14] - z); if (d < dm && c.parent && aVista(c)) { dm = d; qual = k; } } if (!qual) return; faz1(qual, FILA.get(qual).faz); } while (performance.now() - t0 < ms);
   }
+  /* 24/12: junta as peças paradas e pequenas de um grupo em blocos de 'cel' metros: um desenho por bloco. Só mexe em quem já tem a
+     forma feita; o bloco espera até todas as dele ficarem prontas. Devolve quantas peças ainda faltam. Peça que se mexe: userData.vivo = true */
+  function soldaGrupo(G, cel = 42, maxTri = 4000) {
+    const B = new Map(), falta = new Set(); for (const f of FILA.values()) for (const c of f.cs) falta.add(c); let resta = 0;
+    for (const c of G.children) { if (!c.isMesh || c.isInstancedMesh || c.children.length || c.userData.vivo || c.userData.soldada || (c.material !== LITM && c.material !== Pintura3D.LITC)) continue; const k = Math.floor(c.position.x / cel) + ',' + Math.floor(c.position.z / cel); if (!B.has(k)) B.set(k, []); B.get(k).push(c); }
+    for (const L of B.values()) {
+      if (L.some(c => falta.has(c))) { resta += L.length; continue; } const P = L.filter(c => { const g = c.userData.g0 || c.geometry; return g.userData.faixas && g.index && g.index.count / 3 <= maxTri; }); if (P.length < 2) continue;
+      let cx = 0, cz = 0; for (const c of P) { cx += c.position.x / P.length; cz += c.position.z / P.length; } const d = new THREE.Matrix4().makeTranslation(-cx, 0, -cz), g = Pintura3D.soldar(P.map(c => { c.updateMatrix(); return [{ geometry: c.userData.g0 || c.geometry }, d.clone().multiply(c.matrix)]; })); g.computeBoundingSphere();
+      const corte = P.map(c => (c.userData.g0 || c.geometry).userData.corte).filter(Boolean); if (corte.length) g.userData.corte = corte.reduce((a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+      const m = new THREE.Mesh(g, LITM); m.position.set(cx, 0, cz); m.castShadow = P.some(c => c.castShadow); m.receiveShadow = true; m.userData.soldada = true; for (const c of P) { G.remove(c); const i = Pintura3D.CENARIO.indexOf(c); if (i >= 0) Pintura3D.CENARIO.splice(i, 1); } G.add(m); Pintura3D.CENARIO.push(m); return resta + 1;   /* um bloco por vez */
+    }
+    return resta;
+  }
   /* faz já tudo o que falta dentro de um grupo (entrar no castelo) */
   function agora(g) { const falta = new Set(); g.traverse(o => { if (o.isMesh) for (const [k, f] of FILA) if (f.cs.includes(o)) falta.add(k); }); for (const k of falta) if (FILA.has(k)) faz1(k, FILA.get(k).faz); }
   /* altura do telhado e lugar da chaminé, sem montar a casa (a fumaça precisa disso já) */
   function medidas(w, d, fam) { const q = FAM[fam], J = .17, LG = q.eixo === 'x' ? d : w, L = LG + J * 2 + 1.02, A = (LG * .5 + .42) * (q.cisma ? 1.36 : 1), yT = 2.07 + 1.62 - curva(A, q.palha ? .22 : .2)((LG + J * 2) / L) + .1, topo = yT + A + .55; return { L, A, yT, topo, fumaca: q.chafora ? V(w / 2 + .3, topo + .5, -d * .12) : V(w * .26, topo + .5, -d * .2) }; }
   const vila = (w, d, fam, op) => { const c = copia(['v', w, d, fam, op && op.sitio ? 's' : ''].join(), () => montaVila(w, d, fam, op), [w + 1.4, 8, d + 1.4]); c.userData.fumaca = medidas(w, d, fam).fumaca; return c; };
 
-  return { GASTO, FILA, tick, agora, vila, deserto, barraca, placaNome, peca, palmeira, tenda, fogueira, poco, torreRedonda, trecho, passadico, estandarte, torreSino, canteiro, banco, forja, bigorna, quadro, telhaCone, prisma, seteira, telhado, enxaimel, arco, MERC, FAM, toldo, livro, espada, tiras, folhagem, janela, porta, lanterna, barril, caixote, chamine, floreira, viga, copia, mat: { PEDRA, BASE, CANTO, DEGRAU, FERRO, LATAO, VITRAL, ESCURO, CHAMA, TABUA, TABUAD, PAU, PAUC, LENHA, VIME, BARRO, VERDE, FLOR, MURO, ARDOSIA, TERRACOTA, ESTAND }, ferraria, fole, loja, LOJA };
+  return { soldaGrupo, GASTO, FILA, tick, agora, vila, deserto, barraca, placaNome, peca, palmeira, tenda, fogueira, poco, torreRedonda, trecho, passadico, estandarte, torreSino, canteiro, banco, forja, bigorna, telhaCone, prisma, seteira, telhado, enxaimel, arco, MERC, FAM, toldo, livro, espada, tiras, folhagem, janela, porta, lanterna, barril, caixote, chamine, floreira, viga, copia, mat: { PEDRA, BASE, CANTO, DEGRAU, FERRO, LATAO, VITRAL, ESCURO, CHAMA, TABUA, TABUAD, PAU, PAUC, LENHA, VIME, BARRO, VERDE, FLOR, MURO, ARDOSIA, TERRACOTA, ESTAND }, ferraria, fole, loja, LOJA };
 })();
