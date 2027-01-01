@@ -41,7 +41,7 @@ const AutoCaca = (() => {
   /* já vem escolhido: os mesmos da última caçada, se estiverem por perto; senão, os que têm a ver com o seu nível */
   const serve = t => { const d = (MOBDEF[t].lv || 1) - P.lv; return d <= 10 && d >= -20; };   /* nem forte demais, nem fraco demais para dar XP */
   /* 01/01: num evento (brincadeira do castelo, Guerra de Guildas) o alvo é o do evento, sem ter que escolher bicho: entre uma onda e outra não há nenhum na tela para marcar */
-  const evento = () => (typeof Castelo !== 'undefined' && Castelo.brinca && Castelo.brinca()) || (typeof Guerra !== 'undefined' && Guerra.brinca && Guerra.brinca()) || null;
+  const evento = () => (typeof Castelo !== 'undefined' && Castelo.brinca && Castelo.brinca()) || (typeof Guerra !== 'undefined' && Guerra.brinca && Guerra.brinca()) || (inTower(P.z) && (MASMORRAS[zoneOf(P.x, P.z)] || {}).C && MASMORRAS[zoneOf(P.x, P.z)].brinca ? MASMORRAS[zoneOf(P.x, P.z)].brinca() : null) || null;
   const naCidade = () => typeof naCidadeXZ === 'function' ? naCidadeXZ(P.x, P.z) : !!(ZONES[zoneOf(P.x, P.z)] || {}).town;
   function escolhe() { const C = cfg(), T = pertoTipos(); C.bichos = C.bichos.filter(t => T[t]); if (C.bichos.length) return; const M = typeof Manual !== 'undefined' ? Manual.marcados.map(m => m.t).filter(t => T[t]) : [], u = M.length ? M : (C.ult || []).filter(t => T[t]); C.bichos = u.length ? u : Object.keys(T).filter(t => !ehChefe(T[t]) && !T[t].d.alfa && serve(t)); }
   function abrir() {
@@ -198,7 +198,7 @@ const AutoCaca = (() => {
     if (lider) { centro = { x: lider.x, z: lider.z }; const dl = Math.hypot(lider.x - P.x, lider.z - P.z);
       if (dl > 14) { if (P.caca && !(P.caca.state === 'chase' && Math.hypot(P.caca.x - P.x, P.caca.z - P.z) < 4)) P.caca = null; return; } }
     /* vigia: se o alvo não perde vida em 8 s com você do lado dele, larga e marca por 30 s (qualquer motivo: desvio, imune, preso) */
-    if (P.caca && !P.caca.dead) { const m = P.caca; if (m !== tick.vg || m.hp < tick.vgHp || m.invul) { tick.vg = m; tick.vgHp = m.hp; tick.vgT = time; } else if (Math.hypot(m.x - P.x, m.z - P.z) < 6 && time - tick.vgT > 8) { m.semDano = time; P.caca = null; tick.vg = null; } }
+    if (P.caca && !P.caca.dead) { const m = P.caca; if (m !== tick.vg || m.hp < tick.vgHp || m.invul || Math.hypot(m.x - P.x, m.z - P.z) >= 6) {   /* 01/01: conta só depois de chegar perto (quem luta corpo a corpo e vinha de longe desistia do bicho na hora em que chegava, e ficava 30 s parado) */ tick.vg = m; tick.vgHp = m.hp; tick.vgT = time; } else if (time - tick.vgT > 8) { m.semDano = time; P.caca = null; tick.vg = null; } }
     if (!P.caca || P.caca.dead || !mobs.includes(P.caca)) P.caca = alvo(lider);
     if (P.caca && P.caca.d.alfa && !P.caca.avisei && !(tarefa && tarefa.t === P.caca.type)) { P.caca.avisei = 1; log(`⭐ <b>${P.caca.d.name}</b> mora aqui perto: a caça automática foi até lá primeiro.`, 'gold'); }
     if (P.caca) { avisou = false; if (tarefa && P.qGo && P.qGo.name === 'o ponto de caça') { P.qGo = null; if (AUTO.on) autoStop(''); } }
