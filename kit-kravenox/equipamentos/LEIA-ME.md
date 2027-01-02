@@ -141,3 +141,22 @@ O que mudou além do que você já tinha:
 - `tinta`: clareia só uma peça na hora de assar. `dois_lados` nas penas da Seraphyne e em todos os elmos abertos. O eclipse voltou a ser redondo (`redondo`).
 
 **31/12: os ícones do equipamento de nível 20** (`c_k20`, `c_t20`, `c_l20`, `c_s20`, `c_e20`, `c_m20`) foram recuperados do registro da sua sessão, com todas as suas correções até 18:41 de 26/12, e estão neste ramo (`claude/equipamento-nivel-20-ymecvb`). Não refazer. `elmo_abismo180` e `elmo_rei300` estão prontos desde 1/1/2027 (`3d/`, inteiros, pelo `inteiro_glb.py`), para quando as 27 peças de `c_regioes.py`, `c_abismo.py` e `c_rei.py` entrarem no jogo: em 1/1/2027 elas ainda não estavam.
+
+## Os dois melhores conjuntos do jogo (2/1/2027)
+
+Prêmio da batalha das facções. São espelho um do outro: a mesma ideia em luz e em sombra, e três peças se encaixam de verdade (a coroa, o anel e o colar: o corte
+do sol é o mesmo da lua). `folha-faccoes.jpg` mostra os dois.
+
+| Id | Nome | Id | Nome |
+|---|---|---|---|
+| `vth_arma` | Espinho do Amanhecer | `vkr_arma` | Espinho do Anoitecer |
+| `vth_capacete` | Coroa do Irmão que Ficou | `vkr_capacete` | Coroa do Irmão que Partiu |
+| `vth_armadura` | Couraça do Juramento | `vkr_armadura` | Couraça da Queda |
+| `vth_luvas` | Mãos que Seguram a Luz | `vkr_luvas` | Mãos que Rasgam o Céu |
+| `vth_botas` | Passos do Meio-Dia | `vkr_botas` | Passos da Meia-Noite |
+| `vth_anel` | Anel do Nome Dito | `vkr_anel` | Anel do Nome Calado |
+| `vth_colar` | Sol Partido | `vkr_colar` | Lua Partida |
+
+- **Vitória de Thornox** (`fonte/c_vth.py`): pedra clara colada com ouro, simétrica e pesada, com a luz quente saindo só das juntas.
+- **Vitória de Kravenox** (`fonte/c_vkr.py`): casca negra em lascas, espinho torto sem simetria, e o vermelho só dentro da rachadura.
+- `fonte/faccoes.py` tem o que os dois dividem; `fonte/conjuntos.py`, o que os conjuntos dos dez chefes novos dividem (manto, flâmula, bloco de pedra, gota, pelo).
