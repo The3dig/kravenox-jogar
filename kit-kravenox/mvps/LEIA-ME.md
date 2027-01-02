@@ -1,0 +1,28 @@
+# Kit mvps
+
+Figuras em pé para o jogo, uma por vez. Cada uma tem três arquivos:
+
+| Arquivo | O que é |
+|---|---|
+| `<nome>.glb` | malha única (`corpo`), sem osso, sem animação e sem imagem dentro. Metros, Y para cima, frente em +Z, pés em y = 0, centro em x = z = 0 |
+| `<nome>_cor.webp` | cor, 1024 × 1024, sRGB, `flipY = false` |
+| `<nome>_brilho.webp` | só o que acende, 512 × 512, sRGB, `flipY = false` |
+
+## Como usar
+
+- Material: o mesmo das criaturas (`MeshLambertMaterial` com `map`, `emissiveMap`, `emissive` branco e dois lados). As cores foram calibradas com a cor × 1,45 e a saturação em 0,82 que o jogo já usa.
+- Para pulsar, basta variar `emissiveIntensity`: o brilho só tem o que deve acender.
+- A sombra de contato já está pintada na cor.
+
+## Figuras
+
+| Nome | Altura | Pontos | O que pode mexer |
+|---|---|---|---|
+| `mvp_sentinela` | 3,4 m | 12.067 | o cristal no lugar do rosto pulsa (violeta); a capa e a tira da frente balançam; a mão esquerda segura o elmo e a direita a espada fincada: se mexer o braço, leve o objeto junto |
+
+## Fonte
+
+`fonte/figura.py` é a base (tronco, chapas, pedra, cristal, mãos, panos) e cada figura tem o arquivo dela. O assado e a malha leve vêm de `../montarias/fonte/monta.py`.
+
+    python fonte/sentinela.py --ver=foto.png        # quatro ângulos
+    python fonte/sentinela.py --glb=PASTA           # os três arquivos

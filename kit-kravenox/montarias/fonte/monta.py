@@ -70,6 +70,7 @@ def lingua(b, rumo, comp, larg, face=(1, 0, 0), dobra=(0, 0, 0), onda=.07, sem=0
 
 # ---------------------------------------------------------------- da escultura ao jogo
 LEVES = {}      # peças que já nascem em malha leve, feitas à mão: {nome: (pontos, faces)}
+LISAS = {}      # a mesma peça sem trinca nem grão: {nome: [(pontos, faces)...]}. A malha leve nasce daqui (menos pontos, menos remendo), e a trinca fica só na pintura
 def _veios(h, w, sem, nx, ny, oit=4):
     """ruído esticado no comprimento, para a chama escorrer"""
     rs = np.random.RandomState(sem); a = np.zeros((h, w)); p = 1.0
@@ -104,7 +105,20 @@ def _aplica(o, tipo, **k):
     _so(o); m = o.modifiers.new('m', tipo); [setattr(m, a, b) for a, b in k.items()]; bpy.ops.object.modifier_apply(modifier='m')
 
 
+def _menos(o, n, foco=None):
+    """reduz para n triângulos. foco(pontos) = 0 a 1: onde vale mais a pena gastar (o rosto). No Blender, peso menor = mais triângulos, e peso zero trava o ponto"""
+    k = {}
+    if foco is not None: v = np.asarray(_co(o)); w = np.clip(foco(v), 0, 1); g = o.vertex_groups.new(name='foco'); [g.add(np.nonzero((w * 8).round() == q)[0].tolist(), 1 - .62 * q / 8, 'REPLACE') for q in range(9)]; k = dict(vertex_group='foco', vertex_group_factor=1.0)
+    _aplica(o, 'DECIMATE', ratio=n / len(o.data.polygons), **k)
+
+
 def _normais(o): _so(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+def _avesso(o):
+    """a correção do Blender às vezes deixa uma peça fechada do avesso (foi o miolo da Sentinela, que sumia inteiro na limpeza): confere pelo volume, pedaço por pedaço"""
+    import bmesh; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bm.verts.ensure_lookup_table(); n = len(bm.verts); e = np.array([[v.index for v in x.verts] for x in bm.edges]); _, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False); k = l.max() + 1; vol, bor, tot, c = np.zeros(k), np.zeros(k), np.zeros(k), np.array([v.co[:] for v in bm.verts]); cen = np.stack([np.bincount(l, c[:, j], k) / np.maximum(np.bincount(l, minlength=k), 1) for j in range(3)], 1)
+    for x in bm.edges: i = l[x.verts[0].index]; tot[i] += 1; bor[i] += len(x.link_faces) == 1
+    for x in bm.faces: q = [v.index for v in x.verts]; i = l[q[0]]; r = c[q] - cen[i]; vol[i] += sum(float(r[0] @ np.cross(r[j], r[j + 1])) for j in range(1, len(q) - 1))
+    vira_ = (vol < 0) & (bor < .03 * np.maximum(tot, 1)); [x.normal_flip() for x in bm.faces if vira_[l[x.verts[0].index]]]; bm.to_mesh(o.data); bm.free(); o.data.update(); return int(vira_.sum())
 
 
 def _junta(L, nome):
@@ -197,52 +211,76 @@ def _duas(partes, altas, armadura_, tipo, T, am):
     arm = [o for n in armadura_ for o in altas.get(n, [])]; dela = [p for p in partes if p[0] and p[0][0] in arm]; dele = [p for p in partes if p not in dela]; [setattr(o, 'hide_render', True) for o in arm]; a, ca = _assa(dele, tipo, T, am, 1.0); [setattr(o, 'hide_render', False) for o in arm]
     if not dela: return a
     b, cb = _assa(dela, tipo, T, am, 1.0); k = ndimage.distance_transform_edt(~ca) <= ndimage.distance_transform_edt(~cb); return np.where(k[..., None], a, b)
-def exporta(nome, saida, lisa, cota, grupos, armadura_, detalhe={}, so_textura=(), T=1024, metal={}, juntas=None, claro=1.0, costura=None, chapas=(), parte={}, parte_pele={}):
-    """da cena esculpida ao modelo do jogo. lisa = (pontos, faces) do corpo sem rachadura; cota = triângulos por peça na metade direita; grupos = [(peças, folga do raio)] assados juntos; armadura_ = peças da segunda malha; metal = quanto do reflexo da oficina entra na cor"""
-    import time, json; t0 = time.time(); diz = lambda *a: print('%5.1fs' % (time.time() - t0), *a, flush=True); s = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(s.objects) if o.type in ('LIGHT', 'CAMERA')]; base = lambda o: o.name.split('.')[0]; fogo_ = [o for o in s.objects if base(o) == 'fogo']; altas = {}; [altas.setdefault(base(o), []).append(o) for o in s.objects if o.type == 'MESH' and base(o) != 'fogo']; baixo = {}
+def compoe(C, L, A, O, M, cob, tinta=(.85, .30), aco=None, claro=1.0, fundo=.22, Li=None):
+    """junta os mapas assados na cor final. C = cor de base, L = o que acende, A = sombra de contato, O = luz da oficina, M = quanto é metal.
+    aco = (reflexo, cor de base, contraste, tom): metal escuro de verdade. No metal a cor de base é tinta de reflexo, não cor de superfície: sem isto a armadura negra sai cinza no jogo"""
+    y = O.mean(2, keepdims=True); bs = C.mean(2, keepdims=True); som = np.clip(y / np.maximum(bs, .010), 0, 4); som = som / np.median(som[cob]); X = C * (fundo + (1 - fundo) * A) * np.clip(.50 + .50 * som, .35 + .5 * (fundo - .22), 1.55)
+    if aco and isinstance(aco[0], (tuple, list)): q = np.clip(Li.astype(int), 0, len(aco) - 1); km, kc, g = (np.array([a[i] for a in aco], F)[q][..., None] for i in range(3)); tom = np.array([a[3] for a in aco], F)[q]; R = (np.maximum(y, 1e-5) / .10) ** g * .10 * tom * (.6 + .4 * O / np.maximum(y, 1e-5)) * km + C * kc * (.3 + .7 * A)      # mais de um metal: cada ponto com o seu
+    elif aco: km, kc, g, tom = aco; R = (np.maximum(y, 1e-5) / .10) ** g * .10 * np.array(tom, F) * (.6 + .4 * O / np.maximum(y, 1e-5)) * km + C * kc * (.3 + .7 * A)
+    else: R = O * tinta[0] + C * tinta[1] * A
+    X = X * (1 - M) + R * M; L2 = np.maximum(0, L); L2 = L2 / np.maximum(1, L2.max(2, keepdims=True)); return X * (1 - .80 * np.clip(L2.max(2, keepdims=True) * 1.5, 0, 1)) * claro, L2
+def recompoe(nome, pasta, **k):
+    """refaz só a pintura a partir dos mapas guardados da última assada"""
+    d = np.load('/tmp/kxd/%s_tex.npz' % nome); X, L2 = compoe(*(d[q] for q in ('C', 'L', 'A', 'O', 'M', 'cob')), Li=d['Li'] if 'Li' in d else None, **k); _grava(f'{pasta}/{nome}_cor.webp', X); _grava(f'{pasta}/{nome}_brilho.webp', _reduz(L2, 2))
+def exporta(nome, saida, lisa, cota, grupos, armadura_, detalhe={}, so_textura=(), T=1024, metal={}, juntas=None, claro=1.0, costura=None, chapas=(), parte={}, parte_pele={}, sim=None, tam=1.0, tinta=(.85, .30), aco=None, foco={}, fundo=.22, torce=None, liga={}):
+    """da cena esculpida ao modelo do jogo. lisa = (pontos, faces) do corpo sem rachadura; cota = triângulos por peça na metade direita; grupos = [(peças, folga do raio)] assados juntos; armadura_ = peças da segunda malha; metal = quanto do reflexo da oficina entra na cor; tinta = (reflexo, cor de base) no metal"""
+    import time, json; t0 = time.time(); meio_ = lambda n: sim is None or n in sim      # sim = peças iguais dos dois lados (None = todas): só a metade direita é assada, e o outro lado usa a mesma pintura
+    if tam != 1: [o.data.vertices.foreach_set('co', (_co(o) * tam).astype(F).ravel()) or setattr(o, 'matrix_world', mathutils.Matrix.Identity(4)) for o in bpy.context.scene.objects if o.type == 'MESH']; [LEVES.__setitem__(n, (np.asarray(v) * tam, f_)) for n, (v, f_) in list(LEVES.items())]
+    faixa_ = FAIXA if any(o.name.split('.')[0] == 'fogo' for o in bpy.context.scene.objects) else 0.0; diz = lambda *a: print('%5.1fs' % (time.time() - t0), *a, flush=True); s = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(s.objects) if o.type in ('LIGHT', 'CAMERA')]; base = lambda o: o.name.split('.')[0]; fogo_ = [o for o in s.objects if base(o) == 'fogo']; altas = {}; [altas.setdefault(base(o), []).append(o) for o in s.objects if o.type == 'MESH' and base(o) != 'fogo']; baixo = {}
     for o in fogo_: o.hide_render = True
     for n, L in altas.items():
         if n in so_textura: continue
-        if n == 'corpo': c = _pelada(*lisa[:2], 'l_corpo')
+        if n == 'corpo' and lisa is not None: c = _pelada(*lisa[:2], 'l_corpo')
         elif n in LEVES: c = _pelada(*LEVES[n], 'l_' + n)
+        elif n in LISAS: P = LISAS[n]; c = _pelada(np.concatenate([np.asarray(v) for v, _ in P]), np.concatenate([np.asarray(k) + z for (_, k), z in zip(P, np.cumsum([0] + [len(v) for v, _ in P[:-1]]))]), 'l_' + n)
         else: c = _pelada(*(lambda P: (np.concatenate([_co(o) for o in P]), np.concatenate([_faces(o) + k for o, k in zip(P, np.cumsum([0] + [len(o.data.vertices) for o in P[:-1]]))])))(L), 'l_' + n)
         _aplica(c, 'WELD', merge_threshold=.0004)
-        if n not in LEVES: _normais(c)
-        _metade(c); q = cota.get(n, 60)
-        if len(c.data.polygons) > q * 5 and n not in LEVES: _aplica(c, 'DECIMATE', ratio=q * 5 / len(c.data.polygons))
+        if n not in LEVES: _normais(c); _avesso(c)
+        if meio_(n): _metade(c)
+        q = cota.get(n, 60)
+        if len(c.data.polygons) > q * 5 and n not in LEVES: _menos(c, q * 5, foco.get(n))
         baixo[n] = c
     diz('metades', {n: len(c.data.polygons) for n, c in baixo.items()}); from mathutils.bvhtree import BVHTree
-    def caixa(nomes): V, K, k = [], [], 0; [(lambda v, f: (V.extend([v, v * (-1, 1, 1)]), K.extend([f + k_[0], f + k_[0] + len(v)]), k_.__setitem__(0, k_[0] + 2 * len(v))))(_co(baixo[n]), _faces(baixo[n])) for n in nomes] if (k_ := [0]) else None; return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(K).tolist())
+    def caixa(nomes): V, K, k = [], [], 0; [(lambda v, f: (V.extend([v, v * (-1, 1, 1)]), K.extend([f + k_[0], (f if meio_(n) else f[:0]) + k_[0] + len(v)]), k_.__setitem__(0, k_[0] + 2 * len(v))))(_co(baixo[n]), _faces(baixo[n])) for n in nomes] if (k_ := [0]) else None; return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(K).tolist())
     b0, b1 = caixa([n for n in baixo if n not in armadura_]), caixa(list(baixo))
     for n, c in baixo.items():
         if n not in ('franja',): _escondidas(c, b1 if n in armadura_ else b0, folga=1 if n in chapas else 2, minimo=6 if n in chapas else 1)
         q = cota.get(n, 60)
-        if len(c.data.polygons) > q and n not in LEVES: _aplica(c, 'DECIMATE', ratio=q / len(c.data.polygons))
-        _encosta(c); a = c.data.attributes.new('peca', 'INT', 'FACE'); a.data.foreach_set('value', np.full(len(c.data.polygons), list(baixo).index(n), np.int32))
-    diz('leves', {n: len(c.data.polygons) for n, c in baixo.items()}); nomes = list(baixo); b = _junta(list(baixo.values()), 'metade'); m = bpy.data.materials.new('leve'); m.use_nodes = True; b.data.materials.clear(); b.data.materials.append(m); _so(b); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=.0006); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT'); _abre_pele(b, nomes.index('corpo'), costura)
+        if len(c.data.polygons) > q and n not in LEVES: _menos(c, q, foco.get(n))
+        if meio_(n): _encosta(c)
+        a = c.data.attributes.new('peca', 'INT', 'FACE'); a.data.foreach_set('value', np.full(len(c.data.polygons), list(baixo).index(n), np.int32))
+    diz('leves', {n: len(c.data.polygons) for n, c in baixo.items()}); nomes = list(baixo); b = _junta(list(baixo.values()), 'metade'); m = bpy.data.materials.new('leve'); m.use_nodes = True; b.data.materials.clear(); b.data.materials.append(m); _so(b); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.dissolve_degenerate(threshold=.0006); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT'); _abre_pele(b, nomes.index('corpo') if 'corpo' in nomes else -1, costura)
     uv, lf, il = _ilhas(b.data); n_ = il.max() + 1; pc = np.empty(len(b.data.polygons), np.int32); b.data.attributes['peca'].data.foreach_get('value', pc); ar = np.empty(len(pc), F); b.data.polygons.foreach_get('area', ar); ce = np.array([p.center for p in b.data.polygons]); fat = np.array([detalhe.get(n, 1.0) for n in nomes])[pc]
-    if 'cabeca' in detalhe: fat = np.where((pc == nomes.index('corpo')) & (ce[:, 1] < -1.02) & (ce[:, 2] > 1.70), detalhe['cabeca'], fat)
-    e = np.bincount(il, ar * fat, n_) / np.maximum(np.bincount(il, ar, n_), 1e-9); i = il[lf]; ct = np.stack([np.bincount(i, uv[:, j], n_) / np.maximum(np.bincount(i, minlength=n_), 1) for j in (0, 1)], 1); b.data.uv_layers.active.data.foreach_set('uv', (ct[i] + (uv - ct[i]) * e[i][:, None]).astype(F).ravel()); _so(b); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=.0022, rotate=True, scale=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); uv, _, _ = _ilhas(b.data); uv[:, 1] = FAIXA + .002 + uv[:, 1] * (1 - FAIXA - .002); b.data.uv_layers.active.data.foreach_set('uv', uv.astype(F).ravel()); diz('ilhas', n_); partes = []; import bmesh
+    if 'cabeca' in detalhe and 'corpo' in nomes and 'cabeca' not in nomes: fat = np.where((pc == nomes.index('corpo')) & (ce[:, 1] < -1.02) & (ce[:, 2] > 1.70), detalhe['cabeca'], fat)
+    e = np.bincount(il, ar * fat, n_) / np.maximum(np.bincount(il, ar, n_), 1e-9); i = il[lf]; ct = np.stack([np.bincount(i, uv[:, j], n_) / np.maximum(np.bincount(i, minlength=n_), 1) for j in (0, 1)], 1); b.data.uv_layers.active.data.foreach_set('uv', (ct[i] + (uv - ct[i]) * e[i][:, None]).astype(F).ravel()); _so(b); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=.0022, rotate=True, scale=True, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); uv, _, _ = _ilhas(b.data); uv[:, 1] = faixa_ + .002 + uv[:, 1] * (1 - faixa_ - .002); b.data.uv_layers.active.data.foreach_set('uv', uv.astype(F).ravel()); diz('ilhas', n_); partes = []; import bmesh
     _so(b); bpy.ops.object.shade_smooth()
     for L, ext in grupos:
         k = [nomes.index(n) for n in L if n in nomes]; hi = [o for n in L for o in altas.get(n, [])]; d = b.copy(); d.data = b.data.copy(); s.collection.objects.link(d); bm = bmesh.new(); bm.from_mesh(d.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if pc[f.index] not in k], context='FACES'); bm.to_mesh(d.data); bm.free(); d.hide_render = True; partes.append((hi, d, ext)) if len(d.data.polygons) else None
-    vp = np.zeros(len(b.data.vertices), F); fv = _faces(b); [vp.__setitem__(fv[pc == i].ravel(), parte.get(n, 0)) for i, n in enumerate(nomes)]; cp = nomes.index('corpo'); ce = np.array([p.center for p in b.data.polygons]); rot = costura(np.stack([ce[:, 0], ce[:, 2], -ce[:, 1]], 1))[0] if costura else np.zeros(len(pc), int); [vp.__setitem__(fv[(pc == cp) & (rot == r)].ravel(), q) for r, q in parte_pele.items()]; b.data.attributes.new('_PARTE', 'FLOAT', 'POINT').data.foreach_set('value', vp); b.hide_render = True; todas = [o for L in altas.values() for o in L]; falta_ = [n for n in altas if not any(n in L for L, _ in grupos)]; assert not falta_, falta_
+    vp = np.zeros(len(b.data.vertices), F); fv = _faces(b); [vp.__setitem__(fv[pc == i].ravel(), parte.get(n, 0)) for i, n in enumerate(nomes)]; cp = nomes.index('corpo') if 'corpo' in nomes else -1; ce = np.array([p.center for p in b.data.polygons]); rot = costura(np.stack([ce[:, 0], ce[:, 2], -ce[:, 1]], 1))[0] if costura else np.zeros(len(pc), int); [vp.__setitem__(fv[(pc == cp) & (rot == r)].ravel(), q) for r, q in parte_pele.items()]; b.data.attributes.new('_PARTE', 'FLOAT', 'POINT').data.foreach_set('value', vp); b.hide_render = True; todas = [o for L in altas.values() for o in L]; falta_ = [n for n in altas if not any(n in L for L, _ in grupos)]; assert not falta_, falta_
     desf = _troca_material(todas, 'cor'); C, cob = _assa(partes, 'EMIT', 2 * T, int(arg('cores', '5')), 1.0); desf(); diz('cor'); desf = _troca_material(todas, 'luz'); L_, _ = _assa(partes, 'EMIT', T, 5, 1.0); desf(); diz('luz')
-    for o in todas: _normais(o)
+    for o in todas: _normais(o); _avesso(o)
     for m_ in {s_.material for o in todas for s_ in o.material_slots}:
         for x in m_.node_tree.nodes:
             if x.type == 'BSDF_PRINCIPLED': [m_.node_tree.links.remove(l) for l in list(x.inputs['Emission Strength'].links)]; x.inputs['Emission Strength'].default_value = 0
             if x.type == 'EMISSION': [m_.node_tree.links.remove(l) for l in list(x.inputs['Strength'].links)]; x.inputs['Strength'].default_value = 0
     _estudio(); s.world.light_settings.distance = .45; A, O = _duas(partes, altas, armadura_, 'AO', T, int(arg('sombras', '20'))), _duas(partes, altas, armadura_, 'COMBINED', T, int(arg('luzes', '24'))); diz('sombra e oficina')
     # quanto de metal em cada ponto da textura: pinta cada face com o valor da peça dela
-    from PIL import Image, ImageDraw; im = Image.new('F', (T, T), 0.0); dr = ImageDraw.Draw(im); U = uv.reshape(-1, 3, 2) * T; [dr.polygon([tuple(p) for p in U[j]], fill=float(metal.get(nomes[pc[j]], 0))) for j in range(len(pc)) if metal.get(nomes[pc[j]], 0)]; Mt = np.asarray(im)[..., None]; Mt = ndimage.maximum_filter(Mt, (5, 5, 1)); C = _reduz(C, 2); y = O.mean(2, keepdims=True); bs = C.mean(2, keepdims=True); som = np.clip(y / np.maximum(bs, .010), 0, 4); som = som / np.median(som[cob[::2, ::2]]); X = C * (.22 + .78 * A) * np.clip(.50 + .50 * som, .35, 1.55); X = X * (1 - Mt) + (O * .85 + C * .30 * A) * Mt; L2 = np.maximum(0, L_); fo = np.maximum(1, L2.max(2, keepdims=True)); L2 = L2 / fo; X = X * (1 - .80 * np.clip(L2.max(2, keepdims=True) * 1.5, 0, 1)) * claro
-    Cf, Lf = pinta_fogo(T, 2); h = Cf.shape[0] // 2; X[:h], L2[:h] = _reduz(Cf, 2), _reduz(Lf, 2); diz('texturas'); np.savez('/tmp/kxd/%s_tex.npz' % nome, C=C, L=L_, A=A, O=O, M=Mt)
+    from PIL import Image, ImageDraw; im = Image.new('F', (T, T), 0.0); dr = ImageDraw.Draw(im); U = uv.reshape(-1, 3, 2) * T; [dr.polygon([tuple(p) for p in U[j]], fill=float(metal.get(nomes[pc[j]], 0))) for j in range(len(pc)) if metal.get(nomes[pc[j]], 0)]; Mt = np.asarray(im)[..., None]; Mt = ndimage.maximum_filter(Mt, (5, 5, 1)); C = _reduz(C, 2); i2 = Image.new('F', (T, T), 0.0); d2 = ImageDraw.Draw(i2); [d2.polygon([tuple(p) for p in U[j]], fill=float(liga.get(nomes[pc[j]], 0)), outline=float(liga.get(nomes[pc[j]], 0))) for j in range(len(pc)) if liga.get(nomes[pc[j]], 0)]; Li = ndimage.maximum_filter(np.asarray(i2), 5); np.savez('/tmp/kxd/%s_tex.npz' % nome, C=C, L=L_, A=A, O=O, M=Mt, cob=cob[::2, ::2], Li=Li); X, L2 = compoe(C, L_, A, O, Mt, cob[::2, ::2], tinta, aco, claro, fundo, Li)
+    if faixa_: Cf, Lf = pinta_fogo(T, 2); h = Cf.shape[0] // 2; X[:h], L2[:h] = _reduz(Cf, 2), _reduz(Lf, 2)
+    diz('texturas')
     # espelha, solda no meio, junta o fogo e separa a armadura
-    [bpy.data.objects.remove(d) for _, d, _ in partes]; [bpy.data.objects.remove(o) for o in todas]; c = b.copy(); c.data = b.data.copy(); s.collection.objects.link(c); v = _co(c); c.data.vertices.foreach_set('co', (v * (-1, 1, 1)).astype(F).ravel()); _so(c); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.flip_normals(); bpy.ops.object.mode_set(mode='OBJECT'); b.hide_render = False; b = _junta([b, c], nome); bm = bmesh.new(); bm.from_mesh(b.data); bmesh.ops.remove_doubles(bm, verts=[q for q in bm.verts if abs(q.co.x) < 1e-5], dist=.0004); bm.to_mesh(b.data); bm.free(); pc = np.empty(len(b.data.polygons), np.int32); b.data.attributes['peca'].data.foreach_get('value', pc); partes_ = []
+    [bpy.data.objects.remove(d) for _, d, _ in partes]; [bpy.data.objects.remove(o) for o in todas]; c = b.copy(); c.data = b.data.copy(); s.collection.objects.link(c)
+    if sim is not None: ks = {nomes.index(n) for n in sim if n in nomes}; bm = bmesh.new(); bm.from_mesh(c.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if pc[f.index] not in ks], context='FACES'); bm.to_mesh(c.data); bm.free()
+    v = _co(c); c.data.vertices.foreach_set('co', (v * (-1, 1, 1)).astype(F).ravel()); _so(c); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.flip_normals(); bpy.ops.object.mode_set(mode='OBJECT'); b.hide_render = False; b = _junta([b, c], nome); bm = bmesh.new(); bm.from_mesh(b.data); bmesh.ops.remove_doubles(bm, verts=[q for q in bm.verts if abs(q.co.x) < 1e-5], dist=.0004); bm.to_mesh(b.data); bm.free(); pc = np.empty(len(b.data.polygons), np.int32); b.data.attributes['peca'].data.foreach_get('value', pc); partes_ = []
     for nm, quais in (('corpo', [i for i, n in enumerate(nomes) if n not in armadura_]), ('armadura', [i for i, n in enumerate(nomes) if n in armadura_])): d = b.copy(); d.data = b.data.copy(); s.collection.objects.link(d); bm = bmesh.new(); bm.from_mesh(d.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if pc[f.index] not in quais], context='FACES'); bm.to_mesh(d.data); bm.free(); partes_.append((nm, d))
-    bpy.data.objects.remove(b); f = fogo_[0]; w = f.data.uv_layers.new(name=partes_[0][1].data.uv_layers.active.name); li = np.empty(len(f.data.loops), np.int32); f.data.loops.foreach_get('vertex_index', li); at = []
-    for k in ('u', 'v'): x = np.empty(len(f.data.vertices), F); f.data.attributes[k].data.foreach_get('value', x); at.append(x[li])
-    w.data.foreach_set('uv', np.stack(at, 1).ravel()); f.data.materials.clear(); f.data.materials.append(m); f.hide_render = False; d = _junta([partes_[0][1], f], 'corpo'); partes_[0] = ('corpo', d); m.name = nome; t = m.node_tree; [t.nodes.remove(x) for x in list(t.nodes) if x.type == 'TEX_IMAGE']; os.makedirs(saida, exist_ok=True); inf = {}
+    bpy.data.objects.remove(b); partes_ = [(nm, d) for nm, d in partes_ if len(d.data.polygons) or bpy.data.objects.remove(d)]
+    if not fogo_: m.name = nome; t = m.node_tree; [t.nodes.remove(x) for x in list(t.nodes) if x.type == 'TEX_IMAGE']
+    else:
+        f = fogo_[0]; w = f.data.uv_layers.new(name=partes_[0][1].data.uv_layers.active.name); li = np.empty(len(f.data.loops), np.int32); f.data.loops.foreach_get('vertex_index', li); at = []
+        for k in ('u', 'v'): x = np.empty(len(f.data.vertices), F); f.data.attributes[k].data.foreach_get('value', x); at.append(x[li])
+        w.data.foreach_set('uv', np.stack(at, 1).ravel()); f.data.materials.clear(); f.data.materials.append(m); f.hide_render = False; d = _junta([partes_[0][1], f], 'corpo'); partes_[0] = ('corpo', d); m.name = nome; t = m.node_tree; [t.nodes.remove(x) for x in list(t.nodes) if x.type == 'TEX_IMAGE']
+    os.makedirs(saida, exist_ok=True); inf = {}
+    if torce: [d.data.vertices.foreach_set('co', np.asarray(torce(_co(d).astype(float)), F).ravel()) for _, d in partes_]      # entorta só no fim: a pintura foi feita com a figura reta, igual dos dois lados
     for nm, d in partes_:
         for a in [a.name for a in d.data.attributes if a.name in ('peca', 'u', 'v', 'comp', 'sharp_edge')]: d.data.attributes.remove(d.data.attributes[a])
         d.name = d.data.name = nm; _so(d); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(74)); v = _co(d); inf[nm] = (len(d.data.polygons), v.min(0).round(2).tolist(), v.max(0).round(2).tolist())
