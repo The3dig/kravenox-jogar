@@ -160,3 +160,23 @@ do sol é o mesmo da lua). `folha-faccoes.jpg` mostra os dois.
 - **Vitória de Thornox** (`fonte/c_vth.py`): pedra clara colada com ouro, simétrica e pesada, com a luz quente saindo só das juntas.
 - **Vitória de Kravenox** (`fonte/c_vkr.py`): casca negra em lascas, espinho torto sem simetria, e o vermelho só dentro da rachadura.
 - `fonte/faccoes.py` tem o que os dois dividem; `fonte/conjuntos.py`, o que os conjuntos dos dez chefes novos dividem (manto, flâmula, bloco de pedra, gota, pelo).
+
+## As quarenta dos chefes novos (2/1/2027)
+
+Quatro peças de cada um dos dez chefes de `../mvps/`, com o material do corpo dele: quem olha a peça sabe de quem caiu. `folha-chefes.jpg` mostra todas, com o tamanho da mochila embaixo.
+
+| Nível | Peças | Arquivo |
+|---|---|---|
+| 25 | `gsn_arma` Lança do Posto · `gsn_armadura` Peitoral Vazio · `gsn_luvas` Manoplas de Seiva Negra · `gsn_botas` Botas da Última Ronda | `fonte/c_guarda.py` |
+| 50 | `rqn_arma` Espada que Nunca Parou · `rqn_armadura` Manto do Trono Sozinho · `rqn_botas` Botas da Ponte Partida · `rqn_anel` Anel do Rei sem Ninguém | `fonte/c_reino.py` |
+| 70 | `qmn_luvas` Mãos da Primeira Notícia · `qmn_botas` Passos da Segunda Notícia · `qmn_colar` Trombeta da Terceira Notícia · `qmn_armadura` Manto da Notícia Esquecida | `fonte/c_noticias.py` |
+| 95 | `mtl_arma` Arpão da Maré Cheia · `mtl_armadura` Couraça de Caranguejo Negro · `mtl_anel` Anel da Lua do Meio · `mtl_colar` Concha do Fundo | `fonte/c_mare.py` |
+| 125 | `ufi_arma` Foice da Última Fileira · `ufi_armadura` Couraça de Espinho e Trigo · `ufi_luvas` Mãos de Corrente e Sombra · `ufi_botas` Passos da Fila que Anda | `fonte/c_fileira.py` |
+| 155 | `pdp_armadura` Peito de Basalto · `pdp_luvas` Mãos que Não Soltam · `pdp_botas` Passos do Reino nas Costas · `pdp_colar` Semente no Peito de Pedra | `fonte/c_povo.py` |
+| 185 | `tva_arma` Espada Tirada do Rei · `tva_armadura` Manto do Trono Vago · `tva_anel` Sinete do Primeiro Dia · `tva_colar` Gota da Luz Antiga | `fonte/c_trono.py` |
+| 215 | `ubi_armadura` Couraça dos Mundos Acabados · `ubi_luvas` Garras de um Bicho Manso · `ubi_botas` Patas do Mundo de Pássaros · `ubi_anel` Mundinho de Bolso | `fonte/c_bichos.py` |
+| 255 | `bes_arma` Lâmina que Não Faz Barulho · `bes_armadura` Manto de Tinta Seca · `bes_anel` Anel de Quem Perdeu o Nome · `bes_colar` Sino que Perdeu a Voz | `fonte/c_barulho.py` |
+| 300 | `qnv_arma` Espinho de Outra História · `qnv_armadura` Couraça sem Ninguém Dentro · `qnv_botas` Passos que Não Deixam Marca · `qnv_colar` Chama que Fugiu | `fonte/c_voltou.py` |
+
+- As peças transparentes (`qnv_*`) são assim de propósito: o que some é vidro com a beirada acesa, para não desaparecer na mochila escura.
+- O halo agora some antes da borda do ícone (`fonte/acabamento.py`): nos antigos sobrava um resto fraco cortado reto, que só aparece em fundo claro. Refazer os antigos só se alguém notar.
