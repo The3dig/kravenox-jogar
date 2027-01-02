@@ -21,6 +21,7 @@ Figuras em pé para o jogo, uma por vez. Cada uma tem três arquivos:
 | `mvp_sentinela` | 3,4 m | 12.067 | o cristal no lugar do rosto pulsa (violeta); a capa e a tira da frente balançam; a mão esquerda segura o elmo e a direita a espada fincada: se mexer o braço, leve o objeto junto |
 | `mvp_futuro` | 3,6 m | 12.788 | braços soltos do corpo, cauda para trás, pano na frente; a prata do peito e os olhos brancos acendem |
 | `mvp_arauto` | 4 m | 9.923 | os quatro braços são soltos do tronco (dois para cima, dois para baixo); olhos, marca do peito e a raiz das placas acendem em vermelho |
+| `mvp_ondas` | 6 m (5,9 de comprimento) | 11.239 | pescoço e dorso em arco saem da água: a base é cortada reta em y = 0; cabeça e pescoço balançam, o dorso sobe e desce; cristais (azul) e olhos (dourado) acendem |
 | `mvp_ceifador` | 4,2 m | 12.902 | a sombra no peito aberto pulsa (vermelho); as correntes saem dos pulsos e as duas foices ficam na ponta dos braços de sombra, acima dos ombros: se mexer o braço, leve a corrente junto |
 | `mvp_reipedra` | 4,4 m | 11.128 | lento e pesado: os quatro braços são soltos do tronco; só os olhos acendem (vermelho) |
 | `mvp_primeirorei` | 3,8 m | 11.260 | cabelo, capa e túnica balançam; a espada está atravessada no peito e anda junto com o tronco; quase nada acende (um ponto mínimo nos olhos, que são pretos) |
