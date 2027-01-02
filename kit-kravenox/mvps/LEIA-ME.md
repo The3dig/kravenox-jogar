@@ -22,6 +22,8 @@ Figuras em pé para o jogo, uma por vez. Cada uma tem três arquivos:
 | `mvp_futuro` | 3,6 m | 12.788 | braços soltos do corpo, cauda para trás, pano na frente; a prata do peito e os olhos brancos acendem |
 | `mvp_arauto` | 4 m | 9.923 | os quatro braços são soltos do tronco (dois para cima, dois para baixo); olhos, marca do peito e a raiz das placas acendem em vermelho |
 | `mvp_ceifador` | 4,2 m | 12.902 | a sombra no peito aberto pulsa (vermelho); as correntes saem dos pulsos e as duas foices ficam na ponta dos braços de sombra, acima dos ombros: se mexer o braço, leve a corrente junto |
+| `mvp_reipedra` | 4,4 m | 11.128 | lento e pesado: os quatro braços são soltos do tronco; só os olhos acendem (vermelho) |
+| `mvp_mao` | 6 m | 8.580 | os quatro dedos tocam o chão em y = 0 e a rachadura fica no alto, inclinada para a frente; os pedaços que faltam são de propósito; a beira da rachadura e dos cortes acende (violeta) |
 
 ## Fonte
 
