@@ -23,7 +23,10 @@ Figuras em pé para o jogo, uma por vez. Cada uma tem três arquivos:
 | `mvp_arauto` | 4 m | 9.923 | os quatro braços são soltos do tronco (dois para cima, dois para baixo); olhos, marca do peito e a raiz das placas acendem em vermelho |
 | `mvp_ceifador` | 4,2 m | 12.902 | a sombra no peito aberto pulsa (vermelho); as correntes saem dos pulsos e as duas foices ficam na ponta dos braços de sombra, acima dos ombros: se mexer o braço, leve a corrente junto |
 | `mvp_reipedra` | 4,4 m | 11.128 | lento e pesado: os quatro braços são soltos do tronco; só os olhos acendem (vermelho) |
+| `mvp_primeirorei` | 3,8 m | 11.260 | cabelo, capa e túnica balançam; a espada está atravessada no peito e anda junto com o tronco; quase nada acende (um ponto mínimo nos olhos, que são pretos) |
+| `mvp_ossos` | 3,6 m | 12.338 | braços soltos do corpo, mãos abertas; manto e saia balançam; só os olhos têm um fio de luz fria |
 | `mvp_mao` | 6 m | 8.580 | os quatro dedos tocam o chão em y = 0 e a rachadura fica no alto, inclinada para a frente; os pedaços que faltam são de propósito; a beira da rachadura e dos cortes acende (violeta) |
+| `mvp_ausencia` | 3,5 m | 8.238 | falta o antebraço esquerdo dele de propósito: a mão flutua, e deve andar junto com o braço; as lascas pretas em volta também são dele; só os olhos acendem (branco) |
 
 ## Fonte
 
