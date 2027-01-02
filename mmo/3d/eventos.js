@@ -9,7 +9,7 @@
 // =====================================================================
 'use strict';
 const Eventos = (() => {
-  const INI = 30, DUR = 20, DURT = { estrelas: 5 };                                               // minutos
+  const INI = 30, DUR = 20, DURT = { estrelas: 5, invasao: 10 };   /* 02/01: a invasão tinha 20 min e não acabava nunca para quem já tinha salvado a praça */                                               // minutos
   const hash = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   const TIPOS = ['dourada', 'invasao', 'estrelas', 'mercador'];
   const CIDADES = () => [{ c: VIL, z: 'solmira', n: 'Vila de Solmira' }, { c: OAS, z: 'kharum', n: 'Oásis de Kharum' }, { c: CIT, z: 'cidadela', n: 'Cidadela do Cisma' }];
@@ -31,11 +31,11 @@ const Eventos = (() => {
   const METAS = [15, 40, 75], PAGA = [(L, r, b) => ({ cr: 250 * L, frag_carta: 2, [r]: 3, [b]: 3 }), (L, r, b) => ({ cr: 400 * L, frag_cisma: 3, frag_carta: 3, [r]: 4, [b]: 4 }), (L, r, b) => ({ cr: 700 * L, frag_carta: 5, frag_cisma: 4, nucleo_abismo: L >= 100 ? 2 : 1, ...(L >= 100 ? { frag_fenda: L >= 200 ? 2 : 1 } : { tempera: 2 }), selo_forja: 1 })];
   const naPraca = e => e.ativo && e.tipo === 'invasao' && zoneOf(P.x, P.z) === e.cid.z && !inTower(P.z);
   const conta = e => { if (!P.invas || P.invas.h !== e.h) P.invas = { h: e.h, n: 0, m: 0 }; return P.invas; };
-  const brinca = () => naPraca(agora()) ? { nome: 'Invasão', img: 'ic_espadas', cidade: 1 } : null;   /* o automático luta com os invasores (auto.js) */
+  const salva = e => conta(e).m >= METAS.length, brinca = () => naPraca(agora()) && !salva(agora()) ? { nome: 'Invasão', img: 'ic_espadas', cidade: 1 } : null;   /* o automático luta com os invasores (auto.js) */
   function caiuInvasor(cap) {
     const e = agora(); if (!e.ativo || e.tipo !== 'invasao') return; const c = conta(e); c.n += cap ? 3 : 1;
     if (typeof Reliquias !== 'undefined' && Math.random() < (Reliquias.tem('bandeira_invasor') ? .02 : .08)) Reliquias.ganha('bandeira_invasor');
-    while (c.m < METAS.length && c.n >= METAS[c.m]) { const k = c.m++, [r, b] = Premios.pot(P.lv), o = PAGA[k](P.lv, r, b), fim = c.m === METAS.length; log(`<b>Defesa da ${e.cid.n}</b> (${c.m} de ${METAS.length}): ${Premios.da(o)}.`, 'gold'); Audio8.sfx('level'); Premios.aviso({ img: 'ic_espadas', tag: 'INVASÃO', titulo: fim ? 'A praça está salva!' : `Meta ${c.m} de ${METAS.length}` }, o); }
+    while (c.m < METAS.length && c.n >= METAS[c.m]) { const k = c.m++, [r, b] = Premios.pot(P.lv), o = PAGA[k](P.lv, r, b), fim = c.m === METAS.length; if (fim) setTimeout(acabaInvasao, 1500);   /* 02/01: salvou a praça, a briga acaba para você */ log(`<b>Defesa da ${e.cid.n}</b> (${c.m} de ${METAS.length}): ${Premios.da(o)}.`, 'gold'); Audio8.sfx('level'); Premios.aviso({ img: 'ic_espadas', tag: 'INVASÃO', titulo: fim ? 'A praça está salva!' : `Meta ${c.m} de ${METAS.length}` }, o); }
   }
   /* lugar livre a uns 13 m de quem joga e dentro da cidade, com o caminho aberto até ele */
   function ondeNasce(e) { for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = 9 + Math.random() * 7, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; if (blocked(x, z, 1) || zoneOf(x, z) !== e.cid.z || (i < 30 && !linhaLivre(x, z, P.x, P.z))) continue; return { x, z }; } return null; }
@@ -44,13 +44,14 @@ const Eventos = (() => {
   let invCap = 0, invH = null, olhaT = 0;
   function invasao(e, dt) {
     if (!naPraca(e)) { if (placar) { Placar.some(); placar = false; } return; }
+    if (salva(e)) { if (placar) { Placar.some(); placar = false; } return; }   /* as três metas pagas: não nasce mais ninguém */
     const c = conta(e), vivos = mobs.filter(m => m.invasor && !m.dead), meta = METAS[c.m], de = c.m ? METAS[c.m - 1] : 0, [r, b] = Premios.pot(P.lv); if (invH !== e.h) { invH = e.h; invCap = Math.floor(c.n / 15); }
-    Placar.mostra({ img: 'ic_espadas', titulo: 'Invasão', valor: `${c.n} derrubado${c.n === 1 ? '' : 's'}`, p: meta ? c.n - de : 1, n: meta ? meta - de : 1, linha: meta ? Premios.curto(PAGA[c.m](P.lv, r, b)) : 'Praça salva! Os invasores seguem dando XP.' }); placar = true;
+    Placar.mostra({ img: 'ic_espadas', titulo: 'Invasão', valor: `${c.n} derrubado${c.n === 1 ? '' : 's'}`, p: meta ? c.n - de : 1, n: meta ? meta - de : 1, linha: meta ? Premios.curto(PAGA[c.m](P.lv, r, b)) : '' }); placar = true;
     if ((olhaT -= dt) <= 0) { olhaT = 4; for (const m of vivos) if (Math.hypot(m.x - P.x, m.z - P.z) > 24) { const q = ondeNasce(e); if (q) { m.x = q.x; m.z = q.z; m.y = groundY(m.x, m.z); m.state = 'chase'; } } }   /* quem ficou preso atrás de uma casa volta para a briga */
     if ((invT -= dt) > 0 && vivos.length) return; invT = 9; if (vivos.length >= 8 || P.dead) return;
     const L = Math.max(5, P.lv), tipos = Forca.tipos(L).filter(t => !LARGOS.test(t)).slice(0, 5), poe = (cap, i) => {
       const q = ondeNasce(e); if (!q) return; const m = spawnMob(tipos[Math.floor(Math.random() * tipos.length)], null, q), n0 = m.d.name, dr = m.d.drops;
-      Forca.veste(m, L, { nome: cap ? 'Capitão invasor' : 'Invasor: ' + n0, seg: cap ? 14 : 2.5, fere: cap ? .07 : .03, xp: cap ? 7 : 1.5, escala: cap ? 1.3 : 1, mini: cap }); m.d.drops = [...(dr || []), ['frag_cisma', cap ? .6 : .08], ['frag_carta', cap ? 1 : .12]]; m.d.aggro = 40; m.evento = m.invocado = true;   /* invocado: o Capitão não chama crias (elas não contavam e o automático não as via) */
+      Forca.veste(m, L, { nome: cap ? 'Capitão invasor' : 'Invasor: ' + n0, seg: cap ? 14 : 2.5, fere: cap ? .07 : .03, xp: cap ? 4 : .6, /* 02/01: era 7 e 1,5, e a onda nova vinha assim que a praça esvaziava: uma invasão dava dezenas de níveis */ escala: cap ? 1.3 : 1, mini: cap }); m.d.drops = [...(dr || []), ['frag_cisma', cap ? .6 : .08], ['frag_carta', cap ? 1 : .12]]; m.d.aggro = 40; m.evento = m.invocado = true;   /* invocado: o Capitão não chama crias (elas não contavam e o automático não as via) */
       m.invasor = true; m.aoMorrer = () => caiuInvasor(cap); m.state = 'chase'; if (typeof VFX !== 'undefined') VFX.wave(m.x, m.z, cap ? 4 : 2, 0xff5a3a, .5);
     };
     for (let k = 0; k < 4; k++) poe(false, k);

@@ -93,11 +93,11 @@ const Grupo = (() => {
         const w = peso(P.lv, r.s.lv), fake = { type: e.t, x: e.x, z: e.z, d: { ...MOBDEF[e.t], lv: e.lv, xp: e.xp, name: e.nm } };
         let xp;
         if (w > 0) { const n = 1 + pertoDe(fake, r.s.lv).length; xp = Math.round(e.xp * (n > 1 ? (1 + 0.1 * (n - 1)) / n : 1) * w * (1 + gBon('xp'))); log(`👥 ${esc(r.n)} derrotou <b>${esc(e.nm)}</b>: +${xp} XP <small>(grupo)</small>`, 'xp'); }
-        else if (P.lv < (r.s.lv || 1)) { const gap = Math.max(11, r.s.lv - P.lv), pct = Math.min(0.03, 0.004 + (gap - 10) * 0.0005); xp = Math.max(1, Math.round(Math.min(e.xp * 0.6, xpNeed(P.lv) * pct) * (1 + gBon('xp')))); log(`🍼 +${xp} XP de carona (${esc(r.n)} derrotou ${esc(e.nm)})`, 'xp'); }
+        else if (P.lv < (r.s.lv || 1)) { xp = xpCarona(e.xp, r.s.lv - P.lv); if (xp) log(`🍼 +${xp} XP de carona (${esc(r.n)} derrotou ${esc(e.nm)})`, 'xp'); else avisaLonge(esc(r.n)); }
         else continue;
         P.kills = (P.kills || 0) + 1;
         try { if (typeof Quests !== 'undefined') Quests.onKill(fake); if (typeof Vida !== 'undefined') Vida.onKill(fake); const q = QUESTS[P.quest]; if (q && q.mob === e.t && P.qcount < q.n) P.qcount++; } catch (er) { }
-        gainXp(xp);
+        if (xp) gainXp(xp);
       }
     }
     if (mVistas.size > 400) mVistas.clear();
@@ -109,7 +109,7 @@ const Grupo = (() => {
   // anti-leech (como o Ragnarok): só divide com quem tem nível parecido.
   // até 10 níveis de diferença: parte inteira; de 10 a 20: vai caindo; mais de 20: nada da caçada do outro
   // pedido do Rone (o Imperio e o Balhulk começaram agora): até 10 níveis de diferença divide normal; mais que isso,
-  // quem está abaixo pega CARONA (leech): ganha um pouco de XP sem tirar nada de quem matou (ver killMob, o.leech)
+  // quem está de 11 a 20 abaixo pega CARONA (leech): ganha um pouco de XP sem tirar nada de quem matou. Mais de 20: nada (02/01, ver killMob, o.leech)
   const peso = (a, b) => { const g = Math.abs((a || 1) - (b || 1)); return g <= 10 ? 1 : 0; };
   // "junto" = no MESMO MAPA (pedido do Rone: estávamos os três no deserto e eles não ganhavam nada); na Torre, no mesmo andar
   function juntos(ax, az, bx, bz) {

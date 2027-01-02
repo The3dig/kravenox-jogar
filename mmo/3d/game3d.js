@@ -2006,23 +2006,22 @@ function killMob(m, o = {}) {
   if (m.d.objeto) return;                                               /* objeto quebrado não dá XP nem conta como bicho */
   if (!o.leech && (m.type === 'cataRei' || m.type === 'cataGuardiao') && typeof Net !== 'undefined' && Net.send) Net.send({ t: 'mvpmorte', id: 'cx:' + m.type, nome: m.d.name });   // 👑 painel de MVP: quem derrubou
   if (o.leech) {                                                        // 🍼 carona do grupo (leech): proporcional à diferença de nível
-    // quanto mais abaixo de quem matou, mais rápido sobe (para encostar), mas sem virar elevador:
-    // 11 níveis abaixo: até 0,45% de um nível por bicho · 20 abaixo: 0,9% · 40 abaixo: 1,9% · 60+ abaixo: 2,9% (teto 3%)
-    const gap = Math.max(11, (o.lvK || P.lv + 11) - P.lv), pct = Math.min(0.03, 0.004 + (gap - 10) * 0.0005);
-    const xp = Math.max(1, Math.round(Math.min(m.d.xp * 0.6, xpNeed(P.lv) * pct) * (1 + gBon('xp'))));
-    if (!P.leechAviso3) { P.leechAviso3 = 1; log('🍼 <b>Carona no grupo:</b> quando alguém bem mais forte do seu grupo mata <b>perto</b> de você, você ganha XP: quanto maior a diferença de nível, mais você ganha. E o bicho <b>conta nas suas missões</b> e no bestiário, mas só se você estiver lá junto, no mapa. Itens e coroas só para quem mata.', 'gold'); }
-    log(`🍼 +${xp} XP de carona${o.de ? ` (${o.de} derrotou ${m.d.name})` : ''}`, 'xp');
+    // 02/01 (o Rone: "o ludi sobe a gente na torre e dá 40 lvl" e "nível muito alto não dá xp pro amiguinho senão o ludi vai arrastar todo mundo"):
+    // valia até 3% de um nível por bicho. Agora: de 11 a 20 níveis de diferença, um terço de um bicho do SEU nível; mais de 20, nada. A conta nas missões continua
+    const xp = xpCarona(m.d.xp, (o.lvK || P.lv + 11) - P.lv);
+    if (!P.leechAviso3) { P.leechAviso3 = 1; log('🍼 <b>Carona no grupo:</b> quando alguém de 11 a 20 níveis acima mata <b>perto</b> de você, você ganha um pouco de XP. Com mais de 20 níveis de diferença, a caçada não dá XP. Nos dois casos o bicho <b>conta nas suas missões</b> e no bestiário, mas só se você estiver lá junto, no mapa. Itens e coroas só para quem mata.', 'gold'); }
+    if (xp) log(`🍼 +${xp} XP de carona${o.de ? ` (${o.de} derrotou ${m.d.name})` : ''}`, 'xp'); else avisaLonge(o.de);
     P.kills = (P.kills || 0) + 1; if (typeof Tarefas !== 'undefined') Tarefas.evento('mata');
     if (typeof Vida !== 'undefined') Vida.onKill(m); if (typeof Quests !== 'undefined') Quests.onKill(m); if (typeof Evo !== 'undefined') Evo.onKill(m); if (typeof Desafios !== 'undefined') Desafios.onKill(m);
     const q = QUESTS[P.quest]; if (q && q.mob === m.type && P.qcount < q.n) { P.qcount++; if (P.qcount === q.n) log(`📜 Missão concluída! Volte à <b>Mestra Odete</b>.`, 'gold'); }
-    gainXp(xp); return;
+    if (xp) gainXp(xp); return;
   }
   if (!o.ajuda || o.ajuda >= 0.25 || o.grupo) { P.kills = (P.kills || 0) + 1; if (typeof Trajes !== 'undefined') Trajes.kill(); }
   if (m.castelo && typeof Castelo !== 'undefined') Castelo.onKill(m);
   if (typeof Tarefas !== 'undefined' && (!o.ajuda || o.ajuda >= 0.25 || o.grupo)) { Tarefas.evento('mata'); if (m.d.boss || m.d.mini || m.d.alfa || m.d.field || m.towerGuard) Tarefas.evento('chefe'); }   // 📅 tarefas
   if (o.ajuda) {                                                       // ajudou a matar: XP pela parte do dano (e conta na missão se foi boa parte)
     const dif = P.lv - m.d.lv, pen = o.grupo && !m.d.semPen ? (dif > 8 ? 0.3 : dif > 5 ? 0.6 : 1) : 1;   // no grupo vale o mesmo desconto de nível de quem matou
-    const xp = Math.max(1, Math.round(m.d.xp * o.ajuda * pen * (1 + gBon('xp')))); if (typeof Guilda !== 'undefined') Guilda.contribuir(xp);
+    const xp = Math.max(1, Math.round(xpBicho(m.d) * o.ajuda * pen * (1 + gBon('xp')))); if (typeof Guilda !== 'undefined') Guilda.contribuir(xp);
     log(o.grupo ? `👥 O grupo derrotou <b>${m.d.name}</b>! +${xp} XP <small>(dividido entre ${o.n || 2}${o.w < 1 ? ', menos pela diferença de nível' : ''})</small>` : `🤝 <b>${m.d.name}</b> caiu com a sua ajuda! +${xp} XP`, 'xp'); gainXp(xp);
     if (o.ajuda >= 0.25 || o.grupo) { if (typeof Quests !== 'undefined') Quests.onKill(m); if (typeof Evo !== 'undefined') Evo.onKill(m); if (typeof Desafios !== 'undefined') Desafios.onKill(m); }
     return;
@@ -2039,7 +2038,7 @@ function killMob(m, o = {}) {
   const diff = P.lv - m.d.lv, mult = m.d.semPen ? 1 : diff > 8 ? 0.3 : diff > 5 ? 0.6 : 1;   /* 🌀 Fendas do Vazio: o XP já vem pelo nível de quem joga, sem desconto */
   const nGrupo = typeof Grupo !== 'undefined' && !m.d.alfa ? Grupo.quantosPerto(m) : 1;
   if (!m.nid && !m.d.alfa && !m.boneco && typeof Grupo !== 'undefined' && Grupo.avisarMorte) Grupo.avisarMorte(m);   // monstro só do meu jogo: avisa o grupo do mesmo mapa               // em grupo: XP dividido igual entre quem está perto
-  const xp = Math.round(m.d.xp * mult * (nGrupo > 1 ? Grupo.parteXp(m) : (o.parte ?? 1)) * (1 + gBon('xp')) * (typeof Eventos !== 'undefined' ? Eventos.mult('xp') : 1));
+  const xp = Math.round(xpBicho(m.d) * mult * (nGrupo > 1 ? Grupo.parteXp(m) : (o.parte ?? 1)) * (1 + gBon('xp')) * (typeof Eventos !== 'undefined' ? Eventos.mult('xp') : 1));
   if (typeof Guilda !== 'undefined') Guilda.contribuir(xp);
   if (xp > 0) log(`Você derrotou <b>${m.d.name}</b>! +${xp} XP${nGrupo > 1 ? ` <small>(dividido no grupo entre ${nGrupo})</small>` : o.parte != null && o.parte < 0.99 ? ` <small>(${Math.round(o.parte * 100)}% do dano)</small>` : ''}`, 'xp');
   if (typeof Vida !== 'undefined') Vida.onKill(m);
@@ -2078,6 +2077,11 @@ function makeDrop(id, n, x, z) {
   m.position.set(x, (typeof pisoY === 'function' ? pisoY(x, z) : groundY(x, z)) + 0.4, z); scene.add(m);   /* pisoY: chão de verdade também em Torre/Catacumbas (antes ficava enterrado) */
   return { id, n, x, z, m, t: 0 };
 }
+/* ⚖️ 02/01: bicho muito acima de quem ganha vale, no máximo, o dobro de um bicho do nível da pessoa (com ajuda de gente forte, um bicho só dava vários níveis) */
+function xpBicho(d) { const T = typeof Tower !== 'undefined' && Tower.xpCampo; if (!T || d.semPen || d.lv <= P.lv + 3) return d.xp; const a = T(P.lv) * 2, b = T(d.lv); return b > a ? d.xp * a / b : d.xp; }
+/* 🍼 a carona: XP de quem está no grupo, de 11 a 20 níveis abaixo de quem matou. Mais longe que isso não ganha XP */
+function xpCarona(xpDoBicho, gap) { if (gap > 20) return 0; const T = typeof Tower !== 'undefined' && Tower.xpCampo; return Math.max(1, Math.round(Math.min(xpDoBicho * 0.6, T ? T(P.lv) * .33 : xpDoBicho * .1) * (1 + gBon('xp')))); }
+let longeT = -1e9; function avisaLonge(de) { if (time - longeT < 600) return; longeT = time; log(`👥 ${de ? `<b>${de}</b>` : 'Quem derrotou'} está mais de 20 níveis acima de você: os bichos contam nas missões, mas <b>não dão XP</b>. Para subir de nível, cace junto com gente do seu tamanho.`, 'sys'); }
 function gainXp(n) {
   if (typeof Renascer !== 'undefined' && n > 0) n = Math.max(1, Math.round(n * Renascer.xpMul()));   // 🔥 renascido: o XP vale 40%
   if (typeof Faccoes !== 'undefined' && n > 0) n = Math.round(n * Faccoes.bonus());   /* ⚖️ lado que venceu a última batalha: +10% */
