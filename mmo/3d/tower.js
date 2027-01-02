@@ -633,7 +633,7 @@ const Tower = (() => {
     const f = FL(cur); if (!f) return null;
     const p = pontoRampa(f, avanca(f) === 'sobe' ? 'desce' : 'sobe', 0.2); if (Math.hypot(p.x - P.x, p.z - P.z) > 5) return null;
     const fora = cur === 0 ? 'Sair da Torre' : 'Voltar para a Cratera', ir = cur === 0 ? -1 : 99;
-    return { label: '🚪 ' + fora, fn: () => dialog('🚪 ' + fora, cur === 0 ? 'Quer mesmo <b>sair da Torre</b>?' : 'Quer mesmo <b>voltar para a Cratera</b>?', [{ label: '✅ Sim, sair', fn: () => enter(ir) }, { label: 'Ficar' }]) };
+    return { x: p.x, z: p.z, h: 3, l: 1.6, label: '🚪 ' + fora, fn: () => dialog('🚪 ' + fora, cur === 0 ? 'Quer mesmo <b>sair da Torre</b>?' : 'Quer mesmo <b>voltar para a Cratera</b>?', [{ label: '✅ Sim, sair', fn: () => enter(ir) }, { label: 'Ficar' }]) };
   }
   function minimap(g) {
     const W = g.canvas.width, H = g.canvas.height, x0 = W / 2 - 42, bw = 84 / (TOP + 1);

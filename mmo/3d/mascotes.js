@@ -279,6 +279,7 @@ const Mascotes = (() => {
     if (a === 'leva' && leva(sel, de)) { de = 'com'; Audio8.sfx('equipa'); } if (a === 'quintal' && poeQuintal(sel, de)) { de = 'quintal'; Audio8.sfx('equipa'); } if (a === 'guarda' && guarda(sel, de)) { de = 'bolsa'; Audio8.sfx('equipa'); }
     if (a === 'levaq' && leva(sel, dorme(sel) > 0 ? 'bolsa' : 'quintal')) Audio8.sfx('equipa'); if (a === 'captura') { fecha(); return irCapturar(sel); } if (a === 'cacar') { fecha(); const l = lugar(sel); if (l.ir) l.ir(); return; } desenha();
   }
+  const usaveis = () => [{ x: PLACA.x, z: PLACA.z, h: 2, l: 1, r: 3, nome: 'Quintal dos Mascotes', fn: () => abre({ aba: 'bolsa' }) }];
   function nearest() { return running && !inTower(P.z) && Math.hypot(P.x - PLACA.x, P.z - PLACA.z) < 3 ? { label: 'Quintal dos Mascotes', fn: () => abre({ aba: 'bolsa' }) } : null; }
 
   let iniciado = false, bolsaDe = null;
@@ -321,5 +322,5 @@ const Mascotes = (() => {
     @media (max-height: 520px) { .pt-w header { padding: 4px 7px 4px 10px; gap: 8px; } .pt-w header > img { width: 24px; height: 24px; } .pt-w h2 { font-size: 16px; } .pt-w nav button { padding: 4px 13px; font-size: 12px; } .pt-x { width: 29px; height: 29px; } .pt-m { padding: 7px; gap: 7px; } .pt-f { padding: 22px 8px 8px; } .pt-f h3 { font-size: 15.5px; } .pt-f > small { font-size: 11px; } .pt-f ul { margin-top: 4px; gap: 4px; } .pt-f li { font-size: 11px; padding: 3px 7px; } .pt-ac { margin-top: 6px; gap: 6px; } .pt-b { min-height: 34px; padding: 4px 12px; font-size: 12px; } .pt-g { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; } .pt-c > img { width: 54px; height: 54px; } .pt-c b { font-size: 10.5px; } .pt-t { margin: 7px 0 5px; } .pt-t h3 { font-size: 13.5px; } }
     @media (orientation: portrait) and (max-width: 700px) { .pt-m { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } .pt-w header { flex-wrap: wrap; } .pt-nv { display: none; } #petcap { width: calc(100vw - 24px); bottom: 118px; } }`;
   document.head.appendChild(css);
-  return { capturar, segura, bonus, update, nearest, abre, fecha, aberto, quadro, bonusDe, txtBonus, ondeAchar, ondeVive, irPara, simbolo, junto, total, completos, leva, poeQuintal, guarda, ganha, lugar, TIPOS, MAXQ, get cap() { return cap; }, get moradores() { return moradores; } };
+  return { capturar, segura, bonus, update, nearest, usaveis, abre, fecha, aberto, quadro, bonusDe, txtBonus, ondeAchar, ondeVive, irPara, simbolo, junto, total, completos, leva, poeQuintal, guarda, ganha, lugar, TIPOS, MAXQ, get cap() { return cap; }, get moradores() { return moradores; } };
 })();

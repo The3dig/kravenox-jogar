@@ -597,6 +597,8 @@ const Castelo = (() => {
     // portal de saída
     const d = Math.hypot(P.x - SAIDA_IN.x, P.z - SAIDA_IN.z); if (d > 3) armada = true; if (armada && d < 1.4 && !P.dead) sair();
   }
+  const usaveis = () => { if (!dentro()) return []; const f = () => { const n = nearest(); if (n) n.fn(); }, q = (x, z, r, nome, h = 2.2, l = .9) => ({ x, z, r, h, l, nome, fn: f });
+    return [q(bobo.x, bobo.z, 2.6, 'o Bobo'), ...NPCS_C.map(n => q(C.x + K * n.x, C.z + K * n.z, 2.4, n.nome)), ...baus.filter(b => !b.ab).map(b => q(b.x, b.z, 2.4, 'o baú', 1.3)), ...(desafio ? [] : bonecos.map(o => q(o.x, o.z, 2.6, 'o boneco'))), q(QUADRO.x, QUADRO.z, 2.6, 'o quadro', 3, 1.6)]; };
   function nearest() {
     if (!dentro()) return null;
     if (Math.hypot(P.x - bobo.x, P.z - bobo.z) < 2.6) return { label: '🃏 Jogar jokenpô com o Bobo', fn: () => jokenpo() };
@@ -619,5 +621,5 @@ const Castelo = (() => {
   if (typeof MASMORRAS !== 'undefined') MASMORRAS.castelo = { criarRemoto, morreu() { P.voltaCastelo = true; P.deadT = 2.5; log('Você caiu. Volta no saguão em 2 segundos, sem perder nada.', 'sys'); }, update: () => { }, minimap: (mg) => { const W = mg.canvas.width, H = mg.canvas.height; mg.fillStyle = '#2a2014'; mg.fillRect(0, 0, W, H); mg.textAlign = 'center'; mg.fillStyle = '#ffd860'; mg.font = 'bold 13px Georgia'; mg.fillText('Castelo', W / 2, H / 2 - 6); mg.fillStyle = '#f0e2c0'; mg.font = 'bold 11px sans-serif'; mg.fillText(`${E().pts} pts`, W / 2, H / 2 + 12); mg.textAlign = 'left'; }, pres: () => null, saida: { x: VIL.x, z: VIL.z + 4 } };
   /* o automático pergunta: tem evento aqui agora? (auto.js) */
   const brinca = () => { const a = agora(); return a.ativo && dentro() ? { nome: semEmoji(NOME[a.tipo]).replace(/ \(PvP\)/, ''), img: IMG[a.tipo] } : null; };
-  return { brinca, IMG, pres, premiosDe, entrar, sair, update, nearest, onKill, info, agora, ocasioes, pontos: () => E().pts, NOME, DESC, camFora, pvpAtivo, pvpKill, volta, igualar, restaurar, _forcar: t => { forcado = t; }, _fase: f => { faseTeste = f; }, _baus: () => baus };
+  return { brinca, IMG, pres, premiosDe, entrar, sair, update, nearest, usaveis, onKill, info, agora, ocasioes, pontos: () => E().pts, NOME, DESC, camFora, pvpAtivo, pvpKill, volta, igualar, restaurar, _forcar: t => { forcado = t; }, _fase: f => { faseTeste = f; }, _baus: () => baus };
 })();

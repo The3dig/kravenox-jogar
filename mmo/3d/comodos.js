@@ -404,6 +404,7 @@ const Comodos = (() => {
     if (lado(R.f, 3, 0)) { if (aqui === 0) ir(CASA.x - H + 1.2, CASA.z - 0.5, Math.PI / 2); else { const f = ROOMS[aqui - 1].f; montarSala(ROOMS[aqui - 1]); ir(f.x - H + 1.2, f.z, Math.PI / 2); } }
     else if (ROOMS[aqui + 1] && tem(aqui + 1) && lado(R.f, 1, 0)) { montarSala(ROOMS[aqui + 1]); const f = ROOMS[aqui + 1].f; ir(f.x + H - 1.2, f.z, -Math.PI / 2); }
   }
+  const usaveis = () => inTower(P.z) ? [] : [{ x: obra.x, z: obra.z, h: 2.3, l: .9, r: 3, nome: 'Mestre de Obras', fn: () => obras() }];
   function nearest() {
     const bq = typeof Biblioteca !== 'undefined' && Biblioteca.nearest(); if (bq) return bq;
     if (!inTower(P.z)) { if (Math.hypot(P.x - obra.x, P.z - obra.z) < 3) return { label: '🏗️ Falar com o Mestre de Obras', fn: () => obras() }; return null; }
@@ -412,5 +413,5 @@ const Comodos = (() => {
   }
   function init() { abrePortas(-1);   /* cada cômodo é montado quando você entra nele */ completos(); if (P.larAte > Date.now() && typeof addBuff === 'function') addBuff('lar', Math.round((P.larAte - Date.now()) / 1000), {}, '🏠'); }
   const portas = () => { abertas = ''; abrePortas(salaAqui()); };
-  return { cartao, custoTxt, comoEsta, portas, faltaTxt, fonte, update, nearest, bonus, conforto, init, completos, livro, itensLivro, fotoMovel, foto: k => FOTO[k] || '', verMovel, qtd, podeMat, tirarMat, matTxt, optPref, SALAS, MOVEIS };
+  return { cartao, custoTxt, comoEsta, portas, faltaTxt, fonte, update, nearest, usaveis, bonus, conforto, init, completos, livro, itensLivro, fotoMovel, foto: k => FOTO[k] || '', verMovel, qtd, podeMat, tirarMat, matTxt, optPref, SALAS, MOVEIS };
 })();

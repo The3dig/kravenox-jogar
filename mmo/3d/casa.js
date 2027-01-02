@@ -237,6 +237,7 @@ const Casa = (() => {
     if (!inTower(P.z) && portaArmada && dPorta < 1.6) { portaArmada = false; entrar(); }
     else if (zoneOf(P.x, P.z) === 'casa' && Math.hypot(P.x - IN_DOOR.x, P.z - IN_DOOR.z) < 1.3) sair();
   }
+  const usaveis = () => zoneOf(P.x, P.z) !== 'casa' ? [] : [{ x: BAU.x, z: BAU.z, h: 1.2, l: 1, r: 2.6, nome: 'o baú', fn: () => bauMenu() }, { x: BANC.x, z: BANC.z, h: 1.6, l: 1.2, r: 2.6, nome: 'a bancada', fn: () => reformas() }];
   function nearest() {
     if (zoneOf(P.x, P.z) !== 'casa') return null;
     if (Math.hypot(P.x - BAU.x, P.z - BAU.z) < 2.6) return { label: '📦 Abrir o baú', fn: () => bauMenu() };
@@ -244,5 +245,5 @@ const Casa = (() => {
     return null;
   }
   const FOTO = { plantas: p => poe(p, 'vaso', 0, 0, 0, 1) };   /* a foto do Livro mostra um vaso só (os três ficam longe um do outro) */
-  return { partes, FOTO, bauMenu, update, nearest, entrar, sair, furnish, menuMudar, fazer, door: OUT_DOOR, MOVEIS, BUILD };
+  return { partes, FOTO, bauMenu, update, nearest, usaveis, entrar, sair, furnish, menuMudar, fazer, door: OUT_DOOR, MOVEIS, BUILD };
 })();

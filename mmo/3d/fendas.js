@@ -37,10 +37,10 @@ const Fendas = (() => {
   const num = n => Math.round(n).toLocaleString('pt-BR');
   // 📈 XP das Fendas (11/12, nível máximo 300): a corrida inteira vale C.xpCorrida níveis de quem joga, contados no nível dele
   // (entre o nível da fenda e o C.topo). Assim ninguém pula 30 níveis numa corrida e a Cidade das Cinzas leva do 200 ao 300
-  // em ~25 corridas, sem o desconto de nível. Quem passou do topo ganha pelo topo e com o desconto de sempre.
+  // em ~25 corridas, sem o desconto de nível. (02/01: a conta segue na tabela antiga de XP; na nova, cada corrida vale umas quatro vezes menos níveis, no ritmo do resto do jogo.) Quem passou do topo ganha pelo topo e com o desconto de sempre.
   const pesoCorrida = C => C.fases.reduce((t, f) => t + (f.o || 0) + (f.t ? 6 : 0) + (f.c ? 25 : 0), 0) + C.escudos.length * 4 * 0.5;
   const nivelXp = C => Math.max(nivelMin(C), Math.min(typeof P !== 'undefined' && P.lv || 1, C.topo, lvMax() - 1));
-  const xpPorPeso = C => (typeof xpNeed === 'function' ? xpNeed(nivelXp(C)) : 1e7) * C.xpCorrida / pesoCorrida(C);
+  const xpPorPeso = C => (typeof xpAntiga === 'function' ? xpAntiga(nivelXp(C)) : 1e7) * C.xpCorrida / pesoCorrida(C);
   const online = () => typeof Net !== 'undefined' && !!Net && !!Net.connected;
 
   // ---------------- os monstros das fendas (o nível, a vida e o ataque de verdade vêm em escalar)

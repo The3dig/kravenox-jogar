@@ -5,13 +5,13 @@
 //  do Reino. Ao terminar, a pessoa devolve tudo o que aprendeu à Fonte e RENASCE no nível 1:
 //   - mantém a classe (e a 2ª/3ª), os itens, o equipamento, a casa e as coroas;
 //   - atributos e habilidades voltam do zero (os pontos voltam aos poucos, subindo de nível);
-//   - o XP passa a valer bem menos (40%): subir de novo é muito mais difícil;
+//   - o XP passa a valer menos (60%; era 40% até 02/01, quando o jogo inteiro ficou mais devagar): subir de novo é muito mais difícil;
 //   - bônus para sempre: +15% de HP e SP, +10% de dano, +30 pontos de atributo, título, nome dourado e aura;
 //   - ao chegar de novo no 110, desperta a 4ª CLASSE, com 5 habilidades novas.
 // =====================================================================
 'use strict';
 const Renascer = (() => {
-  const LV = 110, KILLS = 400, MINI = 20, MVP = 10, XP_MUL = 0.4, PTS = 30;
+  const LV = 110, KILLS = 400, MINI = 20, MVP = 10, XP_MUL = 0.6, PTS = 30;
   // ---------------- 4ª classe: nome e as 5 habilidades de cada herói (tier 3)
   const QUARTA = { kravenox: 'Kravenox Renascido', thornox: 'Thornox Eterno', lyra: 'Memória Viva', seraphyne: 'Seraphyne do Ciclo', erya: 'Erya Renascida', mae: 'Mãe do Recomeço' };
   const P4 = (id, name, icon, lv, pas, desc) => ({ id, name, icon, tier: 3, lv, type: 'passiva', sp: 0, cd: 0, pas, desc });
@@ -94,7 +94,7 @@ const Renascer = (() => {
   const AVISO = `<div class="ren-aviso"><b>⚠️ PENSE BEM ANTES. NÃO TEM VOLTA.</b><br>Ao renascer você:<br>
     ❌ volta ao <b>nível 1</b> (de ${LV} para 1);<br>
     ❌ perde todos os <b>atributos</b> e <b>habilidades</b> (recomeça só com a primeira);<br>
-    ❌ passa a ganhar só <b>40% do XP</b>: subir de novo leva <b>muito</b> mais tempo;<br>
+    ❌ passa a ganhar só <b>${Math.round(XP_MUL * 100)}% do XP</b>: subir de novo leva <b>muito</b> mais tempo;<br>
     ❌ fica <b>fraco por muito tempo</b>: sem <b>Kravenox</b>, <b>Verme</b>, Torre alta, masmorras difíceis e PvP forte até voltar a subir;<br>
     ❌ o grupo e a guilda podem ficar sem você nos chefes grandes enquanto isso;<br>
     ✅ guarda a classe, os itens, o equipamento, a casa e as coroas;<br>
@@ -118,7 +118,7 @@ const Renascer = (() => {
     }
     const p = prog();
     if (!p.pronto) { dialog('💬 Vigia Morvan', `${voz('falta3', 'Ainda não. O Ciclo cobra tudo.<br>')}${eu}, toque no que falta para ir atrás.${tarefas(p)}`, [{ label: 'Continuar a provação' }, { label: '🚫 Desistir do Grande Ciclo', fn: () => { dialog('🚫 Desistir', 'Se desistir, o progresso do Grande Ciclo é apagado (nada mais muda). Pode começar de novo depois.', [{ label: 'Sim, desistir', fn: () => { P.ciclo = null; log('🚫 Você desistiu do Grande Ciclo. Nada mudou no seu personagem.', 'sys'); try { save(); } catch (e) { } } }, { label: '← Voltar', fn: () => { talk(eu); return true; } }]); return true; } }]); return true; }
-    dialog('💬 Vigia Morvan', `${voz('par3')}Você completou <b>O Grande Ciclo</b>, ${eu}.<br><br>Você volta ao <b>nível 1</b>, com os atributos e as habilidades do começo, e cada XP vale 40%. Fica com a classe, os itens, a casa e as coroas. Tem certeza?`,
+    dialog('💬 Vigia Morvan', `${voz('par3')}Você completou <b>O Grande Ciclo</b>, ${eu}.<br><br>Você volta ao <b>nível 1</b>, com os atributos e as habilidades do começo, e cada XP vale ${Math.round(XP_MUL * 100)}%. Fica com a classe, os itens, a casa e as coroas. Tem certeza?`,
       [{ label: '🔥 Quero renascer', fn: () => { dialog('⚠️ Última confirmação', `${AVISO}<br>O Grande Ciclo completo fica guardado: se não for agora, pode voltar outro dia.`, [{ label: 'Ainda não (guardar para depois)' }, { label: `🔥 SIM, renascer no nível 1 (não tem volta)`, fn: () => { renascer(); } }]); return true; } }, { label: 'Ainda não estou pronto' }]);
     return true;
   }
@@ -132,7 +132,7 @@ const Renascer = (() => {
       refreshSkills(); P.skillLv = { [SKILLS[0].id]: 1 }; P.skillPts = 0; buildHotbar();
       P.title = P.renasceu > 1 ? `Renascido do Ciclo ${['', 'I', 'II', 'III', 'IV', 'V'][Math.min(5, P.renasceu)] || P.renasceu}` : 'Renascido do Ciclo';
       P.hp = stats.maxHp(); P.sp = stats.maxSp(); rebuildAvatar();   /* 3ª evolução: Espinhos Aflorados */
-      log(`🔥 <b>${P.name}</b> renasceu! Nível 1, com <b>+${PTS} pontos de atributo</b> para distribuir (📊), +15% de HP e SP e +10% de dano para sempre. O XP agora vale 40%. No nível ${LV}: a 4ª classe.`, 'gold');
+      log(`🔥 <b>${P.name}</b> renasceu! Nível 1, com <b>+${PTS} pontos de atributo</b> para distribuir (📊), +15% de HP e SP e +10% de dano para sempre. O XP agora vale ${Math.round(XP_MUL * 100)}%. No nível ${LV}: a 4ª classe.`, 'gold');
       if (typeof Anuncio !== 'undefined' && Anuncio.global) Anuncio.global({ ic: '🔥', cor: 'ouro', tag: 'RENASCIMENTO', titulo: `${P.name} renasceu!`, sub: 'Completou O Grande Ciclo e voltou ao nível 1, mais forte para sempre.', seg: 10 });
       try { save(); } catch (e) { }
     });

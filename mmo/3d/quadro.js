@@ -10,7 +10,7 @@ const Quadro = (() => {
   const B = () => window.GAME_BASE || '', ui = n => `${B()}arte/ui/${n}.webp`, esc = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])), num = n => Math.round(n).toLocaleString('pt-BR');
   let el = null;
   const retrato = t => (typeof Icones !== 'undefined' && Icones.retrato(t)) || ui('ic_lobo');
-  function premios(q) { const r = q.rw || {}, L = []; if (r.xp) L.push([`<img src="${ui('btn_evo')}" alt="">`, num(r.xp), 'XP']); if (r.zeny) L.push([`<img src="${ui('ic_moedas')}" alt="">`, num(r.zeny), 'coroas']); for (const [id, n] of Object.entries(r.items || {})) if (ITEMS[id]) L.push([typeof Icones !== 'undefined' ? Icones.html(id) : '', '×' + n, ITEMS[id].name]); return L; }
+  function premios(q) { const r = q.rw || {}, L = []; if (r.xp) L.push([`<img src="${ui('btn_evo')}" alt="">`, num(Quests.xpDa(q)), 'XP']); if (r.zeny) L.push([`<img src="${ui('ic_moedas')}" alt="">`, num(r.zeny), 'coroas']); for (const [id, n] of Object.entries(r.items || {})) if (ITEMS[id]) L.push([typeof Icones !== 'undefined' ? Icones.html(id) : '', '×' + n, ITEMS[id].name]); return L; }
     const fecha = () => { if (el) { el.remove(); el = null; removeEventListener('keydown', tecla, true); } };
   const tecla = e => { if (el && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(); } };
   function monta(html, clique) {
@@ -27,7 +27,7 @@ const Quadro = (() => {
   }
   let cidade = null, api = null;
   function abre(A, city) {
-    api = A; cidade = city; if (!el || !el.classList.contains('pd')) monta('', clicou);
+    api = A; cidade = city; if (!el || !el.isConnected || !el.classList.contains('pd')) monta('', clicou);
     const L = A.Q.filter(q => q.board === city), u = A.usadas(city), cheio = u >= A.LIM, outros = Object.keys(A.BOARDS).filter(c => c !== city), tem = c => A.Q.some(q => q.board === c), livres = outros.filter(c => tem(c) && A.usadas(c) < A.LIM);
     const cid = outros.map(c => { const n = tem(c) ? A.LIM - A.usadas(c) : 0, foi = P.warps && P.warps[c]; return `<button data-vai="${c}" class="${n > 0 ? '' : 'zero'}${foi ? '' : ' fora'}" title="${foi ? 'Viajar: 50 coroas' : 'Você ainda não visitou esta cidade'}"><img src="${A.selo(c)}" alt=""><span><b>${esc(A.CITY_N[c])}</b><small>${foi ? (n > 0 ? `${n} contrato${n > 1 ? 's' : ''}` : tem(c) ? 'feitos hoje' : 'sem contratos') : 'ainda não visitada'}</small></span></button>`; }).join('');
     Padrao.janela(el, { icone: 'btn_missoes2', titulo: 'Quadro de Caça', topo: `<span class="qd-lugar">${esc(A.CITY_N[city])}</span>${L.length ? `<span class="pd-t qd-hj">Hoje <b>${u}</b> de ${A.LIM}</span>` : ''}`, classe: 'qd-m', corpo: [

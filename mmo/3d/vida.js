@@ -1366,10 +1366,10 @@ const Vida = (() => {
   // ---------------------------------------------------------------- interface com o jogo
   function nearest() {
     let best = null, bd = 1e9;
-    const consider = (d, label, fn) => { if (d < bd) { bd = d; best = { label, fn }; } };
+    let on = P; const consider = (d, label, fn) => { if (d < bd) { bd = d; best = { label, fn, x: on.x, z: on.z }; } };   /* on: a coisa da vez, para o clique do mouse saber onde ela está (usar.js) */
     if (Math.hypot(P.x - F.x, P.z - F.z) < 26) {
       PLOTS.forEach((p, i) => {
-        const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 2.4) return;
+        const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 2.4) return; on = p;
         const s = st.plots[i];
         if (!s) consider(d, `Plantar no canteiro ${i + 1}`, () => plantMenu(i));
         else if (cropLeft(s) > 0 && !s.w) consider(d, `💧 Regar ${it(s.c).name} (${fmtT(cropLeft(s))})`, () => water(i));
@@ -1377,13 +1377,13 @@ const Vida = (() => {
         else consider(d, `Colher ${it(s.c).name}`, () => harvest(i));
       });
       for (const o of live) {
-        const d = Math.hypot(o.x - P.x, o.z - P.z); if (d > 2.6) continue;
+        const d = Math.hypot(o.x - P.x, o.z - P.z); if (d > 2.6) continue; on = o;
         if (!o.a.fed) consider(d, `Alimentar ${o.A.name}`, () => feed(o));
         else if (prodLeft(o.a) <= 0) consider(d, `Recolher ${it(o.A.prod).name}`, () => collect(o));
         else consider(d, `${o.A.name} produzindo (${fmtT(prodLeft(o.a))})`, () => log(`${o.A.name}: ${it(o.A.prod).ic} em ${fmtT(prodLeft(o.a))}.`, 'sys'));
       }
     }
-    for (const r of peers) if (r.s.bk && near(r, 3)) consider(Math.hypot(r.x - P.x, r.z - P.z), `Ver ${r.s.bk.t}`, () => viewStall(r));
+    for (const r of peers) if (r.s.bk && near(r, 3) && (on = r)) consider(Math.hypot(r.x - P.x, r.z - P.z), `Ver ${r.s.bk.t}`, () => viewStall(r));
     return best;
   }
   let tAcc = 0;

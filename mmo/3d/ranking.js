@@ -48,6 +48,7 @@ const Ranking = (() => {
     gr.onBeforeRender = () => { }; s.onBeforeRender = () => { s.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z); };   // sempre de frente para a câmera
     addOb(x, z, 0.4); PLACAS.push({ x, z, cat, nome });
   }
+  const usaveis = () => PLACAS.map(p => ({ x: p.x, z: p.z, h: 3, l: 1.2, r: 2.4, nome: 'Ranking: ' + p.nome, fn: () => mostrar(p.cat) }));
   function nearest() { if (!running || inTower(P.z)) return null; for (const p of PLACAS) if (Math.hypot(P.x - p.x, P.z - p.z) < 2.4) return { label: `🏆 Ranking: ${p.nome}`, fn: () => mostrar(p.cat) }; return null; }
   // ---------------- ícones lá em cima: 🏆 Recordes (todos os rankings) e 🏰 Masmorras (todas as masmorras)
   const ORDEM = ['templo', 'cripta', 'minas', 'torre', 'abismo'];
@@ -167,5 +168,5 @@ const Ranking = (() => {
     if (typeof Tower !== 'undefined' && Tower.door) placa(Tower.door.x + 5, Tower.door.z + 5, 'torre', 'Torre do Cisma');
     if (typeof LAIR !== 'undefined') placa(LAIR.x + 6, LAIR.z + 9, 'abismo', 'Abismo do Cisma');
   }
-  return { comecar, dano, cancelar, terminar, mostrar, atual, nearest, init, NOMES, fmt, recordes, masmorras };
+  return { comecar, dano, cancelar, terminar, mostrar, atual, nearest, usaveis, init, NOMES, fmt, recordes, masmorras };
 })();

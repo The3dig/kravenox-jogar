@@ -46,6 +46,7 @@ const Livros = (() => {
   // ---------------- onde estão (para o "tocar para ler")
   const PONTOS = [];
   function ponto(x, z, ativo, raio = 2.4) { PONTOS.push({ x, z, ativo, raio }); }
+  const usaveis = () => PONTOS.filter(p => !p.ativo || p.ativo()).map(p => ({ x: p.x, z: p.z, h: 2.2, l: 1.2, r: p.raio, nome: 'Livros do Reino Quebrado', fn: () => estante() }));
   function nearest() {
     for (const p of PONTOS) if ((!p.ativo || p.ativo()) && Math.hypot(P.x - p.x, P.z - p.z) < p.raio) return { label: '📚 Ler os livros do Reino Quebrado', fn: () => estante() };
     return null;
@@ -67,5 +68,5 @@ const Livros = (() => {
       [...(B.caps[i + 1] ? [{ label: `Próximo: ${B.caps[i + 1].t} →`, fn: () => { ler(k, i + 1); return true; } }] : []), ...(i > 0 ? [{ label: `← ${B.caps[i - 1].t}`, fn: () => { ler(k, i - 1); return true; } }] : []), { label: '📖 Sumário', fn: () => { abrir(k); return true; } }, { label: 'Fechar' }]);
     const d = document.querySelector('#dialog .dtext'); if (d) d.scrollTop = 0; const dl = document.getElementById('dialog'); if (dl) dl.scrollTop = 0;
   }
-  return { pulpito, ponto, nearest, abrir, ler, estante, capaTex };
+  return { pulpito, ponto, nearest, usaveis, abrir, ler, estante, capaTex };
 })();

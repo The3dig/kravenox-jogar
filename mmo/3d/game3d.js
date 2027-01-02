@@ -1742,7 +1742,15 @@ const stats = {
 };
 // nível máximo 300 (era 200 até 11/12; o Rone subiu junto com as Fendas do Vazio). Como no Ragnarok, cada nível pesa bem mais que o anterior
 const LV_MAX = 300;
-const xpNeed = lv => Math.floor((40 + 25 * Math.pow(lv, 2.2)) * (1 + Math.max(0, lv - 30) / 15));   // do 30 em diante sobe mais devagar (no 79: ~4x)
+/* 02/01/2027: o ritmo do jogo inteiro. Um amigo do Rone: "a gente tá pegando lvl rápido demais"; o Rone: "concordo com ele, já vou mandar revisar tudo".
+   Medido no automático com equipamento comum: do 5 ao 100, um nível levava de 1 a 4 minutos (umas 5 horas até o 100, 60 até o 300). Agora os dez
+   primeiros continuam rápidos, e dali em diante cada nível pede umas 4 vezes mais. Quem já jogava ficou com o mesmo nível e a mesma barra (xpNova).
+   A tabela: [nível, XP para passar dele]; entre dois pontos a conta é suave */
+const XP_MARCOS = [[1, 65], [3, 320], [5, 1000], [8, 2600], [10, 4300], [15, 14350], [20, 38600], [25, 112e3], [30, 182e3], [35, 356e3], [40, 481e3], [50, 1034e3], [60, 2001e3], [70, 3795e3], [80, 648e4], [90, 1046e4], [100, 159e5], [110, 215e5], [130, 358e5], [150, 564e5], [180, 1029e5], [200, 1477e5], [230, 2328e5], [260, 3528e5], [300, 6129e5]];
+const XP_TAB = Array.from({ length: LV_MAX + 1 }, (_, L) => { if (!L) return 65; const i = Math.max(1, XP_MARCOS.findIndex(q => q[0] >= L)), [a, x] = XP_MARCOS[i - 1], [b, y] = XP_MARCOS[i], k = Math.log(L / a) / Math.log(b / a); return Math.round(x * Math.pow(y / x, k)); });
+const xpNeed = lv => XP_TAB[Math.max(1, Math.min(LV_MAX, Math.floor(lv) || 1))];
+const xpAntiga = lv => Math.floor((40 + 25 * Math.pow(lv, 2.2)) * (1 + Math.max(0, lv - 30) / 15));   /* a conta até 02/01: serve para trocar o XP guardado e para o prêmio fixo das missões valer a mesma fatia do nível */
+const xpFatia = (lv, xp) => Math.round(xp * xpNeed(lv) / xpAntiga(lv));
 // pontos de atributo: poucos por nível, e cada ponto custa mais quanto mais alto o atributo
 // (do 1 ao 10 custa 1, do 11 ao 20 custa 2, do 21 ao 30 custa 3…), como no Ragnarok
 const ptsNivel = lv => 2 + Math.floor(lv / 20);
@@ -2083,7 +2091,7 @@ function xpBicho(d) { const T = typeof Tower !== 'undefined' && Tower.xpCampo; i
 function xpCarona(xpDoBicho, gap) { if (gap > 20) return 0; const T = typeof Tower !== 'undefined' && Tower.xpCampo; return Math.max(1, Math.round(Math.min(xpDoBicho * 0.6, T ? T(P.lv) * .33 : xpDoBicho * .1) * (1 + gBon('xp')))); }
 let longeT = -1e9; function avisaLonge(de) { if (time - longeT < 600) return; longeT = time; log(`👥 ${de ? `<b>${de}</b>` : 'Quem derrotou'} está mais de 20 níveis acima de você: os bichos contam nas missões, mas <b>não dão XP</b>. Para subir de nível, cace junto com gente do seu tamanho.`, 'sys'); }
 function gainXp(n) {
-  if (typeof Renascer !== 'undefined' && n > 0) n = Math.max(1, Math.round(n * Renascer.xpMul()));   // 🔥 renascido: o XP vale 40%
+  if (typeof Renascer !== 'undefined' && n > 0) n = Math.max(1, Math.round(n * Renascer.xpMul()));   // 🔥 renascido: o XP vale menos
   if (typeof Faccoes !== 'undefined' && n > 0) n = Math.round(n * Faccoes.bonus());   /* ⚖️ lado que venceu a última batalha: +10% */
   if (typeof BoasVindas !== 'undefined' && n > 0) n *= BoasVindas.xp();   /* 🎁 quem acabou de chegar: XP em dobro até o nível 30 */
   if (P.lv < LV_MAX && P.xp >= xpNeed(P.lv)) P.xp = xpNeed(P.lv) - 1;   // XP que sobrou do tempo do máximo 200 (save da nuvem também passa aqui)
@@ -2735,7 +2743,7 @@ function updatePlayer(dt) {
   let vx = 0, vz = 0;
   if ((ix || iz) && AUTO.on) autoStop('');
   if ((ix || iz) && P.caca) P.caca = null;
-  if ((ix || iz) && (P.falarCom || P.falarPovo)) P.falarCom = P.falarPovo = null;
+  if (ix || iz) { P.falarCom = P.falarPovo = null; if (typeof Usar !== 'undefined') Usar.larga(); } else if (typeof Usar !== 'undefined') Usar.passo();
   if (P.falarPovo && !dialogOpen) { const o = P.falarPovo; if (Math.hypot(o.x - P.x, o.z - P.z) < 3 || (!AUTO.on && !P.qGo && Math.hypot(o.x - P.x, o.z - P.z) < 6)) { P.qGo = null; if (AUTO.on) autoStop(''); falaPovo(o); } }
   if (P.falarCom && !dialogOpen && Math.hypot(P.falarCom.x - P.x, P.falarCom.z - P.z) < (P.falarCom.raio || 3) - .3) { const n = P.falarCom; P.falarCom = null; if (AUTO.on) autoStop(''); talk(n); }
   if (!ix && !iz && P.caca && !dialogOpen) {                       // PC: monstro clicado — vai até ele e ataca até cair
@@ -4020,7 +4028,7 @@ cvEl.addEventListener('pointerdown', e => {
   if (!running) return;
   Audio8.init();
   if (e.pointerType === 'touch') { dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 2) { pinca = { d: vaoDedos(), z: camS.dist }; drag = null; return; } if (dedos.size > 2) return; }
-  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), b: e.button, id: e.pointerId, mouse: e.pointerType === 'mouse', alvo: dialogOpen ? null : soMouse(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 8) };
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp,   /* a hora do toque de verdade, não a hora em que o jogo conseguiu olhar: em aparelho lento o clique rápido parecia demorado e era jogado fora (02/01) */ b: e.button, id: e.pointerId, mouse: e.pointerType === 'mouse', alvo: dialogOpen ? null : soMouse(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 8) };
 });
 addEventListener('pointermove', e => {
   if (dedos.has(e.pointerId)) { const q = dedos.get(e.pointerId); q.x = e.clientX; q.y = e.clientY; if (pinca && dedos.size === 2) { camS.dist = pinca.z * pinca.d / vaoDedos(); return; } }
@@ -4034,9 +4042,9 @@ addEventListener('pointerup', e => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   // PC: clique rápido (sem arrastar) = clicar no mundo, como no Ragnarok. Arrastar continua girando a câmera.
-  if (d.mouse && d.b === 0 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < (d.alvo ? 12 : 7) && performance.now() - d.t0 < (d.alvo ? 800 : 450)) cliqueMundo(e.clientX, e.clientY, d.alvo);
+  if (d.mouse && d.b === 0 && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < (d.alvo ? 12 : 7) && e.timeStamp - d.t0 < (d.alvo ? 800 : 450)) cliqueMundo(e.clientX, e.clientY, d.alvo);
   // celular: toque rápido em cima de outro jogador (no boneco ou no nome) abre o menu dele (convidar para grupo/guilda, seguir...)
-  else if (!d.mouse && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 22 && performance.now() - d.t0 < 700) { const pr = jogadorNoToque(e.clientX, e.clientY), a = d.alvo || soMouse(e.clientX, e.clientY, 8), gente = a && a.tipo !== 'mob'; if (pr && typeof Jogadores !== 'undefined' && !(gente && (a.s < .3 || jogadorNoToque.dx > 26))) { Audio8.sfx('click'); Jogadores.menu(pr); } else if (a && a.tipo === 'mob') escolherAlvo(a.o); else if (gente && !P.dead && !dialogOpen && performance.now() - d.t0 < 450) { Audio8.sfx('click'); if (a.tipo === 'npc') vaiFalar(a.o); else vaiPovo(a.o); } }   /* 31/12: no celular, tocar na pessoa também vale */
+  else if (!d.mouse && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 22 && e.timeStamp - d.t0 < 700) { const pr = jogadorNoToque(e.clientX, e.clientY), a = d.alvo || soMouse(e.clientX, e.clientY, 8), gente = a && a.tipo !== 'mob'; if (pr && typeof Jogadores !== 'undefined' && !(gente && (a.s < .3 || jogadorNoToque.dx > 26))) { Audio8.sfx('click'); Jogadores.menu(pr); } else if (a && a.tipo === 'mob') escolherAlvo(a.o); else if (gente && !P.dead && !dialogOpen && e.timeStamp - d.t0 < 450) { Audio8.sfx('click'); vaiGente(a); } }   /* 31/12: no celular, tocar na pessoa também vale */
 });
 // outro jogador debaixo do dedo/cursor (o corpo ou o nome em cima da cabeça)
 function jogadorNoToque(cx, cy) {
@@ -4079,7 +4087,7 @@ function soMouse(cx, cy, folga = 0) {
     const alto0 = sp0.y - sp1.y, perto = Math.min(1, Math.max(0, (alto0 - 25) / 60)), alto = Math.max(18 + 12 * perto, alto0), larg = Math.max(26 + 30 * perto, alto * 0.75), mx = (sp0.x + sp1.x) / 2, fg = 4 + 10 * perto;
     if (Math.abs(cx - mx) > larg / 2 + fg || cy < sp1.y - (10 + 24 * perto) || cy > sp0.y + fg) continue;
     const d = Math.hypot(cx - mx, cy - (sp0.y + sp1.y) / 2) / Math.max(1, alto / 60); if (d < bd + 200) { if (!best || d < bd) { bd = d; best = { tipo: 'mob', o: m, s: Math.abs(cx - mx) / (larg / 2) * .6 + .2 }; } } }
-  const sm = best ? best.s : 9, G = gentePerto(cx, cy, folga); return G && G.s < sm ? G : best;   /* bicho e gente no mesmo lugar: vale quem está mais no meio do cursor */
+  const sm = best ? best.s : 9, G = gentePerto(cx, cy, folga); const r = G && G.s < sm ? G : best, C = typeof Usar !== 'undefined' ? Usar.perto(cx, cy, folga) : null; return C && (!r || C.s < (r === best ? sm : G.s)) ? C : r;   /* bicho e gente no mesmo lugar: vale quem está mais no meio do cursor */
 }
 /* 🖱️ 31/12 (o Rone: "Deixa o clique do mouse nos npc mais perfeito vc clica no npc e ele sai andando"): só o corpo contava. Clicar na placa com o nome, no
    ícone, no ! ou na luz do chão era clicar no chão, e o herói andava até lá. Agora tudo isso é a pessoa. E o povo que passeia também responde. */
@@ -4117,11 +4125,12 @@ function vaiPovo(o) {
 }
 function falaPovo(o) { P.falarPovo = null; P.face = Math.atan2(o.x - P.x, o.z - P.z); if (o.para !== undefined) o.para = Math.max(o.para, 6); const F = o.fala || OLA; o.dito = ((o.dito === undefined ? Math.random() * F.length | 0 : o.dito) + 1) % F.length; o.diz(F[o.dito]); }
 const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _pt = new THREE.Vector3();
+const vaiGente = a => a.tipo === 'npc' ? vaiFalar(a.o) : a.tipo === 'coisa' ? Usar.vai(a.o) : vaiPovo(a.o);   /* coisa: quadro, baú, placa... (usar.js) */
 function cliqueMundo(cx, cy, antes) {   /* antes: o que estava debaixo do cursor quando o botão desceu (andando, a pessoa sai do lugar na tela antes de o botão subir) */
   if (P.dead || dialogOpen) return; const alvo = antes || soMouse(cx, cy), gente = alvo && alvo.tipo !== 'mob';
   { const pr = jogadorNoToque(cx, cy); if (pr && typeof Jogadores !== 'undefined' && !(gente && (alvo.s < .3 || jogadorNoToque.dx > 26))) { Jogadores.menu(pr); return; } }   // clicou em outro jogador: menu dele (com um morador ali junto, vale quem está debaixo do cursor)
   if (alvo && alvo.tipo === 'mob') { if (AUTO.on) autoStop(''); P.alvo = alvo.o; P.caca = alvo.o; P.face = Math.atan2(alvo.o.x - P.x, alvo.o.z - P.z); return; }        // clicou no monstro: vai até ele e ataca até cair
-  if (gente) { if (alvo.tipo === 'npc') vaiFalar(alvo.o); else vaiPovo(alvo.o); return; }
+  if (gente) { vaiGente(alvo); return; }
   // clicou no chão: anda até lá
   if (!noChao(cx, cy)) return;
   P.caca = P.falarCom = P.falarPovo = null; P.qGo = { x: _pt.x, z: _pt.z, name: 'o ponto marcado', clique: true }; ring(_pt.x, _pt.z, 0.8, 0xffcf40, 0.4);
@@ -4328,7 +4337,7 @@ $('btn-gestos').onclick = () => { if (typeof Gestos !== 'undefined') Gestos.abre
 let SAVE_KEY = 'reino-slot-0';   // uma chave por vaga de personagem (contas.js)
 function save() {
   if (!running || (typeof Nuvem !== 'undefined' && Nuvem.parado)) return;   /* 27/12: a conta entrou em outro lugar: esta aba não grava mais por cima */
-  const keep = ['tmF', 'tmL', 'tmQ', 'degrau', 'prova', 'formaMin', 'fundador', 'encanto', 'loja', 'offline', 'ptsExtra', 'ptsRen', 'ciclo', 'renasceu', 'cataTroca', 'cataFundo', 'cataZerou', 'dgSemana', 'ecoOuro', 'forjaSemAnim', 'tarefas', 'festa', 'bars', 'barIdx', 'usouSkill', 'dicaSkill', 'dicaSkill2', 'grupoLider', 'dueloBars', 'tempo', 'resetUsos', 'mortes', 'bestCard', 'presenca', 'pets', 'petAtivo', 'grupo', 'botsGrupo', 'grRec', 'dsfFoco', 'kvxDmg', 'vermeDmg', 'vermeCiclo', 'vermeKills', 'abismoCp', 'abismoBest', 'casaSeen', 'cidadeSeen', 'florestaSeen', 'praiaSeen', 'valdoraSeen', 'valeSeen', 'nosfe', 'pesca', 'statV', 'dsf', 'bar', 'towerCp', 'towerBest', 'qs', 'qFocus', 'evoMini', 'ui', 'hot', 'qGo', 'grave', 'graves', 'casa', 'cos', 'flag', 'pvpOn', 'pkCount', 'alfaKills', 'alfas', 'fbL', 'fbDone', 'fieldKills', 'cards', 'refine', 'warps', 'secrets', 'tier', 'evo', 'bestiary', 'equip', 'qSeen', 'farmSeen', 'skillLv', 'skillPts', 'kvxWeek', 'kvxKills', 'title', 'name', 'race', 'cls', 'gender', 'hair', 'skin', 'dex', 'luk', 'lv', 'xp', 'zeny', 'statPts', 'str', 'agi', 'vit', 'int', 'hp', 'sp', 'inv', 'x', 'z', 'face', 'home', 'quest', 'qcount', 'best',
+  const keep = ['xpV', 'tmF', 'tmL', 'tmQ', 'degrau', 'prova', 'formaMin', 'fundador', 'encanto', 'loja', 'offline', 'ptsExtra', 'ptsRen', 'ciclo', 'renasceu', 'cataTroca', 'cataFundo', 'cataZerou', 'dgSemana', 'ecoOuro', 'forjaSemAnim', 'tarefas', 'festa', 'bars', 'barIdx', 'usouSkill', 'dicaSkill', 'dicaSkill2', 'grupoLider', 'dueloBars', 'tempo', 'resetUsos', 'mortes', 'bestCard', 'presenca', 'pets', 'petAtivo', 'grupo', 'botsGrupo', 'grRec', 'dsfFoco', 'kvxDmg', 'vermeDmg', 'vermeCiclo', 'vermeKills', 'abismoCp', 'abismoBest', 'casaSeen', 'cidadeSeen', 'florestaSeen', 'praiaSeen', 'valdoraSeen', 'valeSeen', 'nosfe', 'pesca', 'statV', 'dsf', 'bar', 'towerCp', 'towerBest', 'qs', 'qFocus', 'evoMini', 'ui', 'hot', 'qGo', 'grave', 'graves', 'casa', 'cos', 'flag', 'pvpOn', 'pkCount', 'alfaKills', 'alfas', 'fbL', 'fbDone', 'fieldKills', 'cards', 'refine', 'warps', 'secrets', 'tier', 'evo', 'bestiary', 'equip', 'qSeen', 'farmSeen', 'skillLv', 'skillPts', 'kvxWeek', 'kvxKills', 'title', 'name', 'race', 'cls', 'gender', 'hair', 'skin', 'dex', 'luk', 'lv', 'xp', 'zeny', 'statPts', 'str', 'agi', 'vit', 'int', 'hp', 'sp', 'inv', 'x', 'z', 'face', 'home', 'quest', 'qcount', 'best',
     /* 25/12: estas nunca tinham entrado na lista e se perdiam a cada entrada (as ★ do Despertar, desde 22/11; os trajes, os pontos da Oficina, o Livro das Regiões...) */
     'ave', 'desp', 'despDev', 'oficina', 'kills', 'trajes', 'colReg', 'jogos', 'festas', 'tutorial', 'devorou', 'facDmg', 'gEv', 'gwFeito', 'fendaRun', 'fendaBau', 'autoCfg', 'manual', 'leilao', 'chap', 'livro', 'cam', 'camV', 'camAv', 'camAnt', 'larAte', 'bonecoLv', 'voltaLim', 'memSeen', 'montouVez', 'leechAviso3', 'apoioAviso', 'rel', 'relEq', 'relNova', 'asc', 'carm', 'invas', 'orlo', 'boas', 'terras', 'paginas', 'amizade'];
   const src = P._duelo ? { ...P, ...P._duelo } : P;   // ⚖️ no Duelo da Guilda salva o personagem de verdade, não o igualado
@@ -4352,8 +4361,10 @@ function start(fromSave) {
     if (blocked(P.x, P.z)) { P.x = VIL.x; P.z = VIL.z + 10; }
     // 11/12: o máximo subiu de 200 para 300. No 200 o XP continuava somando sem subir; o que passou de um nível fica
     // com a barra quase cheia (sobe no próximo monstro), para ninguém pular dezenas de níveis de uma vez
+    if (P.xpV !== 2) { P.xp = P.lv < LV_MAX ? Math.floor(Math.min(.999, Math.max(0, P.xp || 0) / xpAntiga(P.lv)) * xpNeed(P.lv)) : P.xp; P.xpV = 2; }   /* 02/01: a tabela de XP mudou, a barra fica na mesma altura */
     if (P.lv < LV_MAX && P.xp >= xpNeed(P.lv)) P.xp = xpNeed(P.lv) - 1;
   } else {
+    P.xpV = 2;
     Object.assign(P, CREATE, { name: $('name-in').value.trim().replace(/\s+/g, ' ').slice(0, 16) });
     const r = CLASSES[P.cls].hero ? {} : RACES[P.race].bonus, c = CLASSES[P.cls].bonus;
     for (const k of STAT_KEYS) P[k] = Math.max(1, 3 + (r[k] || 0) + (c[k] || 0));

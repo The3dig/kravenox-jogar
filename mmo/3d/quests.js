@@ -148,6 +148,11 @@ const Quests = (() => {
     S().act[q.id] = { k: {} }; Audio8.sfx('buff');
     log(`${marca(q)} Missão aceita: <b style="color:${colorOf(q)}">${q.title}</b>`, 'gold'); save();
   }
+  /* o XP que a missão dá AGORA (02/01, com a tabela nova): o prêmio fixo das missões antigas vale a mesma fatia do nível que valia antes; rw.xn: já nasceu na tabela nova */
+  function xpDa(q) {
+    const r = q.rw || {}; if (!r.xp) return 0; const teto = Math.round(xpNeed(P.lv) * (q.type === 'principal' || q.type === 'capitulo' || q.type === 'pagina' ? 0.25 : q.type === 'caca' ? 0.10 : 0.15));
+    return Math.min(r.xn ? r.xp : xpFatia(P.lv, r.xp), teto);
+  }
   function finish(q) {
     for (const st of q.steps) if (st.item) P.inv[st.item] = Math.max(0, (P.inv[st.item] || 0) - st.n);
     if (q.type === 'caca') { const c = cacas(); c.b[q.board] = (c.b[q.board] || 0) + 1; }
@@ -157,7 +162,7 @@ const Quests = (() => {
     for (const [id, n] of Object.entries(r.items || {})) { P.inv[id] = (P.inv[id] || 0) + n; got.push(`${n}× ${ITEMS[id] ? icoTxt(id) + ' ' + ITEMS[id].name : id}`); }
     Audio8.sfx('coin'); buildHotbar();
     // XP de missão com teto (antes uma missão do Vale dava até 2 níveis): principal até 25% de um nível, secundária 15%, caça 10%
-    const tetoXp = Math.round(xpNeed(P.lv) * (q.type === 'principal' || q.type === 'capitulo' || q.type === 'pagina' ? 0.25 : q.type === 'caca' ? 0.10 : 0.15)), xpQ = r.xp ? Math.min(r.xp, tetoXp) : 0;
+    const xpQ = xpDa(q);
     log(`${marca(q)} <b style="color:${colorOf(q)}">${q.title}</b> concluída! ${xpQ ? '+' + xpQ.toLocaleString('pt-BR') + ' XP' : ''} ${r.zeny ? '+' + r.zeny + ' cr' : ''}${got.length ? ' · ' + got.join(', ') : ''}`, 'gold');
     if (xpQ) gainXp(xpQ);
     if (typeof Encomendas !== 'undefined' && Encomendas && q.type === 'secundaria' && Encomendas.pecas(q).length) setTimeout(() => Encomendas.entregue(q), 300);   /* 🎁 a peça, o que ela fecha e o que falta (encomendas.js) */
@@ -167,7 +172,7 @@ const Quests = (() => {
     if (nx && available(nx) && nx.giver === (q.to || q.giver)) accept(nx);
     save();
   }
-  function rewardTxt(q) { const r = q.rw || {}; return [r.xp ? r.xp + ' XP' : '', r.zeny ? r.zeny + ' cr' : '', ...Object.entries(r.items || {}).map(([id, n]) => `${n}× ${ITEMS[id] ? icoTxt(id) + ' ' + ITEMS[id].name : id}`)].filter(Boolean).join(' · '); }
+  function rewardTxt(q) { const r = q.rw || {}; return [r.xp ? xpDa(q).toLocaleString('pt-BR') + ' XP' : '', r.zeny ? r.zeny + ' cr' : '', ...Object.entries(r.items || {}).map(([id, n]) => `${n}× ${ITEMS[id] ? icoTxt(id) + ' ' + ITEMS[id].name : id}`)].filter(Boolean).join(' · '); }
 
   // conversa: entrega e oferece missões; "Outros assuntos" volta ao diálogo normal do NPC
   function talk(n, base) {
@@ -470,6 +475,8 @@ const Quests = (() => {
     for (const s of SECRETS) if (s.kind === 'bau' && !opened()[s.id] && Math.hypot(s.x - P.x, s.z - P.z) < 2.2) return { label: `Abrir: ${s.name}`, fn: () => openChest(s) };
     return null;
   }
+  /* o clique do mouse e o toque (usar.js) */
+  const usaveis = () => [...Object.entries(BOARDS).map(([city, b]) => ({ x: b.x, z: b.z, h: 4.1, l: 1.7, r: 2.6, para: { x: b.x, z: b.z + 1.6 }, nome: 'Quadro de Caça', fn: () => boardTalk(city) })), ...SECRETS.filter(s => s.kind === 'bau' && !opened()[s.id]).map(s => ({ x: s.x, z: s.z, h: 1.3, l: .8, r: 2.2, nome: s.name, fn: () => openChest(s) }))];
   function openChest(s) {
     if (s.lv && P.lv < s.lv) { dialog(`🟣 ${s.name}`, `${s.msg}<br><br><small>Uma força estranha te repele. Volte no nível ${s.lv}.</small>`); return; }
     opened()[s.id] = 1;
@@ -511,6 +518,6 @@ const Quests = (() => {
   }
   /* missões que chegam depois, de outros arquivos (vozes.js) */
   function junta(L) { for (const q of L) if (!byId[q.id]) { Q.push(q); byId[q.id] = q; } }
-  return { sozinho, _secrets: SECRETS, nomeDo, aoNome, linhaQ, prontosQ, icAlvo, viagem: { preco: VIAGEM, tem: c => !!BOARDS[c] || !!terraC(c), visitou: c => !!(P.warps && P.warps[c]), barra: barraViagem, ir: viajaMapa }, falta, pedidos, lembra, evoVai, quadroVai, junta, prog: (id, i) => byId[id] ? prog(byId[id], i) : 0, ativa: id => !!S().act[id], feita: id => !!S().done[id], pronta: id => !!byId[id] && !!ready(byId[id]), segue: id => byId[id] && API().segue(byId[id]), busca: id => byId[id] && API().busca(byId[id]), passo: (id, i) => stepTxt(byId[id].steps[i], i, byId[id]), byId, _boards: BOARDS, _baus: () => SECRETS.filter(s => s.kind === 'bau').map(s => [s.name, Math.round(s.x), Math.round(s.z), s.lv || 0]), quadroPerto, warp, readyCount, novasCount, journal, needItems, follow, talk, boardTalk, mark, onKill, html, target, build, nearest, update, migrate, TYPE };
+  return { xpDa, usaveis, sozinho, _secrets: SECRETS, nomeDo, aoNome, linhaQ, prontosQ, icAlvo, viagem: { preco: VIAGEM, tem: c => !!BOARDS[c] || !!terraC(c), visitou: c => !!(P.warps && P.warps[c]), barra: barraViagem, ir: viajaMapa }, falta, pedidos, lembra, evoVai, quadroVai, junta, prog: (id, i) => byId[id] ? prog(byId[id], i) : 0, ativa: id => !!S().act[id], feita: id => !!S().done[id], pronta: id => !!byId[id] && !!ready(byId[id]), segue: id => byId[id] && API().segue(byId[id]), busca: id => byId[id] && API().busca(byId[id]), passo: (id, i) => stepTxt(byId[id].steps[i], i, byId[id]), byId, _boards: BOARDS, _baus: () => SECRETS.filter(s => s.kind === 'bau').map(s => [s.name, Math.round(s.x), Math.round(s.z), s.lv || 0]), quadroPerto, warp, readyCount, novasCount, journal, needItems, follow, talk, boardTalk, mark, onKill, html, target, build, nearest, update, migrate, TYPE };
 })();
 Quests.build();

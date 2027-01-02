@@ -201,6 +201,7 @@ const Eventos = (() => {
     }
     if (dialogOpen) closeDialog(); if (typeof fecharJanelas === 'function') fecharJanelas('orlowin'); lj._voz = typeof VozNpc !== 'undefined' ? VozNpc.conversa('Mercador Orlo', OI) : ''; desenhaLoja(); lj.classList.remove('hidden');
   }
+  const usaveis = () => orlo ? [{ x: orlo.x, z: orlo.z, h: 2.3, l: .9, r: 3, nome: 'Mercador Orlo', fn: loja }] : [];
   function nearest() { return orlo && running && !inTower(P.z) && Math.hypot(P.x - orlo.x, P.z - orlo.z) < 3 ? { label: 'Falar com o Mercador Orlo', fn: loja } : null; }
 
   const NOMES = { dourada: 'Hora Dourada', invasao: 'Invasão', estrelas: 'Chuva de Estrelas', mercador: 'Mercador Raro' };
@@ -225,5 +226,5 @@ const Eventos = (() => {
   }
   // para o 🏰 e o ❓: o que está acontecendo e o próximo
   function resumo() { const e = agora(); return e.ativo ? `${NOMES[e.tipo]} agora (faltam ${mmss(e.falta)})` : `próximo evento às :${INI}${e.comecaEm > 0 ? ` (em ${mmss(e.comecaEm)})` : ' da próxima hora'}`; }
-  return { brinca, update, mult, nearest, loja, resumo, agora, ocasioes, NOMES, DESC, _estrelas: estrelas, _cair: cairEstrela, get _orlo() { return orlo; } };
+  return { brinca, update, mult, nearest, usaveis, loja, resumo, agora, ocasioes, NOMES, DESC, _estrelas: estrelas, _cair: cairEstrela, get _orlo() { return orlo; } };
 })();

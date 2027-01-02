@@ -56,7 +56,7 @@ const Encomendas = (() => {
   /* coroas e XP: na mesma escada das secundárias que já existiam (o XP ainda tem o teto de 15% de um nível, no quests.js) */
   const CR = [[1, 90], [10, 350], [17, 900], [28, 2200], [43, 6000], [56, 13000], [72, 24000], [90, 44000], [104, 56000], [125, 80000], [140, 110000], [200, 240000], [280, 340000]];
   const cr = lv => { for (let i = 1; i < CR.length; i++) if (lv <= CR[i][0]) { const [a, x] = CR[i - 1], [b, y] = CR[i], v = x + (y - x) * (lv - a) / (b - a), p = v < 1000 ? 10 : v < 10000 ? 100 : 1000; return Math.round(v / p) * p; } return CR[CR.length - 1][1]; };
-  for (const q of L) { q.type = 'secundaria'; q.rw = { xp: Math.round(xpNeed(Math.min(q.lv, 298)) * .13), zeny: cr(q.lv), items: { [q.peca]: 1 } }; }
+  for (const q of L) { q.type = 'secundaria'; q.rw = { xp: Math.round(xpNeed(Math.min(q.lv, 298)) * .13), xn: 1, zeny: cr(q.lv), items: { [q.peca]: 1 } }; }
   Quests.junta(L.filter(q => ITEMS[q.peca] && q.steps.every(s => s.kill ? MOBDEF[s.kill] || q.cap : ITEMS[s.item])));
 
   // ---------------- 🧭 onde fica e como chegar (a seta normal não alcança a Torre, as Catacumbas, as Fendas nem os Capítulos)

@@ -167,9 +167,10 @@ const Memorias = (() => {
     marcaLuz.material.opacity = 0.3 + Math.sin(time * 1.6) * 0.16; ceuLuz.material.opacity = 0.22 + Math.sin(time * 0.9) * 0.08;
   }
   // a porta: fechada; só os três irmãos abrem (livro). Falar perto dela mostra a passagem do livro.
+  const usaveis = () => dentro ? [{ x: PORTA_PT.x, z: PORTA_PT.z, h: 4.5, l: 2.6, r: 4, nome: 'a Porta dos Três Espinhos', fn: () => { const n = nearest(); if (n) n.fn(); } }] : [];
   function nearest() {
     if (!dentro || Math.hypot(P.x - PORTA_PT.x, P.z - PORTA_PT.z) > 4) return null;
     return { label: '🚪 Tocar na Porta dos Três Espinhos', fn: () => dialog('🚪 A Porta dos Três Espinhos', '<i>"Não tinha fechadura, apenas uma marca no centro: três espinhos."</i><br>Você pousa a mão na marca. Ela brilha, mas a porta não abre.<br><br><i>"Falta alguém."</i> Só os três irmãos juntos abrem esta porta. Pela fresta, uma luz branca, e o silêncio de mil olhos olhando para você.', [{ label: 'Afastar a mão' }]) };
   }
-  return { update, nearest, map, G, memorias, get dentro() { return dentro; } };
+  return { update, nearest, usaveis, map, G, memorias, get dentro() { return dentro; } };
 })();

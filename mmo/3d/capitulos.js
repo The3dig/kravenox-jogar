@@ -31,7 +31,7 @@ const Capitulos = (() => {
   const vida = lv => Math.round(3.2e6 * Math.pow(lv / 200, 2.2));
   const dano = lv => Math.round(8500 * Math.pow(lv / 200, 1.6));
   const defesa = lv => Math.round(460 + (lv - 200) * 2.2);
-  const xpDe = lv => Math.max(1, Math.round((typeof xpNeed === 'function' ? xpNeed(Math.min(lv, lvMax() - 1)) : 3e7) / 170));   /* ~170 bichos do mesmo nível por nível */
+  const xpDe = lv => Math.max(1, Math.round((typeof xpAntiga === 'function' ? xpAntiga(Math.min(lv, lvMax() - 1)) : 3e7) / 170));   /* uma vez e meia o bicho comum do mesmo nível (com a tabela de XP de 02/01: uns 700 por nível) */
   const tem = id => typeof ITEMS !== 'undefined' && ITEMS[id];
   const DROPS = () => [['red_g', 0.12], ['blue_m', 0.1], ['frag_fenda', 0.02], ['fragmento_dourado', 0.004]].filter(([id]) => tem(id));
   const DROPS_CHEFE = () => [['frag_fenda', 1], ['frag_fenda', 0.6], ['fragmento_dourado', 0.25], ['red_g', 1], ['blue_m', 1]].filter(([id]) => tem(id));

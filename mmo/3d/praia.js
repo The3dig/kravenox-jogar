@@ -213,6 +213,7 @@ const Praia = (() => {
   // a garrafa: abre e sai uma mensagem (e às vezes umas coroas)
   const MSGS = ['"Quem achar esta garrafa: o mar de Cômodo devolve tudo, cedo ou tarde."', '"Saudades da praia. Volto no verão."', '"Se você está lendo isto, olhe o pôr do sol do farol."', '"Aqui nasceu gente boa. Cuide bem deste lugar."'];
   function abrirGarrafa() { if (!(P.inv.garrafa > 0)) return; P.inv.garrafa--; const cr = Math.random() < 0.5 ? irand(100, 600) : 0; P.zeny += cr; dialog('🍾 Garrafa com Mensagem', `${MSGS[irand(0, MSGS.length - 1)]}${cr ? `<br><br>Dentro, enrolado no papel: <b>${cr} cr</b>.` : ''}`); }
+  const usaveis = () => inPraia(P.x, P.z) ? [{ x: PESCA.x, z: PESCA.z, h: 1.2, l: 1.4, r: 3.2, nome: 'a ponta do píer', fn: pescar }] : [];
   function nearest() {
     if (!inPraia(P.x, P.z)) return null;
     if (Math.hypot(P.x - PESCA.x, P.z - PESCA.z) < 3.2) return { label: pescando ? '🎣 Pescando…' : '🎣 Pescar', fn: pescar };
@@ -259,5 +260,5 @@ const Praia = (() => {
     { const no = Pintura3D.NOITE.value; farol.pivo.rotation.y = t * 0.55; for (const f of farol.fx) { f.material.uniforms.f.value = 0.55 * no; f.visible = no > 0.03; } farol.halo.material.opacity = 0.15 + 0.85 * no; }
     fogo.scale.set(1.2 * (1 + Math.sin(t * 9) * 0.08), 1.9 * (1 + Math.sin(t * 11) * 0.1), 1); vida.anima(t, dt);
   }
-  return { update, map, nearest, talk, abrirGarrafa, get dentro() { return dentro; } };
+  return { update, map, nearest, usaveis, talk, abrirGarrafa, get dentro() { return dentro; } };
 })();
